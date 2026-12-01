@@ -244,6 +244,37 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res["status"], "correct")
         self.assertEqual(await bot._count_quiz_answers(USER), 1)
 
+    async def test_reissue_without_active_question_issues_new(self):
+        q = await bot.reissue_quiz_question(USER, "tester")
+        self.assertIn(q["brand"], BRANDS)
+        self.assertFalse(q["link_opened"])
+
+    async def test_start_reissues_different_locked_link(self):
+        """/start sebelum jawab benar -> soal baru, link BERBEDA, TERKUNCI lagi."""
+        q1 = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
+        q2 = await bot.reissue_quiz_question(USER, "tester")
+        self.assertNotEqual(q2["link_url"], q1["link_url"])
+        self.assertNotEqual(q2["brand"], q1["brand"])
+        self.assertFalse(q2["link_opened"])
+        state = await bot.get_quiz_state(USER)
+        self.assertEqual(state["link_url"], q2["link_url"])
+        self.assertFalse(state["link_opened"])
+        # Jawaban benar soal lama tidak berlaku di soal baru (masih terkunci).
+        res = await bot.answer_quiz(USER, "tester", q1["brand"])
+        self.assertEqual(res["status"], "not_opened")
+
+    async def test_build_quiz_prompt_force_new_rotates_and_locks(self):
+        q1 = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
+        text, _ = await bot.build_quiz_prompt(USER, "tester", force_new=True)
+        self.assertNotIn(q1["link_url"], text)
+        self.assertIn("Buka Link Shopee", text)
+        self.assertNotIn("Nama brand di link Shopee ini apa?", text)
+        state = await bot.get_quiz_state(USER)
+        self.assertNotEqual(state["link_url"], q1["link_url"])
+        self.assertFalse(state["link_opened"])
+
     async def test_quiz_text_and_keyboard_gated_then_opened(self):
         """Terkunci: tanpa URL & tanpa tombol jawaban; terbuka: lengkap."""
         q = await bot.issue_quiz_question(USER, "tester")

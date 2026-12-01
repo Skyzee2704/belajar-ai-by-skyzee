@@ -601,6 +601,59 @@ async def issue_quiz_question(
     }
 
 
+async def reissue_quiz_question(
+    user_id: int,
+    username: str | None,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any]:
+    """Terbitkan ULANG soal kuis dengan link Shopee yang BERBEDA dari soal aktif.
+
+    Dipakai saat user mengetik /start lagi padahal belum menjawab benar: soal
+    lama diganti soal baru (link berbeda, TERKUNCI lagi — link_opened=0).
+    Kalau belum ada soal aktif, sama saja dengan issue_quiz_question.
+    """
+    current = await get_quiz_state(user_id, db_path)
+    if current is None:
+        return await issue_quiz_question(user_id, username, db_path)
+
+    link = _pick_random_different_link(current["link_url"], current["brand"])
+    now = _utc_now()
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts, link_opened)
+            VALUES ($1, $2, $3, $4, $5, 0, 0)
+            ON CONFLICT(user_id) DO UPDATE SET
+                username = excluded.username,
+                brand = excluded.brand,
+                link_url = excluded.link_url,
+                shown_at = excluded.shown_at,
+                attempts = 0,
+                link_opened = 0
+            """,
+            user_id,
+            username or "",
+            link["brand"],
+            link["url"],
+            now,
+        )
+
+    logger.info(
+        "Soal kuis diterbitkan ULANG (/start) | user_id=%s brand=%s link=%s",
+        user_id,
+        link["brand"],
+        link["url"],
+    )
+    return {
+        "brand": link["brand"],
+        "link_url": link["url"],
+        "options": _shuffled_brand_options(),
+        "link_opened": False,
+    }
+
+
 async def get_quiz_state(
     user_id: int,
     db_path: Path = DB_PATH,
@@ -864,6 +917,7 @@ async def build_quiz_prompt(
     username: str | None,
     *,
     expired: bool = False,
+    force_new: bool = False,
     db_path: Path = DB_PATH,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Bangun pesan + keyboard kuis untuk user yang belum unlock.
@@ -871,10 +925,17 @@ async def build_quiz_prompt(
     Pakai soal aktif yang sudah ada kalau ada; kalau belum ada, terbitkan
     soal baru (rotasi link berikutnya). Kalau user menjawab salah, answer_quiz
     mengganti soal aktif dengan soal baru berlink Shopee acak yang berbeda.
+
+    `force_new=True` (dipakai /start): SELALU terbitkan soal BARU dengan link
+    BERBEDA dari soal aktif, TERKUNCI lagi — jadi mengetik /start sebelum
+    menjawab benar akan mengunci ulang kuis dengan link yang berubah.
     """
-    question = await get_quiz_state(user_id, db_path)
-    if question is None:
-        question = await issue_quiz_question(user_id, username, db_path)
+    if force_new:
+        question = await reissue_quiz_question(user_id, username, db_path)
+    else:
+        question = await get_quiz_state(user_id, db_path)
+        if question is None:
+            question = await issue_quiz_question(user_id, username, db_path)
     return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
 
 
@@ -1195,7 +1256,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     text, keyboard = await build_quiz_prompt(
-        user.id, user.username, expired=status["ever_unlocked"]
+        user.id, user.username, expired=status["ever_unlocked"], force_new=True
     )
     await message.reply_text(
         text,

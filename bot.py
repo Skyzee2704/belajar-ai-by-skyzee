@@ -781,11 +781,14 @@ def build_quiz_text(
     mengungkap jawaban benar (nama brand benar tidak ditulis di teks ini —
     brand hanya ada di tombol jawaban).
 
-    GATING (Sky, 2 Des 2026): soal TERKUNCI sampai user mengetuk tombol
-    "Buka Link Shopee" (callback `quiz:open`). Selama `link_opened` False,
-    teks TIDAK menampilkan URL Shopee mentah dan TIDAK menampilkan pertanyaan —
-    hanya instruksi untuk mengetuk tombolnya dulu. Setelah dibuka, tampil
-    lengkap (link + pertanyaan) seperti biasa.
+    GATING (Sky, 2 Des 2026): soal TERKUNCI sampai user membuka link Shopee.
+    Tombol "Buka Link Shopee" adalah tombol URL ASLI (mengetuknya BENAR-BENAR
+    membuka Shopee di browser) — Telegram tidak memberi tahu bot saat tombol
+    URL diketuk, jadi ada tombol kedua "✅ Saya Sudah Buka Linknya" (callback
+    `quiz:open`) yang diketuk user setelah kembali dari Shopee. Selama
+    `link_opened` False, teks TIDAK menampilkan URL Shopee mentah dan TIDAK
+    menampilkan pertanyaan — hanya instruksi dua langkah itu. Setelah dibuka,
+    tampil lengkap (link + pertanyaan) seperti biasa.
     """
     if wrong:
         header = (
@@ -810,7 +813,8 @@ def build_quiz_text(
         return (
             header
             + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah ini — "
-            "soal kuisnya baru bisa dijawab setelah kamu membukanya."
+            "link Shopee akan terbuka. Setelah itu kembali ke sini dan ketuk "
+            "tombol ✅ <b>Saya Sudah Buka Linknya</b>, baru soal kuisnya bisa dijawab."
         )
 
     link_block = (
@@ -825,13 +829,22 @@ def build_quiz_text(
 def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     """Keyboard kuis.
 
-    Terkunci (`link_opened` False): HANYA tombol "Buka Link Shopee" (callback
-    `quiz:open`) — tombol jawaban belum tampil, jadi kuis belum bisa dijawab.
+    Terkunci (`link_opened` False): tombol URL "Buka Link Shopee" (mengetuknya
+    BENAR-BENAR membuka Shopee) + tombol callback "✅ Saya Sudah Buka Linknya"
+    (`quiz:open`) yang diketuk setelah user kembali dari Shopee. Tombol
+    jawaban belum tampil, jadi kuis belum bisa dijawab.
     Terbuka: tombol URL Shopee + 4 tombol brand (diacak), 2 per baris.
     """
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
-            [[InlineKeyboardButton("🛒 Buka Link Shopee", callback_data="quiz:open")]]
+            [
+                [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])],
+                [
+                    InlineKeyboardButton(
+                        "✅ Saya Sudah Buka Linknya", callback_data="quiz:open"
+                    )
+                ],
+            ]
         )
     buttons: list[list[InlineKeyboardButton]] = [
         [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])]
@@ -1208,11 +1221,14 @@ async def mark_quiz_link_opened(user_id: int, db_path: Path = DB_PATH) -> bool:
 
 
 async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handler tombol "Buka Link Shopee" (callback_data='quiz:open').
+    """Handler tombol "✅ Saya Sudah Buka Linknya" (callback_data='quiz:open').
 
-    Menandai soal aktif sudah dibuka, lalu mengedit pesan yang sama menjadi
-    soal lengkap (link Shopee + tombol jawaban). Tanpa mengetuk tombol ini
-    kuis tidak bisa dijawab: answer_quiz menolak jawaban saat link_opened False.
+    Diketuk user setelah kembali dari Shopee (tombol "Buka Link Shopee" adalah
+    tombol URL asli — Telegram tidak memberi tahu bot saat tombol URL diketuk,
+    jadi konfirmasi ini yang menandai soal sudah dibuka). Menandai soal aktif
+    sudah dibuka, lalu mengedit pesan yang sama menjadi soal lengkap
+    (link Shopee + tombol jawaban). Tanpa mengetuk tombol ini kuis tidak bisa
+    dijawab: answer_quiz menolak jawaban saat link_opened False.
     """
     query = update.callback_query
     user = update.effective_user

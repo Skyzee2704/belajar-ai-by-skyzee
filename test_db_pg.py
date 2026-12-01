@@ -256,9 +256,13 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
-        self.assertEqual(len(gated_buttons), 1)
-        self.assertEqual(gated_buttons[0].callback_data, "quiz:open")
-        self.assertIsNone(gated_buttons[0].url)
+        self.assertEqual(len(gated_buttons), 2)
+        # Tombol pertama BENAR-BENAR membuka Shopee (tombol URL asli).
+        self.assertEqual(gated_buttons[0].url, q["link_url"])
+        self.assertIsNone(gated_buttons[0].callback_data)
+        # Tombol kedua = konfirmasi sudah buka, baru kuis terbuka.
+        self.assertEqual(gated_buttons[1].callback_data, "quiz:open")
+        self.assertIsNone(gated_buttons[1].url)
 
         opened = {**q, "link_opened": True}
         text = bot.build_quiz_text(opened)

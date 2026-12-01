@@ -1,6 +1,6 @@
 {
   "catalog_title": "Skill AI & Repo GitHub Bermanfaat",
-  "count": 465,
+  "count": 464,
   "skills": [
     {
       "name": "adjudicate-regression",
@@ -1791,12 +1791,6 @@
       "name": "ship-web-games",
       "path": "ship-web-games/SKILL.md",
       "description": "Package, deploy, and verify a playable Three.js or web game. Use for release builds, asset delivery, private/public deployment, production smoke tests, browser proof, release notes, rollback readiness, and cleanup of temporary QA resources.",
-      "category": "game-dev-3d"
-    },
-    {
-      "name": "skill-animasi",
-      "path": "skill-animasi/SKILL.md",
-      "description": "Bundle skill animasi short vertikal — bikin short kartun 2D-di-dunia-3D (three.js + Remotion), caption word-synced, dan short Minecraft. Salinan penuh repo fahniazz/claude-shorts-skills. Pakai untuk bikin short animasi vertikal (YouTube Shorts, TikTok, Reels) dengan gaya yang sama seperti demo cut-the-rope / invented-electricity / invented-lighthouse.",
       "category": "game-dev-3d"
     },
     {

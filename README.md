@@ -1,6 +1,6 @@
 # Skill AI & Repo GitHub Bermanfaat — @BelajarAI_SkyBOT
 
-Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **465 skill AI + 3 repo GitHub bermanfaat** (11 repo GitHub per
+Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **464 skill AI + 3 repo GitHub bermanfaat** (11 repo GitHub per
 kategori, masing-masing dilengkapi `index.json`), dengan gating kuis 1 soal
 (tebak brand dari 4 link affiliate Shopee, rotasi) untuk unlock **1 jam**
 (`UNLOCK_HOURS`, default `1`).

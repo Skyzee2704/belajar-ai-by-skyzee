@@ -631,7 +631,7 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
         import aiohttp
         with patch.object(bot, "_index_cache", None), patch.object(bot, "_index_cached_at", 0), patch.object(bot, "fetch_json_cached", AsyncMock(return_value=(None, "error"))) as fetch:
             first, fallback = await bot.load_skill_index(None)
-            self.assertEqual(len(first), 465)
+            self.assertEqual(len(first), 464)
             self.assertFalse(fallback)
             fetch.assert_not_awaited()
             self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), len(first))
@@ -640,7 +640,7 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sum(i["name"].startswith("roblox-") for i in first), 1)
             with patch.object(bot, "_index_cached_at", -10**10):
                 refreshed, _ = await bot.load_skill_index(None)
-            self.assertEqual(len(refreshed), 465)
+            self.assertEqual(len(refreshed), 464)
             self.assertEqual(fetch.await_count, 11)
 
     async def test_callback_ack_precedes_db_and_start_categories_never_fetch_index(self):

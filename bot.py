@@ -1,6 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 465 skill AI (yang di-host per kategori
+Bot ini menyediakan akses ke katalog 464 skill AI (yang di-host per kategori
 di GitHub) dengan mekanisme gating kuis affiliate Shopee.
 
 CATATAN JUJUR TENTANG GATING SHOPEE:
@@ -152,7 +152,7 @@ CATEGORY_REPOS: dict[str, dict[str, Any]] = {
         "repo": "sky-game-dev-3d",
         "name": "🎮 Game Development",
         "description": "Bikin game dan aset 3D: Three.js, Godot, Unity, Unreal, Roblox, Phaser, Bevy, Blender.",
-        "count": 103,
+        "count": 102,
     },
     "ai-agent-automation": {
         "repo": "sky-ai-agent",

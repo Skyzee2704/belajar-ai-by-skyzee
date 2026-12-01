@@ -3,7 +3,7 @@
 Jalankan:  venv/bin/python test_webhook.py
 
 1) WebhookTest (16 test HTTP lokal):
-   - GET / -> 200 health (catalog_repositories=57, catalog_categories=9)
+   - GET / -> 200 health (catalog_repositories=59, catalog_categories=9)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
    - POST /start palsu + secret benar -> 200 DAN baris quiz_state tercatat
@@ -31,7 +31,7 @@ Jalankan:  venv/bin/python test_webhook.py
    - Navigasi 1 bubble: semua perpindahan menu memakai edit_message_text, bukan reply_text baru
    - Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah gabung
      ke katalog baru — tidak ada lagi menu:repos
-   - Pure helpers: index repo lokal (57 repo / 9 kategori), batas 4096 char,
+   - Pure helpers: index repo lokal (59 repo / 9 kategori), batas 4096 char,
      menu utama 2 baris (termasuk tombol Tutorial) & command tanpa /tutorial & /cari
    - Menu Tutorial inline: gate kuis saat terkunci, daftar 2 tutorial,
      detail terisi (Muse) + placeholder (3B token) + Back (1 bubble)
@@ -352,8 +352,8 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog baru: 57 repo dalam 9 kategori (bukan 464 skill lama).
-        self.assertEqual(data.get("catalog_repositories"), 57)
+        # Katalog baru: 59 repo dalam 9 kategori (bukan 464 skill lama).
+        self.assertEqual(data.get("catalog_repositories"), 59)
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
@@ -934,13 +934,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_category_pagination_animation_development_and_clamping(self):
-        """Paginasi kategori (6/halaman): Animation 16 repo = 3 halaman,
+        """Paginasi kategori (6/halaman): Animation 18 repo = 3 halaman,
         Development 10 repo = 2 halaman, Bug Bounty 6 repo = 1 halaman
         (tanpa tombol nav); page di luar jangkauan dijepit ke halaman valid."""
         # Animation halaman 1 dari 3: 6 repo pertama (urut alfabetis)
         text0, kb0 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
         self.assertIn("Halaman 1 dari 3", text0)
-        for name in ("anime", "claude-shorts-skills", "gifenc", "konva", "lottie-web", "lume"):
+        for name in ("anime", "bang-motion", "claude-animated-shorts", "claude-shorts-skills", "gifenc", "konva"):
             self.assertIn(name, text0)
         self.assertNotIn("two.js", text0)
         self.assertEqual(
@@ -952,7 +952,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         # Animation halaman 2 dari 3: ada prev + next
         text1, kb1 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 1)
         self.assertIn("Halaman 2 dari 3", text1)
-        for name in ("manim", "motion", "motion-canvas", "ola", "Proton", "remotion-create"):
+        for name in ("lottie-web", "lume", "manim", "motion", "motion-canvas", "ola"):
             self.assertIn(name, text1)
         self.assertNotIn("anime", text1)
         self.assertEqual(
@@ -961,10 +961,10 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cat:animation:0", _collect_callbacks(kb1))
         self.assertIn("cat:animation:2", _collect_callbacks(kb1))
 
-        # Animation halaman 3 dari 3: hanya prev, 4 repo terakhir
+        # Animation halaman 3 dari 3: hanya prev, 6 repo terakhir
         text2, kb2 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 2)
         self.assertIn("Halaman 3 dari 3", text2)
-        for name in ("remotion-skills", "shifty", "TweenJS", "two.js"):
+        for name in ("Proton", "remotion-create", "remotion-skills", "shifty", "TweenJS", "two.js"):
             self.assertIn(name, text2)
         self.assertEqual(
             [b.text for b in kb2.inline_keyboard[0]], ["⬅️"]
@@ -1006,13 +1006,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("manim", sent)
 
     def test_helpers_repo_index_limit_and_removed_commands(self):
-        """Pure helpers: index repo lokal 57/9, tiap repo tepat 1x (gabung,
+        """Pure helpers: index repo lokal 59/9, tiap repo tepat 1x (gabung,
         jangan dobel), batas 4096 char, menu utama 2 baris (termasuk tombol
         Tutorial) & command tanpa /tutorial & /cari."""
-        # Index repo: 57 repo, 9 kategori, jumlah per kategori cocok
-        self.assertEqual(len(bot.REPO_INDEX), 57)
+        # Index repo: 59 repo, 9 kategori, jumlah per kategori cocok
+        self.assertEqual(len(bot.REPO_INDEX), 59)
         self.assertEqual(len(bot.REPO_CATEGORIES), 9)
-        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 57)
+        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 59)
         names = [r["name"] for r in bot.REPO_INDEX]
         self.assertEqual(len(names), len(set(names)))
         # Repo Berguna lama sudah gabung ke katalog — tepat 1x, bukan dobel
@@ -1224,14 +1224,14 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(webhook._application)
         app.shutdown.assert_awaited_once()
 
-    async def test_catalog_loads_57_repos_9_categories_locally(self):
-        """Katalog baru dimuat lokal (tanpa fetch): 57 repo, 9 kategori, jumlah cocok."""
+    async def test_catalog_loads_59_repos_9_categories_locally(self):
+        """Katalog baru dimuat lokal (tanpa fetch): 59 repo, 9 kategori, jumlah cocok."""
         repos, is_fallback = await bot.load_skill_index()
-        self.assertEqual(len(repos), 57)
+        self.assertEqual(len(repos), 59)
         self.assertFalse(is_fallback)
         categories, _ = await bot.load_categories()
         self.assertEqual(len(categories), 9)
-        self.assertEqual(sum(c["count"] for c in categories), 57)
+        self.assertEqual(sum(c["count"] for c in categories), 59)
         page, _ = bot.build_category_skills_page("bug-bounty", repos, 0)
         for name in (
             "Claude-BugHunter",

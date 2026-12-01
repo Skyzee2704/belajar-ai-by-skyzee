@@ -1,6 +1,6 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts).
 
 **Total: 57 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **39 skill** dari entri baru (25 skill Muse + 14 skill Remotion) — total **415 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
@@ -60,7 +60,7 @@ Skill disiplin perilaku yang mengubah AI agent menjadi pemburu bug bounty yang m
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `bugbountyrules`
 
-## Animation — 16 repo, 15 skill terlacak
+## Animation — 18 repo, 17 skill terlacak
 
 ### [claude-shorts-skills](https://github.com/fahniazz/claude-shorts-skills) — oleh @fahniazz (★474, NOASSERTION)
 
@@ -219,6 +219,22 @@ Membuat video Remotion baru.
 *Deskripsi asli skill (SKILL.md): "Create a new Remotion video"*
 
 **Skill: 1** — `remotion-create` (dari repo induk remotion-dev/skills)
+
+### [bang-motion](https://github.com/bangtutorial/bang-motion) — oleh @bangtutorial (★3,389, MIT)
+
+Skill agent untuk motion graphics di browser — opener, promo, bumper, kinetic typography, dan lima gaya explainer yang bergerak seperti video, bukan slide. Output satu file index.html. Bisa dipakai dengan Claude Code, Codex, Gemini CLI, Cursor.
+
+*Deskripsi asli repo: "Agent skill for browser motion graphics — openers, promos, bumpers, kinetic typography, and five explainer styles that move like video, not slides. Single index.html output. Works with Claude Code, Codex, Gemini CLI, Cursor."*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `bang-motion`
+
+### [claude-animated-shorts](https://github.com/mromidev/claude-animated-shorts) — oleh @mromidev (★5,854, MIT)
+
+Skill Claude gratis: short cerita animasi viral (karakter 2D di dunia 3D) dengan three.js + Remotion.
+
+*Deskripsi asli repo: "Free Claude skill: viral animated story shorts (2D characters in a 3D world) with three.js + Remotion"*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `claude-animated-shorts`
 
 ## Design — 4 repo, 4 skill terlacak
 

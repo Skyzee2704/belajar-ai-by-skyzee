@@ -391,6 +391,40 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "bang-motion",
+     "repo": "bangtutorial/bang-motion",
+     "author": "bangtutorial",
+     "url": "https://github.com/bangtutorial/bang-motion",
+     "description_id": "Skill agent untuk motion graphics di browser — opener, promo, bumper, kinetic typography, dan lima gaya explainer yang bergerak seperti video, bukan slide. Output satu file index.html. Bisa dipakai dengan Claude Code, Codex, Gemini CLI, Cursor.",
+     "description_original": "Agent skill for browser motion graphics — openers, promos, bumpers, kinetic typography, and five explainer styles that move like video, not slides. Single index.html output. Works with Claude Code, Codex, Gemini CLI, Cursor.",
+     "license": "MIT",
+     "stars": 3389,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "bang-motion"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "claude-animated-shorts",
+     "repo": "mromidev/claude-animated-shorts",
+     "author": "mromidev",
+     "url": "https://github.com/mromidev/claude-animated-shorts",
+     "description_id": "Skill Claude gratis: short cerita animasi viral (karakter 2D di dunia 3D) dengan three.js + Remotion.",
+     "description_original": "Free Claude skill: viral animated story shorts (2D characters in a 3D world) with three.js + Remotion",
+     "license": "MIT",
+     "stars": 5854,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "claude-animated-shorts"
+      ]
+     },
+     "note": ""
     }
    ]
   },
@@ -1020,8 +1054,8 @@
   }
  ],
  "stats": {
-  "total_repositories": 57,
-  "total_skills_attributed": 415,
+  "total_repositories": 59,
+  "total_skills_attributed": 417,
   "total_skills_in_old_catalog": 464,
   "local_only_skills_not_in_catalog": 88
  },

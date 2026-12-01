@@ -353,6 +353,7 @@ class WebhookTest(unittest.TestCase):
         self.assertIsNotNone(state, "soal kuis harus tercatat di DB setelah /start")
         self.assertIn(state["brand"], ["Credifox", "Tyeso", "Raingel", "Cuculemon"])
         self.assertEqual(state["attempts"], 0)
+        self.assertFalse(state["link_opened"], "soal baru harus TERKUNCI")
 
     def test_second_update_warm_instance(self):
         """Request kedua di instance yang sama harus tetap 200 (loop/pool bertahan)."""
@@ -631,7 +632,9 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_locked_user_clicking_menu_and_category_gets_quiz_prompt(self):
         """(f) User terkunci yang klik menu:kategori, menu:cari, atau cat:*
-        mendapat prompt kuis Shopee — di-EDIT ke pesan yang sama (1 bubble)."""
+        mendapat prompt kuis Shopee — di-EDIT ke pesan yang sama (1 bubble).
+        Prompt masih TERKUNCI: pertanyaan & link belum tampil, hanya tombol
+        'Buka Link Shopee'."""
         ctx = _make_context()
 
         for action in ("menu:kategori", "menu:cari"):
@@ -640,7 +643,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             upd.callback_query.message.reply_text.assert_not_awaited()
             upd.callback_query.edit_message_text.assert_awaited_once()
             sent = upd.callback_query.edit_message_text.call_args.args[0]
-            self.assertIn("Nama brand di link Shopee ini apa?", sent)
+            self.assertIn("Buka Link Shopee", sent)
+            self.assertNotIn("Nama brand di link Shopee ini apa?", sent)
             self.assertFalse(ctx.user_data.get("awaiting_search"))
 
         upd_cat = _make_callback_update(BUTTON_USER, "cat:bug-bounty:0")
@@ -648,7 +652,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         upd_cat.callback_query.message.reply_text.assert_not_awaited()
         upd_cat.callback_query.edit_message_text.assert_awaited_once()
         sent_cat = upd_cat.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("Nama brand di link Shopee ini apa?", sent_cat)
+        self.assertIn("Buka Link Shopee", sent_cat)
+        self.assertNotIn("Nama brand di link Shopee ini apa?", sent_cat)
 
     async def test_one_bubble_navigation_and_category_labels(self):
         """1 bubble: status & Back pakai edit; daftar kategori berisi 5 kategori

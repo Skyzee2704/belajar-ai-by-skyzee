@@ -34,6 +34,12 @@ def _wrong_brand(correct: str) -> str:
     return next(b for b in BRANDS if b != correct)
 
 
+async def _open_quiz(user_id: int) -> None:
+    """Simulasi user mengetuk tombol 'Buka Link Shopee' soal aktifnya."""
+    opened = await bot.mark_quiz_link_opened(user_id)
+    assert opened, "soal aktif harus ada saat dibuka"
+
+
 async def _cleanup_user(user_id: int) -> None:
     pool = await bot.get_pool()
     async with pool.acquire() as conn:
@@ -81,6 +87,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         seen = []
         for _ in range(5):
             q = await bot.issue_quiz_question(USER, "tester")
+            await _open_quiz(USER)
             seen.append((q["brand"], q["link_url"]))
             res = await bot.answer_quiz(USER, "tester", q["brand"])
             self.assertEqual(res["status"], "correct")
@@ -101,9 +108,14 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         for i in range(3):
             prev_link = current["link_url"]
             prev_brand = current["brand"]
+            await _open_quiz(USER)
             res = await bot.answer_quiz(USER, "tester", _wrong_brand(prev_brand))
             self.assertEqual(res["status"], "wrong", f"percobaan salah ke-{i+1}")
             new_q = res["question"]
+            self.assertFalse(
+                new_q["link_opened"],
+                "soal baru harus TERKUNCI lagi sampai link barunya dibuka",
+            )
             self.assertNotEqual(
                 new_q["link_url"],
                 prev_link,
@@ -122,6 +134,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["link_url"], current["link_url"])
         self.assertEqual(state["brand"], current["brand"])
         self.assertEqual(state["attempts"], 0)
+        self.assertFalse(state["link_opened"], "soal terakhir masih terkunci")
         self.assertEqual(await bot._count_quiz_answers(USER), 3)
 
         # Pastikan semua jawaban salah tercatat dengan correct=0 di quiz_answers
@@ -135,12 +148,24 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_wrong_message_tells_new_question_and_different_link(self):
         q1 = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
         res = await bot.answer_quiz(USER, "tester", _wrong_brand(q1["brand"]))
         self.assertEqual(res["status"], "wrong")
         q2 = res["question"]
         self.assertNotEqual(q2["link_url"], q1["link_url"])
 
-        text = bot.build_quiz_text(q2, wrong=True)
+        # Soal baru masih TERKUNCI: teks tidak menampilkan URL & tanpa disclaimer.
+        gated_text = bot.build_quiz_text(q2, wrong=True)
+        self.assertIn("salah", gated_text.lower())
+        self.assertIn("BARU", gated_text)
+        self.assertIn("BERBEDA", gated_text)
+        self.assertIn("Buka Link Shopee", gated_text)
+        self.assertNotIn(q2["link_url"], gated_text, "link BARU belum boleh tampil")
+        self.assertNotIn(q1["link_url"], gated_text, "link LAMA tidak boleh tampil lagi")
+        self.assertNotIn("Yang dicek bot", gated_text)
+
+        # Setelah dibuka: link BARU tampil, disclaimer tetap tidak ada.
+        text = bot.build_quiz_text({**q2, "link_opened": True}, wrong=True)
         self.assertIn("salah", text.lower())
         self.assertIn("BARU", text)
         self.assertIn("BERBEDA", text)
@@ -152,17 +177,21 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(q1["brand"], text)
         self.assertNotIn(q2["brand"], text)
         self.assertNotIn("Jawaban yang benar", text)
+        self.assertNotIn("Yang dicek bot", text)
 
     async def test_wrong_then_correct_unlocks_1h(self):
         current = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
         res1 = await bot.answer_quiz(USER, "tester", _wrong_brand(current["brand"]))
         self.assertEqual(res1["status"], "wrong")
         current = res1["question"]
 
+        await _open_quiz(USER)
         res2 = await bot.answer_quiz(USER, "tester", _wrong_brand(current["brand"]))
         self.assertEqual(res2["status"], "wrong")
         current = res2["question"]
 
+        await _open_quiz(USER)
         res = await bot.answer_quiz(USER, "tester", current["brand"])
         self.assertEqual(res["status"], "correct")
         status = await bot.get_unlock_status(USER)
@@ -177,6 +206,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         current = await bot.issue_quiz_question(USER, "tester")
         for i in range(10):
             prev_link = current["link_url"]
+            await _open_quiz(USER)
             res = await bot.answer_quiz(USER, "tester", _wrong_brand(current["brand"]))
             self.assertEqual(res["status"], "wrong", f"salah ke-{i+1}")
             new_q = res["question"]
@@ -184,6 +214,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(new_q["attempts"], 0)
             current = new_q
 
+        await _open_quiz(USER)
         res = await bot.answer_quiz(USER, "tester", current["brand"])
         self.assertEqual(res["status"], "correct")
         status = await bot.get_unlock_status(USER)
@@ -196,11 +227,77 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         res = await bot.answer_quiz(USER, "tester", "Credifox")
         self.assertEqual(res["status"], "no_question")
 
+    async def test_quiz_gated_until_link_opened(self):
+        """Jawaban sebelum buka link -> not_opened, tidak dinilai/dicatat."""
+        q = await bot.issue_quiz_question(USER, "tester")
+        state = await bot.get_quiz_state(USER)
+        self.assertIsNotNone(state)
+        self.assertFalse(state["link_opened"])
+
+        res = await bot.answer_quiz(USER, "tester", q["brand"])
+        self.assertEqual(res["status"], "not_opened")
+        self.assertEqual(await bot._count_quiz_answers(USER), 0)
+        self.assertIsNotNone(await bot.get_quiz_state(USER))
+
+        await _open_quiz(USER)
+        res = await bot.answer_quiz(USER, "tester", q["brand"])
+        self.assertEqual(res["status"], "correct")
+        self.assertEqual(await bot._count_quiz_answers(USER), 1)
+
+    async def test_quiz_text_and_keyboard_gated_then_opened(self):
+        """Terkunci: tanpa URL & tanpa tombol jawaban; terbuka: lengkap."""
+        q = await bot.issue_quiz_question(USER, "tester")
+
+        gated_text = bot.build_quiz_text(q)
+        self.assertNotIn(q["link_url"], gated_text)
+        self.assertNotIn("Nama brand di link Shopee ini apa?", gated_text)
+        self.assertNotIn("Yang dicek bot", gated_text)
+        self.assertIn("Buka Link Shopee", gated_text)
+
+        gated_kb = bot.build_quiz_keyboard(q)
+        gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
+        self.assertEqual(len(gated_buttons), 1)
+        self.assertEqual(gated_buttons[0].callback_data, "quiz:open")
+        self.assertIsNone(gated_buttons[0].url)
+
+        opened = {**q, "link_opened": True}
+        text = bot.build_quiz_text(opened)
+        self.assertIn(q["link_url"], text)
+        self.assertIn("Nama brand di link Shopee ini apa?", text)
+        self.assertNotIn("Yang dicek bot", text)
+
+        kb = bot.build_quiz_keyboard(opened)
+        buttons = [b for row in kb.inline_keyboard for b in row]
+        self.assertEqual(buttons[0].url, q["link_url"])
+        answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
+        self.assertEqual(len(answer_buttons), 4)
+        self.assertEqual(
+            sorted(b.text for b in answer_buttons), sorted(BRANDS)
+        )
+
+    async def test_format_wita(self):
+        """Jam bot = jam user (WITA, UTC+8), bukan UTC."""
+        from datetime import datetime, timezone
+
+        self.assertEqual(
+            bot._format_wita(datetime(2026, 12, 1, 19, 0, tzinfo=timezone.utc)),
+            "02 Des 2026, 03:00 WITA",
+        )
+        # Lewat tengah malam + ganti tahun.
+        self.assertEqual(
+            bot._format_wita(datetime(2026, 12, 31, 20, 0, tzinfo=timezone.utc)),
+            "01 Jan 2027, 04:00 WITA",
+        )
+        self.assertEqual(
+            bot._format_wita(datetime(2026, 12, 2, 3, 13, tzinfo=timezone.utc)),
+            "02 Des 2026, 11:13 WITA",
+        )
+
     async def test_options_cover_all_4_brands(self):
         q = await bot.issue_quiz_question(USER, "tester")
         self.assertEqual(len(q["options"]), 4)
         self.assertEqual(sorted(q["options"]), sorted(BRANDS))
-        kb = bot.build_quiz_keyboard(q)
+        kb = bot.build_quiz_keyboard({**q, "link_opened": True})
         callbacks = [
             b.callback_data
             for row in kb.inline_keyboard[1:]
@@ -211,6 +308,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_expired_unlock_gets_next_rotation_link(self):
         q1 = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
         await bot.answer_quiz(USER, "tester", q1["brand"])
         self.assertTrue((await bot.get_unlock_status(USER))["is_unlocked"])
         # Mundurkan expiry ~61 menit ke belakang (simulasi unlock 1 jam habis)
@@ -230,6 +328,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_quiz_prompt_reuses_active_question_and_updates_on_wrong(self):
         q1 = await bot.issue_quiz_question(USER, "tester")
+        await _open_quiz(USER)
         text, _ = await bot.build_quiz_prompt(USER, "tester")
         self.assertIn(q1["link_url"], text)
         self.assertIn("Nama brand di link Shopee ini apa?", text)
@@ -239,19 +338,31 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         q2 = res["question"]
         self.assertNotEqual(q2["link_url"], q1["link_url"])
 
+        # Soal baru TERKUNCI: prompt belum menampilkan link barunya.
         text2, _ = await bot.build_quiz_prompt(USER, "tester")
-        self.assertIn(q2["link_url"], text2)
+        self.assertNotIn(q2["link_url"], text2)
+        self.assertIn("Buka Link Shopee", text2)
+
+        # Setelah dibuka, prompt menampilkan soal baru.
+        await _open_quiz(USER)
+        text3, _ = await bot.build_quiz_prompt(USER, "tester")
+        self.assertIn(q2["link_url"], text3)
 
     async def test_full_quiz_flow_correct_unlocks_1h(self):
-        """Alur lengkap: /start (belum unlock) -> soal -> jawab benar -> unlock 1 jam."""
+        """Alur lengkap: /start (belum unlock) -> soal -> buka link -> jawab benar -> unlock 1 jam."""
         status = await bot.get_unlock_status(USER)
         self.assertFalse(status["is_unlocked"])
         text, _ = await bot.build_quiz_prompt(USER, "tester")
-        self.assertIn("Nama brand di link Shopee ini apa?", text)
         self.assertIn(html.escape(bot.CATALOG_TITLE), text)
         self.assertNotIn("Tutorial", text)
+        # Soal masih TERKUNCI: pertanyaan & link belum tampil.
+        self.assertNotIn("Nama brand di link Shopee ini apa?", text)
+        self.assertIn("Buka Link Shopee", text)
         state = await bot.get_quiz_state(USER)
         self.assertIsNotNone(state)
+        await _open_quiz(USER)
+        text, _ = await bot.build_quiz_prompt(USER, "tester")
+        self.assertIn("Nama brand di link Shopee ini apa?", text)
         res = await bot.answer_quiz(USER, "tester", state["brand"])
         self.assertEqual(res["status"], "correct")
         status = await bot.get_unlock_status(USER)

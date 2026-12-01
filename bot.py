@@ -359,7 +359,8 @@ CREATE TABLE IF NOT EXISTS quiz_state (
                 brand TEXT NOT NULL,
                 link_url TEXT NOT NULL,
                 shown_at TIMESTAMPTZ NOT NULL,
-                attempts INTEGER NOT NULL DEFAULT 0
+                attempts INTEGER NOT NULL DEFAULT 0,
+                link_opened INTEGER NOT NULL DEFAULT 0
             );
 CREATE TABLE IF NOT EXISTS quiz_answers (
                 id BIGSERIAL PRIMARY KEY,
@@ -372,6 +373,12 @@ CREATE TABLE IF NOT EXISTS quiz_answers (
                 answered_at TIMESTAMPTZ NOT NULL
             );
             """
+        )
+        # Migrasi tabel lama (Neon sudah punya quiz_state tanpa kolom ini):
+        # tandai apakah user sudah mengetuk tombol "Buka Link Shopee" soal aktifnya.
+        await conn.execute(
+            "ALTER TABLE quiz_state "
+            "ADD COLUMN IF NOT EXISTS link_opened INTEGER NOT NULL DEFAULT 0"
         )
     _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")
@@ -501,6 +508,24 @@ def format_duration(delta: timedelta) -> str:
     return f"{seconds} detik"
 
 
+_WITA_MONTHS = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+]
+
+
+def _format_wita(dt: datetime) -> str:
+    """Format datetime aware ke jam user (WITA, UTC+8), mis. '02 Des 2026, 03:15 WITA'.
+
+    Jam di bot mengikuti jam user, bukan UTC.
+    """
+    local = _parse_iso_utc(dt).astimezone(timezone(timedelta(hours=8)))
+    return (
+        f"{local.day:02d} {_WITA_MONTHS[local.month - 1]} {local.year}, "
+        f"{local.hour:02d}:{local.minute:02d} WITA"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Kuis Shopee — Rotasi 4 Link Affiliate, 1 Soal (tebak brand)
 # ---------------------------------------------------------------------------
@@ -551,7 +576,8 @@ async def issue_quiz_question(
                 brand = excluded.brand,
                 link_url = excluded.link_url,
                 shown_at = excluded.shown_at,
-                attempts = 0
+                attempts = 0,
+                link_opened = 0
             """,
             user_id,
             username or "",
@@ -571,6 +597,7 @@ async def issue_quiz_question(
         "brand": link["brand"],
         "link_url": link["url"],
         "options": _shuffled_brand_options(),
+        "link_opened": False,
     }
 
 
@@ -582,7 +609,7 @@ async def get_quiz_state(
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT user_id, username, brand, link_url, shown_at, attempts"
+            "SELECT user_id, username, brand, link_url, shown_at, attempts, link_opened"
             " FROM quiz_state WHERE user_id = $1",
             user_id,
         )
@@ -596,6 +623,7 @@ async def get_quiz_state(
         "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
         "attempts": int(row["attempts"]),
         "options": _shuffled_brand_options(),
+        "link_opened": bool(row["link_opened"]),
     }
 
 
@@ -623,18 +651,25 @@ async def answer_quiz(
 
     Mengembalikan dict:
       - {"status": "no_question"} — user belum punya soal aktif (suruh /start).
+      - {"status": "not_opened"} — user belum mengetuk tombol "Buka Link Shopee"
+        soal aktifnya: jawaban TIDAK dinilai, tidak dicatat.
       - {"status": "correct", "expires_at": ...} — jawaban benar: unlock selama
         UNLOCK_HOURS jam (default 1 jam), soal dihapus, jawaban dicatat (correct=1).
       - {"status": "wrong", "question": {...}} — jawaban SALAH: jawaban dicatat
         (correct=0), soal lama dihapus, dan diterbitkan SOAL BARU dengan link
         Shopee acak yang BERBEDA dari soal sebelumnya (mencegah tebak-tebakan
-        eliminasi pada 1 link). Counter attempts di-reset ke 0 untuk soal baru.
+        eliminasi pada 1 link). Counter attempts di-reset ke 0 untuk soal baru,
+        dan soal baru itu TERKUNCI lagi (link_opened=0) sampai user mengetuk
+        tombol "Buka Link Shopee"-nya.
         Jawaban benar TIDAK PERNAH dikembalikan/diungkap di sini.
         User tidak pernah dikunci: boleh salah berkali-kali.
     """
     state = await get_quiz_state(user_id, db_path)
     if state is None:
         return {"status": "no_question"}
+
+    if not state.get("link_opened"):
+        return {"status": "not_opened"}
 
     is_correct = answer.strip() == state["brand"]
     now = _utc_now()
@@ -701,6 +736,7 @@ async def answer_quiz(
         "shown_at": now.isoformat(),
         "attempts": 0,
         "options": _shuffled_brand_options(),
+        "link_opened": False,
     }
     return {"status": "wrong", "question": new_question}
 
@@ -744,12 +780,18 @@ def build_quiz_text(
     menyuruh user klik link baru itu dan baca nama brandnya di sana, dan TIDAK BOLEH
     mengungkap jawaban benar (nama brand benar tidak ditulis di teks ini —
     brand hanya ada di tombol jawaban).
+
+    GATING (Sky, 2 Des 2026): soal TERKUNCI sampai user mengetuk tombol
+    "Buka Link Shopee" (callback `quiz:open`). Selama `link_opened` False,
+    teks TIDAK menampilkan URL Shopee mentah dan TIDAK menampilkan pertanyaan —
+    hanya instruksi untuk mengetuk tombolnya dulu. Setelah dibuka, tampil
+    lengkap (link + pertanyaan) seperti biasa.
     """
     if wrong:
         header = (
             "❌ <b>Jawaban kamu salah!</b>\n\n"
             "🔄 Ini adalah <b>soal BARU</b> dengan <b>link Shopee yang BERBEDA</b>.\n"
-            "👉 Klik dulu link Shopee baru di bawah ini, lalu <b>BACA nama brandnya</b> "
+            "👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah, lalu <b>BACA nama brandnya</b> "
             "baik-baik di halaman Shopee itu, baru pilih jawabannya:"
         )
     elif expired:
@@ -764,22 +806,33 @@ def build_quiz_text(
             "jawab dulu 1 soal kuis ini:"
         )
 
+    if not question.get("link_opened"):
+        return (
+            header
+            + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah ini — "
+            "soal kuisnya baru bisa dijawab setelah kamu membukanya."
+        )
+
     link_block = (
         f'\n\n🛒 Link Shopee: <a href="{html.escape(question["link_url"])}">'
         f"{html.escape(question['link_url'])}</a>"
     )
     question_block = "\n\n❓ <b>Nama brand di link Shopee ini apa?</b>"
 
-    note_block = (
-        "\n\nℹ️ <i>Yang dicek bot adalah jawaban kuismu, bukan kliknya — "
-        "klik Shopee tidak bisa diverifikasi server-side. "
-        f"Jawaban benar = akses aktif {UNLOCK_HOURS} jam.</i>"
-    )
-    return header + link_block + question_block + note_block
+    return header + link_block + question_block
 
 
 def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
-    """Keyboard kuis: tombol buka link + 4 tombol brand (diacak), 2 per baris."""
+    """Keyboard kuis.
+
+    Terkunci (`link_opened` False): HANYA tombol "Buka Link Shopee" (callback
+    `quiz:open`) — tombol jawaban belum tampil, jadi kuis belum bisa dijawab.
+    Terbuka: tombol URL Shopee + 4 tombol brand (diacak), 2 per baris.
+    """
+    if not question.get("link_opened"):
+        return InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🛒 Buka Link Shopee", callback_data="quiz:open")]]
+        )
     buttons: list[list[InlineKeyboardButton]] = [
         [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])]
     ]
@@ -1139,6 +1192,54 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
+async def mark_quiz_link_opened(user_id: int, db_path: Path = DB_PATH) -> bool:
+    """Tandai soal aktif user sudah dibuka lewat tombol "Buka Link Shopee".
+
+    Mengembalikan True kalau ada soal aktif yang ditandai, False kalau tidak ada.
+    """
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "UPDATE quiz_state SET link_opened = 1 WHERE user_id = $1 "
+            "RETURNING user_id",
+            user_id,
+        )
+    return row is not None
+
+
+async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler tombol "Buka Link Shopee" (callback_data='quiz:open').
+
+    Menandai soal aktif sudah dibuka, lalu mengedit pesan yang sama menjadi
+    soal lengkap (link Shopee + tombol jawaban). Tanpa mengetuk tombol ini
+    kuis tidak bisa dijawab: answer_quiz menolak jawaban saat link_opened False.
+    """
+    query = update.callback_query
+    user = update.effective_user
+    if not query or not user or not query.data:
+        return
+
+    state = await get_quiz_state(user.id)
+    if state is None:
+        await query.answer("Soalnya sudah tidak aktif.")
+        await query.edit_message_text(
+            "Soal kuisnya sudah tidak aktif. Kirim /start untuk dapat soal baru ya.",
+        )
+        return
+
+    await mark_quiz_link_opened(user.id)
+    state["link_opened"] = True
+    current_text = (query.message.text or "") if query.message else ""
+    wrong = "Jawaban kamu salah" in current_text
+    await query.answer("Link dibuka! Sekarang jawab kuisnya ya.")
+    await query.edit_message_text(
+        build_quiz_text(state, wrong=wrong),
+        parse_mode=ParseMode.HTML,
+        reply_markup=build_quiz_keyboard(state),
+        disable_web_page_preview=True,
+    )
+
+
 async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handler tombol jawaban kuis (callback_data='quiz:<brand>').
 
@@ -1160,6 +1261,10 @@ async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     result = await answer_quiz(user.id, user.username, answer)
 
+    if result["status"] == "not_opened":
+        await query.answer("Buka link Shopee dulu ya 👆", show_alert=True)
+        return
+
     if result["status"] == "no_question":
         await query.answer("Soalnya sudah tidak aktif.")
         await query.edit_message_text(
@@ -1173,7 +1278,7 @@ async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await query.answer("Benar! 🎉 Akses kamu dibuka.")
         unlock_header = (
             f"✅ <b>Unlocked! Berlaku {UNLOCK_HOURS} jam</b>\n"
-            f"Berlaku sampai: <code>{expires_at.strftime('%Y-%m-%d %H:%M UTC')}</code>\n\n"
+            f"Berlaku sampai: <code>{_format_wita(expires_at)}</code>\n\n"
         )
         await query.edit_message_text(
             unlock_header + build_main_menu_text(remaining),
@@ -1460,8 +1565,8 @@ async def _render_status_text(
 ) -> tuple[str, InlineKeyboardMarkup | None]:
     status = await get_unlock_status(user_id)
     if status["is_unlocked"]:
-        unlocked_str = status["unlocked_at"].strftime("%Y-%m-%d %H:%M UTC")
-        expires_str = status["unlock_expires_at"].strftime("%Y-%m-%d %H:%M UTC")
+        unlocked_str = _format_wita(status["unlocked_at"])
+        expires_str = _format_wita(status["unlock_expires_at"])
         text = (
             "📊 <b>Status Akses Kamu</b>\n\n"
             "Status: <b>✅ UNLOCKED (Aktif)</b>\n"
@@ -1473,7 +1578,7 @@ async def _render_status_text(
         return text, build_main_menu_keyboard()
 
     if status["ever_unlocked"]:
-        expires_str = status["unlock_expires_at"].strftime("%Y-%m-%d %H:%M UTC")
+        expires_str = _format_wita(status["unlock_expires_at"])
         prompt_text, prompt_kb = await build_quiz_prompt(
             user_id, username, expired=True
         )
@@ -1696,6 +1801,7 @@ def build_application() -> Application:
     application.add_handler(CommandHandler("skill", cmd_skill))
     application.add_handler(CommandHandler("status", cmd_status))
 
+    application.add_handler(CallbackQueryHandler(cb_quiz_open, pattern=r"^quiz:open$"))
     application.add_handler(CallbackQueryHandler(cb_quiz_answer, pattern=r"^quiz:"))
     application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^menu:"))
     application.add_handler(CallbackQueryHandler(cb_category_skills, pattern=r"^cat:"))

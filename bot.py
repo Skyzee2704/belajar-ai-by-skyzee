@@ -900,29 +900,18 @@ def _format_skill_link_line(
     desc_limit: int | None = 60,
     include_category: bool = False,
 ) -> str:
-    """Format 1 baris repo sebagai bullet + link GitHub (+ author & deskripsi opsional)."""
+    """Format 1 repo sebagai blok 3 baris (Sky, 2 Des 2026): nama tebal,
+    deskripsi, link GitHub — tanpa 'oleh @author'."""
     name = item["name"]
     url = skill_github_url(item)
-    if url:
-        label = f'<a href="{html.escape(url)}">{html.escape(name)}</a>'
-    else:
-        label = f"<code>{html.escape(name)}</code>"
-
-    author_part = (
-        f" — oleh @{html.escape(item['author'])}" if item.get("author") else ""
-    )
-    cat_name = item.get("category_name") or item.get("category") or ""
-    cat_part = (
-        f" <i>[{html.escape(cat_name)}]</i>"
-        if include_category and cat_name
-        else ""
-    )
-    desc_part = ""
+    lines = [f"<b>{html.escape(name)}</b>"]
     if desc_limit and item.get("description"):
         short_desc = _truncate_text(item["description"], desc_limit)
         if short_desc:
-            desc_part = f" — {html.escape(short_desc)}"
-    return f"• {label}{author_part}{cat_part}{desc_part}"
+            lines.append(html.escape(short_desc))
+    if url:
+        lines.append(f'<a href="{html.escape(url)}">🔗 GitHub</a>')
+    return "\n".join(lines)
 
 
 def _assemble_skill_lines_within_limit(
@@ -941,7 +930,11 @@ def _assemble_skill_lines_within_limit(
             )
             for item in items
         ]
-        candidate = "\n".join(part for part in (header, "\n".join(lines), footer) if part)
+        candidate = "\n\n".join(
+            part
+            for part in (header.strip(), "\n\n".join(lines), footer.strip())
+            if part
+        )
         if len(candidate) <= TELEGRAM_MAX_MESSAGE_LEN:
             return candidate
 
@@ -953,12 +946,14 @@ def _assemble_skill_lines_within_limit(
         line = _format_skill_link_line(
             item, desc_limit=None, include_category=include_category
         )
-        add_len = len(line) + (1 if kept else 0)
+        add_len = len(line) + (2 if kept else 0)
         if used + add_len > budget:
             break
         kept.append(line)
         used += add_len
-    return "\n".join(part for part in (header, "\n".join(kept), footer) if part)[:TELEGRAM_MAX_MESSAGE_LEN]
+    return "\n\n".join(
+        part for part in (header.strip(), "\n\n".join(kept), footer.strip()) if part
+    )[:TELEGRAM_MAX_MESSAGE_LEN]
 
 
 def build_categories_menu() -> tuple[str, InlineKeyboardMarkup]:
@@ -992,8 +987,6 @@ def build_category_skills_page(
     )
 
     header = f"📂 <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo\n"
-    if cat_meta and cat_meta.get("description"):
-        header += f"<i>{html.escape(cat_meta['description'])}</i>\n"
     footer = "\n💡 Detail repo: <code>/skill &lt;nama repo&gt;</code>"
 
     if not cat_repos:

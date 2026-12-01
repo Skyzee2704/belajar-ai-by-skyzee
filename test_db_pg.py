@@ -281,6 +281,40 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(state["link_url"], q1["link_url"])
         self.assertFalse(state["link_opened"])
 
+    async def test_go_code_rotates_and_old_code_unresolvable(self):
+        """Kode redirect pendek: ada di soal baru, berganti tiap soal baru,
+        kode lama tidak bisa dipakai lagi."""
+        q1 = await bot.issue_quiz_question(USER, "tester")
+        self.assertRegex(q1["go_code"], r"^[A-Za-z0-9]{8}$")
+        self.assertEqual(bot.build_shopee_go_url(q1), (
+            f"https://sky-belajar-ai-bot.vercel.app/"
+            f"shopee-link{bot._shopee_link_index(q1['brand'])}/{q1['go_code']}"
+        ))
+        found = await bot.resolve_shopee_go_code(q1["go_code"])
+        self.assertIsNotNone(found)
+        self.assertEqual(found["user_id"], USER)
+        self.assertEqual(found["link_url"], q1["link_url"])
+
+        # Jawab salah -> soal baru, kode baru; kode lama mati.
+        await _open_quiz(USER)
+        res = await bot.answer_quiz(USER, "tester", _wrong_brand(q1["brand"]))
+        q2 = res["question"]
+        self.assertNotEqual(q2["go_code"], q1["go_code"])
+        self.assertIsNone(await bot.resolve_shopee_go_code(q1["go_code"]))
+        found2 = await bot.resolve_shopee_go_code(q2["go_code"])
+        self.assertIsNotNone(found2)
+        self.assertEqual(found2["link_url"], q2["link_url"])
+
+        # /start (reissue) -> kode baru lagi; kode sebelumnya mati.
+        await _open_quiz(USER)
+        q3 = await bot.reissue_quiz_question(USER, "tester")
+        self.assertNotEqual(q3["go_code"], q2["go_code"])
+        self.assertIsNone(await bot.resolve_shopee_go_code(q2["go_code"]))
+        self.assertIsNotNone(await bot.resolve_shopee_go_code(q3["go_code"]))
+        self.assertIsNone(await bot.resolve_shopee_go_code("xxxxxxxx"))
+        self.assertIsNone(await bot.resolve_shopee_go_code("short"))
+        self.assertIsNone(await bot.resolve_shopee_go_code(""))
+
     async def test_quiz_text_and_keyboard_gated_then_opened(self):
         """Terkunci: tanpa URL & tanpa tombol jawaban; terbuka: lengkap."""
         q = await bot.issue_quiz_question(USER, "tester")
@@ -294,11 +328,15 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
         self.assertEqual(len(gated_buttons), 2)
-        # Tombol pertama melewati redirect bertanda tangan milik kita.
+        # Tombol pertama = link redirect PENDEK /shopee-link<N>/<kode>.
         redirect = urlsplit(gated_buttons[0].url)
-        params = parse_qs(redirect.query)
         self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
-        self.assertTrue(bot.verify_shopee_go_signature(USER, q["brand"], params["s"][0]))
+        self.assertEqual(redirect.query, "")
+        parts = redirect.path.strip("/").split("/")
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[0], f"shopee-link{bot._shopee_link_index(q['brand'])}")
+        self.assertRegex(parts[1], r"^[A-Za-z0-9]{8}$")
+        self.assertEqual(parts[1], q["go_code"])
         self.assertIsNone(gated_buttons[0].callback_data)
         # Tombol kedua = konfirmasi sudah buka, baru kuis terbuka.
         self.assertEqual(gated_buttons[1].callback_data, "quiz:open")

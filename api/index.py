@@ -559,22 +559,63 @@ class handler(BaseHTTPRequestHandler):
                 return
             self._send_html(401, _admin_login_html(admin_path, error=True))
 
-    def _handle_shopee_go(self, query: str) -> None:
+    def _handle_shopee_go(self, query: str, path: str = "") -> None:
+        """Redirect pendek /shopee-link<N>/<kode> (dan fallback HMAC lama).
+
+        Jalur kode (baru): query `idx` + `code` (dari rewrite vercel.json) atau
+        path /shopee-link<N>/<kode> langsung. Kode dicari di quiz_state; nomor
+        link harus cocok dengan brand soal itu. Jalur HMAC (lama): query
+        `u` + `b` + `s` — dipertahankan untuk tombol di pesan lama.
+        Keduanya mencatat klik dulu, baru 302 ke Shopee; gagal mencatat = 500.
+        """
         params = parse_qs(query, keep_blank_values=True)
-        # Tolak parameter ambigu dan ID yang tidak dapat disimpan di BIGINT.
-        if any(len(params.get(key, [])) != 1 for key in ("u", "b", "s")):
-            self._send_html(404, "not found", {"Cache-Control": "no-store"})
-            return
-        try:
-            user_id = int(params["u"][0])
-        except ValueError:
-            user_id = 0
-        brand = params["b"][0]
-        if not bot_module.verify_shopee_go_signature(user_id, brand, params["s"][0]):
-            self._send_html(404, "not found", {"Cache-Control": "no-store"})
-            return
-        link_url = next(link["url"] for link in bot_module.SHOPEE_LINKS
-                        if link["brand"] == brand)
+
+        user_id: int | None = None
+        link_url: str | None = None
+
+        # --- Jalur kode pendek ---
+        code = (params.get("code") or [None])[0]
+        idx = (params.get("idx") or [None])[0]
+        if code is None and path.startswith("/shopee-link"):
+            parts = path.strip("/").split("/")
+            if len(parts) == 2:
+                idx = parts[0][len("shopee-link"):]
+                code = parts[1]
+        if code is not None:
+            if idx is None or not idx.isdigit():
+                self._send_html(404, "not found", {"Cache-Control": "no-store"})
+                return
+            try:
+                state = _run(bot_module.resolve_shopee_go_code(code))
+            except Exception:  # noqa: BLE001 - DB down = fail closed
+                bot_module.logger.exception("Gagal memeriksa kode redirect Shopee")
+                self._send_html(500, "coba lagi", {"Cache-Control": "no-store"})
+                return
+            if (
+                state is None
+                or bot_module._shopee_link_index(state["brand"]) != int(idx)
+            ):
+                self._send_html(404, "not found", {"Cache-Control": "no-store"})
+                return
+            user_id = int(state["user_id"])
+            link_url = state["link_url"]
+        else:
+            # --- Jalur HMAC lama (tombol di pesan lama) ---
+            if any(len(params.get(key, [])) != 1 for key in ("u", "b", "s")):
+                self._send_html(404, "not found", {"Cache-Control": "no-store"})
+                return
+            try:
+                user_id = int(params["u"][0])
+            except ValueError:
+                user_id = 0
+            brand = params["b"][0]
+            if not bot_module.verify_shopee_go_signature(
+                user_id, brand, params["s"][0]
+            ):
+                self._send_html(404, "not found", {"Cache-Control": "no-store"})
+                return
+            link_url = next(link["url"] for link in bot_module.SHOPEE_LINKS
+                            if link["brand"] == brand)
         try:
             _run(bot_module.record_shopee_click(user_id, link_url))
         except Exception:  # noqa: BLE001 - gagal mencatat = jangan redirect
@@ -592,10 +633,10 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
-        if path == "/go" or (
+        if path.startswith("/shopee-link") or path == "/go" or (
             path == "/api/index.py" and "go" in parse_qs(split.query, keep_blank_values=True)
         ):
-            self._handle_shopee_go(split.query)
+            self._handle_shopee_go(split.query, path)
             return
         # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
         token = _admin_request_token(path, split.query)

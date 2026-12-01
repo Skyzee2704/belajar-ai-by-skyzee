@@ -28,6 +28,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -62,7 +63,10 @@ load_dotenv(BASE_DIR / ".env")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 # Secret verifikasi webhook Telegram (header X-Telegram-Bot-Api-Secret-Token).
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
-# URL API langsung bekerja tanpa menambah rewrite /go di vercel.json.
+# Domain aplikasi (dipakai link redirect pendek /shopee-link<N>/<kode>).
+APP_BASE_URL = "https://sky-belajar-ai-bot.vercel.app"
+# Endpoint lama (HMAC, query string) — dipertahankan supaya tombol di pesan
+# lama yang sudah terkirim tetap bisa diverifikasi server.
 SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
@@ -362,7 +366,8 @@ CREATE TABLE IF NOT EXISTS quiz_state (
                 link_url TEXT NOT NULL,
                 shown_at TIMESTAMPTZ NOT NULL,
                 attempts INTEGER NOT NULL DEFAULT 0,
-                link_opened INTEGER NOT NULL DEFAULT 0
+                link_opened INTEGER NOT NULL DEFAULT 0,
+                go_code TEXT
             );
 CREATE TABLE IF NOT EXISTS shopee_clicks (
                 user_id BIGINT NOT NULL,
@@ -388,6 +393,10 @@ CREATE TABLE IF NOT EXISTS quiz_answers (
         await conn.execute(
             "ALTER TABLE quiz_state "
             "ADD COLUMN IF NOT EXISTS link_opened INTEGER NOT NULL DEFAULT 0"
+        )
+        # Kode pendek acak per soal, untuk link redirect /shopee-link<N>/<kode>.
+        await conn.execute(
+            "ALTER TABLE quiz_state ADD COLUMN IF NOT EXISTS go_code TEXT"
         )
     _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")
@@ -579,11 +588,64 @@ def verify_shopee_go_signature(user_id: int, brand: str, signature: str) -> bool
     return hmac.compare_digest(_shopee_go_signature(user_id, brand), signature)
 
 
-def build_shopee_go_url(user_id: int, brand: str) -> str:
-    """Link bertanda tangan; tujuan Shopee ditentukan server dari brand."""
-    query = urlencode({"go": "1", "u": user_id, "b": brand,
-                       "s": _shopee_go_signature(user_id, brand)})
-    return f"{SHOPEE_GO_ENDPOINT}?{query}"
+_GO_CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+
+def _new_go_code() -> str:
+    """Kode pendek acak (8 karakter) — token penanda satu soal kuis.
+
+    Dipakai sebagai segmen terakhir link redirect pendek /shopee-link<N>/<kode>.
+    Acak per soal (bukan turunan user/brand), jadi tidak bisa ditebak dari
+    luar; soal baru (jawab salah / /start) selalu mendapat kode baru, sehingga
+    kode soal lama otomatis tidak berlaku lagi.
+    """
+    return "".join(secrets.choice(_GO_CODE_ALPHABET) for _ in range(8))
+
+
+def _shopee_link_index(brand: str) -> int:
+    """Nomor link Shopee 1-based sesuai urutan di SHOPEE_LINKS (1..4)."""
+    for i, link in enumerate(SHOPEE_LINKS, start=1):
+        if link["brand"] == brand:
+            return i
+    raise ValueError(f"brand Shopee tidak dikenal: {brand}")
+
+
+def build_shopee_go_url(question: dict[str, Any]) -> str:
+    """Link redirect pendek untuk soal ini: /shopee-link<N>/<kode>.
+
+    Contoh: https://sky-belajar-ai-bot.vercel.app/shopee-link1/aB3x9QzY
+    Server (api/index.py, rewrite di vercel.json) memakai kode untuk
+    menemukan soal aktif user, mencatat klik, lalu 302 ke Shopee.
+    """
+    code = question.get("go_code")
+    if not code:
+        raise ValueError("soal kuis belum punya go_code")
+    return (
+        f"{APP_BASE_URL}/shopee-link{_shopee_link_index(question['brand'])}/{code}"
+    )
+
+
+async def resolve_shopee_go_code(code: str) -> dict[str, Any] | None:
+    """Cari soal aktif dari kode redirect pendek; None kalau kode tak dikenal."""
+    if not re.fullmatch(r"[A-Za-z0-9]{8}", code or ""):
+        return None
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT user_id, username, brand, link_url, shown_at "
+            "FROM quiz_state WHERE go_code = $1 "
+            "ORDER BY shown_at DESC LIMIT 1",
+            code,
+        )
+    if not row:
+        return None
+    return {
+        "user_id": int(row["user_id"]),
+        "username": row["username"],
+        "brand": row["brand"],
+        "link_url": row["link_url"],
+        "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
+    }
 
 
 async def record_shopee_click(user_id: int, link_url: str) -> None:
@@ -625,26 +687,29 @@ async def issue_quiz_question(
     total = await _count_quiz_answers(user_id, db_path)
     link = SHOPEE_LINKS[total % len(SHOPEE_LINKS)]
     now = _utc_now()
+    go_code = _new_go_code()
 
     pool = await get_pool()
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts)
-            VALUES ($1, $2, $3, $4, $5, 0)
+            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts, go_code)
+            VALUES ($1, $2, $3, $4, $5, 0, $6)
             ON CONFLICT(user_id) DO UPDATE SET
                 username = excluded.username,
                 brand = excluded.brand,
                 link_url = excluded.link_url,
                 shown_at = excluded.shown_at,
                 attempts = 0,
-                link_opened = 0
+                link_opened = 0,
+                go_code = excluded.go_code
             """,
             user_id,
             username or "",
             link["brand"],
             link["url"],
             now,
+            go_code,
         )
 
     logger.info(
@@ -660,6 +725,7 @@ async def issue_quiz_question(
         "link_url": link["url"],
         "options": _shuffled_brand_options(),
         "link_opened": False,
+        "go_code": go_code,
     }
 
 
@@ -680,26 +746,29 @@ async def reissue_quiz_question(
 
     link = _pick_random_different_link(current["link_url"], current["brand"])
     now = _utc_now()
+    go_code = _new_go_code()
 
     pool = await get_pool()
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts, link_opened)
-            VALUES ($1, $2, $3, $4, $5, 0, 0)
+            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts, link_opened, go_code)
+            VALUES ($1, $2, $3, $4, $5, 0, 0, $6)
             ON CONFLICT(user_id) DO UPDATE SET
                 username = excluded.username,
                 brand = excluded.brand,
                 link_url = excluded.link_url,
                 shown_at = excluded.shown_at,
                 attempts = 0,
-                link_opened = 0
+                link_opened = 0,
+                go_code = excluded.go_code
             """,
             user_id,
             username or "",
             link["brand"],
             link["url"],
             now,
+            go_code,
         )
 
     logger.info(
@@ -714,6 +783,7 @@ async def reissue_quiz_question(
         "link_url": link["url"],
         "options": _shuffled_brand_options(),
         "link_opened": False,
+        "go_code": go_code,
     }
 
 
@@ -721,14 +791,26 @@ async def get_quiz_state(
     user_id: int,
     db_path: Path = DB_PATH,
 ) -> dict[str, Any] | None:
-    """Ambil soal kuis aktif user (None kalau belum ada soal)."""
+    """Ambil soal kuis aktif user (None kalau belum ada soal).
+
+    Soal lama (dibuat sebelum kolom go_code ada) yang belum punya kode akan
+    diberi kode di sini (lazy backfill) supaya tombol redirect-nya tetap jalan.
+    """
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT user_id, username, brand, link_url, shown_at, attempts, link_opened"
+            "SELECT user_id, username, brand, link_url, shown_at, attempts, link_opened, go_code"
             " FROM quiz_state WHERE user_id = $1",
             user_id,
         )
+        go_code = row["go_code"] if row else None
+        if row and not go_code:
+            go_code = _new_go_code()
+            await conn.execute(
+                "UPDATE quiz_state SET go_code = $1 WHERE user_id = $2",
+                go_code,
+                user_id,
+            )
     if not row:
         return None
     return {
@@ -740,6 +822,7 @@ async def get_quiz_state(
         "attempts": int(row["attempts"]),
         "options": _shuffled_brand_options(),
         "link_opened": bool(row["link_opened"]),
+        "go_code": go_code,
     }
 
 
@@ -796,6 +879,7 @@ async def answer_quiz(
     )
 
     pool = await get_pool()
+    new_go_code = _new_go_code()
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute(
@@ -816,14 +900,15 @@ async def answer_quiz(
             if not is_correct and new_link is not None:
                 await conn.execute(
                     """
-                    INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts)
-                    VALUES ($1, $2, $3, $4, $5, 0)
+                    INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts, go_code)
+                    VALUES ($1, $2, $3, $4, $5, 0, $6)
                     """,
                     user_id,
                     username or "",
                     new_link["brand"],
                     new_link["url"],
                     now,
+                    new_go_code,
                 )
 
     if is_correct:
@@ -853,6 +938,7 @@ async def answer_quiz(
         "attempts": 0,
         "options": _shuffled_brand_options(),
         "link_opened": False,
+        "go_code": new_go_code,
     }
     return {"status": "wrong", "question": new_question}
 
@@ -955,7 +1041,7 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
             [
                 [InlineKeyboardButton(
                     "🛒 Buka Link Shopee",
-                    url=build_shopee_go_url(question["user_id"], question["brand"]),
+                    url=build_shopee_go_url(question),
                 )],
                 [
                     InlineKeyboardButton(

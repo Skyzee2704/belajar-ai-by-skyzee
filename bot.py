@@ -1429,7 +1429,7 @@ async def ensure_unlocked(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 def _get_http_session(context: ContextTypes.DEFAULT_TYPE) -> aiohttp.ClientSession:
     session: aiohttp.ClientSession | None = context.application.bot_data.get("http_session")
     if session is None or session.closed:
-        session = aiohttp.ClientSession()
+        session = aiohttp.ClientSession(trust_env=True)
         context.application.bot_data["http_session"] = session
     return session
 
@@ -1948,7 +1948,7 @@ async def post_init(application: Application) -> None:
     """Inisialisasi Postgres (Neon) dan HTTP session saat bot mulai jalan."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     await init_db_pg()
-    application.bot_data["http_session"] = aiohttp.ClientSession()
+    application.bot_data["http_session"] = aiohttp.ClientSession(trust_env=True)
     logger.info(
         "Bot siap | owner=%s | repos=%s | UNLOCK_HOURS=%s | CACHE_TTL_SECONDS=%s",
         SKILLS_OWNER,

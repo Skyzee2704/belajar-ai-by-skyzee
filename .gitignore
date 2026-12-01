@@ -1,0 +1,13 @@
+.env
+.env.local
+.env.*.local
+__pycache__/
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
+cache/
+venv/
+.venv/
+.neon
+node_modules/

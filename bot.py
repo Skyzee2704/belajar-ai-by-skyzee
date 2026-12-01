@@ -1,0 +1,1712 @@
+"""Telegram Bot untuk Tutorial AI & Katalog Skill AI.
+
+Bot ini menyediakan akses ke katalog ~482 skill AI (yang di-host per kategori
+di GitHub) serta daftar tutorial AI dengan mekanisme gating kuis affiliate Shopee.
+
+CATATAN JUJUR TENTANG GATING SHOPEE:
+Klik link affiliate Shopee TIDAK BISA diverifikasi secara server-side tanpa
+integrasi API / webhook resmi dari Shopee Affiliate Program. Oleh karena itu,
+bot ini TIDAK memverifikasi klik — yang diverifikasi bot adalah JAWABAN KUIS:
+user membuka link Shopee yang ditampilkan (rotasi 4 link affiliate), lalu
+menjawab pertanyaan "Nama brand di link Shopee ini apa?" dengan memilih 1 dari
+4 tombol brand. Jawaban benar -> unlock 24 jam; jawaban salah -> soal baru
+dengan link rotasi berikutnya (user tidak pernah dikunci permanen). Semua
+jawaban + unlock dicatat di Postgres (Neon) — tabel `quiz_answers`, `quiz_state`,
+`click_logs`, `users` (dulu SQLite lokal, kini Neon Postgres via asyncpg).
+
+Jangan pernah mengklaim ke user atau pihak lain bahwa bot ini melakukan
+verifikasi klik Shopee secara server-side.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import html
+import json
+import logging
+import os
+import random
+import re
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import aiohttp
+import asyncpg
+from dotenv import load_dotenv
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.constants import ParseMode
+from telegram.ext import (
+    Application,
+    ApplicationBuilder,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+)
+
+# ---------------------------------------------------------------------------
+# Konfigurasi & Konstanta
+# ---------------------------------------------------------------------------
+
+BASE_DIR = Path(__file__).resolve().parent
+# Lokal: .env.local didahulukan (berisi secret asli), lalu .env.
+# Vercel: env var datang dari dashboard, file .env* tidak ada — aman dilewati.
+load_dotenv(BASE_DIR / ".env.local")
+load_dotenv(BASE_DIR / ".env")
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+# Secret verifikasi webhook Telegram (header X-Telegram-Bot-Api-Secret-Token).
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+# Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+SKILLS_OWNER = os.getenv("SKILLS_OWNER", "Skyzee2704").strip() or "Skyzee2704"
+
+
+def _is_valid_http_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _parse_shopee_links(raw: str) -> list[dict[str, str]]:
+    """Parse env SHOPEE_LINKS: format "Brand|https://...,Brand|https://...".
+
+    Entri yang brand-nya kosong / URL-nya tidak valid dilewati.
+    """
+    links: list[dict[str, str]] = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if not part or "|" not in part:
+            continue
+        brand, url = part.split("|", 1)
+        brand, url = brand.strip(), url.strip()
+        if brand and _is_valid_http_url(url):
+            links.append({"brand": brand, "url": url})
+    return links
+
+
+# Link affiliate Shopee (4 brand) — sumber utama: env SHOPEE_LINKS.
+# Link-link ini adalah URL share publik (bukan rahasia); daftar yang sama
+# dipakai sebagai fallback kalau env kosong/rusak, supaya kuis tetap jalan.
+DEFAULT_SHOPEE_LINKS: list[dict[str, str]] = [
+    {"brand": "Credifox", "url": "https://s.shopee.co.id/5fqkTUxbAQ"},
+    {"brand": "Tyeso", "url": "https://s.shopee.co.id/9fMtF3lmVj"},
+    {"brand": "Raingel", "url": "https://s.shopee.co.id/8fUM3GgXVy"},
+    {"brand": "Cuculemon", "url": "https://s.shopee.co.id/7VIOf9aTou"},
+]
+
+SHOPEE_LINKS = _parse_shopee_links(os.getenv("SHOPEE_LINKS", ""))
+if not SHOPEE_LINKS:
+    SHOPEE_LINKS = list(DEFAULT_SHOPEE_LINKS)
+
+# ---------------------------------------------------------------------------
+# Kategori skill -> repo GitHub per kategori (SATU repo per kategori).
+# Nama repo dipersingkat atas order Sky 1 Des 2026 16:20 WITA
+# (dulu: sky-ai-skills-<kategori>). Sumber mapping: skills-mapping.json.
+# Layout tiap repo (hasil split-skills.py): skill ada di ROOT repo,
+#   https://github.com/<owner>/<repo>/<skill>/SKILL.md
+#   https://raw.githubusercontent.com/<owner>/<repo>/main/<skill>/SKILL.md
+# Manifest opsional per repo (dibuat saat push): index.json, tutorials.json.
+# ---------------------------------------------------------------------------
+CATEGORY_REPOS: dict[str, dict[str, Any]] = {
+    "bug-bounty": {
+        "repo": "sky-bug-bounty",
+        "name": "Bug Bounty & Hunting",
+        "description": "Workflow bounty end-to-end: recon, hunting per vuln class (hunt-*), validasi temuan, triage, dan report ke HackerOne/Bugcrowd/Immunefi.",
+        "count": 112,
+    },
+    "web-offensive": {
+        "repo": "sky-web-offensive",
+        "name": "Web & API Offensive",
+        "description": "Playbook serangan web/API: XSS, SQLi, SSRF, SSTI, XXE, auth bypass, JWT/OAuth, GraphQL.",
+        "count": 58,
+    },
+    "infra-redteam": {
+        "repo": "sky-infra-redteam",
+        "name": "Infrastructure, Cloud & Red Team",
+        "description": "Serangan infrastruktur: Active Directory, cloud, Kubernetes, jaringan, privilege escalation, forensik.",
+        "count": 41,
+    },
+    "web3-smart-contract": {
+        "repo": "sky-web3-contract",
+        "name": "Web3, Smart Contract & NFT",
+        "description": "Audit smart contract multi-chain (EVM, Solana, TON, Cairo, Cosmos, Substrate, Algorand).",
+        "count": 23,
+    },
+    "game-dev-3d": {
+        "repo": "sky-game-dev-3d",
+        "name": "Game Dev & 3D",
+        "description": "Bikin game dan aset 3D: Three.js, Godot, Unity, Unreal, Roblox, Phaser, Bevy, Blender.",
+        "count": 109,
+    },
+    "ai-agent-automation": {
+        "repo": "sky-ai-agent",
+        "name": "AI Agent & Automation",
+        "description": "Skill tentang AI agent itu sendiri: LLM security/red-team, MCP, prompt injection, orkestrasi agent.",
+        "count": 21,
+    },
+    "coding-devtools": {
+        "repo": "sky-coding-devtools",
+        "name": "Coding, Testing & Dev Tools",
+        "description": "Tooling developer: bahasa modern, fuzzing, property/mutation testing, patch & review, GitHub workflow.",
+        "count": 40,
+    },
+    "security-audit-defense": {
+        "repo": "sky-security-audit",
+        "name": "Security Audit & Defense",
+        "description": "Audit defensif dan pertahanan: SAST/scanner (Semgrep, CodeQL, Trailmark), code review, SOC/SIEM, IR.",
+        "count": 46,
+    },
+    "compliance-governance": {
+        "repo": "sky-compliance",
+        "name": "Compliance, Privacy & Governance",
+        "description": "Kepatuhan dan tata kelola: HIPAA, PCI DSS, NIST CSF, kontrol audit, privasi/GDPR.",
+        "count": 8,
+    },
+    "crypto-binary": {
+        "repo": "sky-crypto-binary",
+        "name": "Crypto, Binary & Reverse Engineering",
+        "description": "Eksploitasi binary dan kriptografi: heap/stack/ROP, kernel exploit, sandbox escape, analisis kripto.",
+        "count": 23,
+    },
+    "culture-index": {
+        "repo": "sky-culture-index",
+        "name": "Culture Index & People Analytics",
+        "description": "Interpretasi survei Culture Index: profil perilaku individu & tim, deteksi burnout (Survey vs Job, EU), profil hiring, coaching manajer, dan mediasi konflik. Satu-satunya skill HR/non-teknis di koleksi ini.",
+        "count": 1,
+    },
+}
+
+
+def category_raw_base(cat_id: str) -> str | None:
+    """Base URL raw.githubusercontent untuk repo kategori tertentu."""
+    entry = CATEGORY_REPOS.get(cat_id)
+    if not entry:
+        return None
+    return f"https://raw.githubusercontent.com/{SKILLS_OWNER}/{entry['repo']}/main"
+
+
+def category_github_url(cat_id: str) -> str | None:
+    """URL halaman GitHub repo kategori tertentu."""
+    entry = CATEGORY_REPOS.get(cat_id)
+    if not entry:
+        return None
+    return f"https://github.com/{SKILLS_OWNER}/{entry['repo']}"
+
+
+def _parse_int_env(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+        return max(minimum, value)
+    except ValueError:
+        return default
+
+
+UNLOCK_HOURS = _parse_int_env("UNLOCK_HOURS", 24, minimum=1)
+CACHE_TTL_SECONDS = _parse_int_env("CACHE_TTL_SECONDS", 3600, minimum=0)
+
+DB_PATH = BASE_DIR / "unlocked.db"  # legacy: tidak dipakai lagi (Postgres), dipertahankan agar signature fungsi DB lama tetap kompatibel.
+# Cache skill GitHub: di Vercel filesystem hanya /tmp yang bisa ditulis.
+CACHE_DIR = Path("/tmp/bot-cache") if os.getenv("VERCEL") else BASE_DIR / "cache"
+
+HTTP_TIMEOUT_SECONDS = 15
+TELEGRAM_MAX_MESSAGE_LEN = 4096
+SKILL_PREVIEW_CHARS = 4000
+MAX_SEARCH_RESULTS = 25
+
+SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+# ---------------------------------------------------------------------------
+# Logging
+# ---------------------------------------------------------------------------
+
+logging.basicConfig(
+    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
+    level=logging.INFO,
+)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logger = logging.getLogger("telegram_ai_skill_bot")
+
+# ---------------------------------------------------------------------------
+# Fallback Data (digunakan jika fetch ke GitHub gagal / belum tersedia)
+# ---------------------------------------------------------------------------
+
+# Fallback = mapping kategori->repo di atas (sumber kebenaran lokal,
+# selaras dengan skills-mapping.json). Dipakai /kategori, /cari, /skill
+# kalau fetch manifest per repo gagal / repo belum di-push.
+FALLBACK_CATEGORIES: list[dict[str, Any]] = [
+    {
+        "id": cat_id,
+        "repo": entry["repo"],
+        "name": entry["name"],
+        "description": entry["description"],
+        "count": entry["count"],
+    }
+    for cat_id, entry in CATEGORY_REPOS.items()
+]
+
+FALLBACK_INDEX: list[dict[str, str]] = [
+    {
+        "name": "bb-methodology",
+        "category": "bug-bounty",
+        "description": "Metodologi bug bounty terstruktur dari recon sampai validasi.",
+    },
+    {
+        "name": "bug-bounty-null200ok",
+        "category": "bug-bounty",
+        "description": "Panduan hunting Web2 & Web3 berbasis bukti PoC.",
+    },
+    {
+        "name": "evm-audit-skills",
+        "category": "web3-smart-contract",
+        "description": "Checklist audit smart contract EVM & DeFi.",
+    },
+    {
+        "name": "blender-game-3d",
+        "category": "game-dev-3d",
+        "description": "Pipeline pembuatan aset 3D di Blender untuk game engine.",
+    },
+    {
+        "name": "ai-agent-orchestrator",
+        "category": "ai-agent-automation",
+        "description": "Pola desain dan orkestrasi multi-agent AI.",
+    },
+    {
+        "name": "code-review-defense",
+        "category": "security-audit-defense",
+        "description": "Panduan review keamanan kode dan mitigasi celah umum.",
+    },
+]
+
+FALLBACK_TUTORIALS: list[dict[str, str]] = [
+    {
+        "id": "01-mulai-pakai-skill-ai",
+        "title": "1. Cara Pakai Skill AI (SKILL.md) di Coding Agent",
+        "level": "Pemula",
+        "summary": "Memahami struktur folder skill, frontmatter YAML, dan cara memasangnya ke Claude/Codex/agent lokal.",
+        "url": "https://github.com/Skyzee2704/sky-ai-agent",
+    },
+    {
+        "id": "02-workflow-prompt-dan-konteks",
+        "title": "2. Merancang Prompt & Konteks Efektif untuk Agent",
+        "level": "Menengah",
+        "summary": "Teknik memecah tugas besar, membatasi scope, dan memverifikasi output agent berbasis data.",
+        "url": "https://github.com/Skyzee2704/sky-ai-agent",
+    },
+    {
+        "id": "03-otomatisasi-dengan-python-dan-ai",
+        "title": "3. Membangun Bot & Otomatisasi AI dengan Python Async",
+        "level": "Menengah",
+        "summary": "Langkah praktis menggabungkan API LLM, caching lokal, dan Telegram Bot async.",
+        "url": "https://github.com/Skyzee2704/sky-ai-agent",
+    },
+]
+
+
+# ---------------------------------------------------------------------------
+# Database Postgres (Neon, asyncpg) — Status Unlock & Log Klik
+# ---------------------------------------------------------------------------
+
+_pool: asyncpg.Pool | None = None
+_pool_loop: Any = None  # event loop yang membuat pool (pool terikat ke loop-nya)
+
+
+def _sanitize_database_url(url: str) -> str:
+    """Bersihkan DSN Neon untuk asyncpg.
+
+    asyncpg tidak mengenal param `channel_binding` (Neon menambahkannya di
+    connection string) — param itu dibuang. `sslmode=require` dipertahankan.
+    """
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    if not url:
+        return url
+    parts = urlsplit(url)
+    query = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k != "channel_binding"
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+async def get_pool() -> asyncpg.Pool:
+    """Connection pool asyncpg (lazy, satu per proses/instance).
+
+    statement_cache_size=0: Neon pooler (PgBouncer, transaction mode) tidak
+    mendukung prepared-statement cache asyncpg.
+
+    Pool terikat ke event loop pembuatnya: kalau dipanggil dari loop lain
+    (mis. tiap request webhook bikin loop baru), pool dibuat ulang.
+    """
+    global _pool, _pool_loop
+    loop = asyncio.get_running_loop()
+    if _pool is None or _pool_loop is not loop:
+        if not DATABASE_URL:
+            raise RuntimeError("DATABASE_URL belum diatur (Neon Postgres).")
+        # Pool lama (kalau ada) tidak ditutup di sini — loop-nya mungkin sudah
+        # mati; koneksinya akan timeout sendiri di sisi server.
+        _pool = await asyncpg.create_pool(
+            _sanitize_database_url(DATABASE_URL),
+            min_size=1,
+            max_size=5,
+            statement_cache_size=0,
+            command_timeout=30,
+        )
+        _pool_loop = loop
+    return _pool
+
+
+async def close_pool() -> None:
+    """Tutup pool (dipakai post_shutdown polling lokal)."""
+    global _pool, _pool_loop
+    if _pool is not None:
+        await _pool.close()
+        _pool = None
+        _pool_loop = None
+
+
+async def init_db_pg() -> None:
+    """Inisialisasi tabel Postgres (idempotent) untuk status unlock & kuis."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                user_id BIGINT PRIMARY KEY,
+                username TEXT,
+                unlocked_at TIMESTAMPTZ NOT NULL,
+                unlock_expires_at TIMESTAMPTZ NOT NULL
+            )
+            """
+        )
+        # Log setiap kali user berhasil unlock (dulu: tombol konfirmasi klik).
+        # Sekarang unlock hanya terjadi setelah jawaban kuis benar; ini catatan
+        # unlock, BUKAN bukti verifikasi klik dari Shopee.
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS click_logs (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                username TEXT,
+                clicked_at TIMESTAMPTZ NOT NULL,
+                unlock_expires_at TIMESTAMPTZ NOT NULL
+            )
+            """
+        )
+        # Soal kuis aktif user (1 soal per user): link + brand yang ditampilkan.
+        # Dipakai untuk mengecek jawaban tanpa pernah mengungkap jawaban benar.
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quiz_state (
+                user_id BIGINT PRIMARY KEY,
+                username TEXT,
+                brand TEXT NOT NULL,
+                link_url TEXT NOT NULL,
+                shown_at TIMESTAMPTZ NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+        # Riwayat semua jawaban kuis (benar/salah) — juga jadi dasar rotasi link.
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quiz_answers (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                username TEXT,
+                link_url TEXT NOT NULL,
+                brand_shown TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                correct INTEGER NOT NULL,
+                answered_at TIMESTAMPTZ NOT NULL
+            )
+            """
+        )
+    logger.info("Postgres siap (Neon)")
+
+
+async def init_db(db_path: Path = DB_PATH) -> None:
+    """Kompatibilitas lama: init_db() kini memanggil init_db_pg() (db_path diabaikan)."""
+    await init_db_pg()
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse_iso_utc(raw: str | datetime) -> datetime:
+    """Parse ISO string ATAU datetime (Postgres TIMESTAMPTZ -> datetime aware)."""
+    if isinstance(raw, datetime):
+        dt = raw
+    else:
+        dt = datetime.fromisoformat(raw)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+async def record_unlock_click(
+    user_id: int,
+    username: str | None,
+    db_path: Path = DB_PATH,
+) -> tuple[datetime, datetime]:
+    """Catat unlock 24 jam setelah user MENJAWAB KUIS DENGAN BENAR.
+
+    PENTING: Tidak ada verifikasi server-side ke Shopee di sini. Yang
+    diverifikasi bot adalah jawaban kuis brand-nya, BUKAN kliknya. Fungsi ini
+    hanya mencatat unlock ke tabel `click_logs` dan `users`.
+    """
+    now = _utc_now()
+    expires_at = now + timedelta(hours=UNLOCK_HOURS)
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                INSERT INTO users (user_id, username, unlocked_at, unlock_expires_at)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    username = excluded.username,
+                    unlocked_at = excluded.unlocked_at,
+                    unlock_expires_at = excluded.unlock_expires_at
+                """,
+                user_id,
+                username or "",
+                now,
+                expires_at,
+            )
+            await conn.execute(
+                """
+                INSERT INTO click_logs (user_id, username, clicked_at, unlock_expires_at)
+                VALUES ($1, $2, $3, $4)
+                """,
+                user_id,
+                username or "",
+                now,
+                expires_at,
+            )
+
+    logger.info(
+        "Unlock kuis dicatat | user_id=%s username=%s expires_at=%s",
+        user_id,
+        username or "-",
+        expires_at.isoformat(),
+    )
+    return now, expires_at
+
+
+async def get_unlock_status(
+    user_id: int,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any]:
+    """Ambil status unlock user beserta sisa waktu dan total klik tercatat."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT user_id, username, unlocked_at, unlock_expires_at FROM users WHERE user_id = $1",
+            user_id,
+        )
+        total_clicks = await conn.fetchval(
+            "SELECT COUNT(*) FROM click_logs WHERE user_id = $1",
+            user_id,
+        )
+    total_clicks = int(total_clicks or 0)
+
+    if not row:
+        return {
+            "is_unlocked": False,
+            "ever_unlocked": False,
+            "unlocked_at": None,
+            "unlock_expires_at": None,
+            "remaining": timedelta(0),
+            "total_clicks": total_clicks,
+        }
+
+    unlocked_at = _parse_iso_utc(row["unlocked_at"])
+    expires_at = _parse_iso_utc(row["unlock_expires_at"])
+    now = _utc_now()
+    remaining = expires_at - now
+    is_unlocked = remaining.total_seconds() > 0
+
+    return {
+        "is_unlocked": is_unlocked,
+        "ever_unlocked": True,
+        "unlocked_at": unlocked_at,
+        "unlock_expires_at": expires_at,
+        "remaining": remaining if is_unlocked else timedelta(0),
+        "total_clicks": total_clicks,
+    }
+
+
+def format_duration(delta: timedelta) -> str:
+    """Format timedelta menjadi teks bahasa Indonesia yang mudah dibaca."""
+    total_seconds = max(0, int(delta.total_seconds()))
+    hours, rem = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(rem, 60)
+    if hours > 0:
+        return f"{hours} jam {minutes} menit"
+    if minutes > 0:
+        return f"{minutes} menit {seconds} detik"
+    return f"{seconds} detik"
+
+
+# ---------------------------------------------------------------------------
+# Kuis Shopee — Rotasi 4 Link Affiliate, 1 Soal (tebak brand)
+# ---------------------------------------------------------------------------
+
+async def _count_quiz_answers(user_id: int, db_path: Path = DB_PATH) -> int:
+    """Jumlah jawaban kuis yang pernah diberikan user (dasar rotasi link)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        total = await conn.fetchval(
+            "SELECT COUNT(*) FROM quiz_answers WHERE user_id = $1",
+            user_id,
+        )
+    return int(total or 0)
+
+
+def _shuffled_brand_options() -> list[str]:
+    """Keempat brand diacak urutannya untuk tombol jawaban."""
+    options = [link["brand"] for link in SHOPEE_LINKS]
+    random.shuffle(options)
+    return options
+
+
+async def issue_quiz_question(
+    user_id: int,
+    username: str | None,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any]:
+    """Terbitkan soal kuis baru untuk user (rotasi round-robin per user).
+
+    Link dipilih dari SHOPEE_LINKS berdasarkan jumlah jawaban kuis user
+    sebelumnya: index = total_jawaban % jumlah_link. Jadi tiap soal baru
+    (mis. setelah unlock habis / jawaban benar) memakai link berikutnya.
+    Soal + brand yang benar disimpan di `quiz_state` supaya jawabannya
+    bisa dicek tanpa pernah ditampilkan ke user.
+    """
+    total = await _count_quiz_answers(user_id, db_path)
+    link = SHOPEE_LINKS[total % len(SHOPEE_LINKS)]
+    now = _utc_now()
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO quiz_state (user_id, username, brand, link_url, shown_at, attempts)
+            VALUES ($1, $2, $3, $4, $5, 0)
+            ON CONFLICT(user_id) DO UPDATE SET
+                username = excluded.username,
+                brand = excluded.brand,
+                link_url = excluded.link_url,
+                shown_at = excluded.shown_at,
+                attempts = 0
+            """,
+            user_id,
+            username or "",
+            link["brand"],
+            link["url"],
+            now,
+        )
+
+    logger.info(
+        "Soal kuis diterbitkan | user_id=%s brand=%s link=%s (jawaban ke-%s)",
+        user_id,
+        link["brand"],
+        link["url"],
+        total + 1,
+    )
+    return {
+        "brand": link["brand"],
+        "link_url": link["url"],
+        "options": _shuffled_brand_options(),
+    }
+
+
+async def get_quiz_state(
+    user_id: int,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any] | None:
+    """Ambil soal kuis aktif user (None kalau belum ada soal)."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT user_id, username, brand, link_url, shown_at, attempts"
+            " FROM quiz_state WHERE user_id = $1",
+            user_id,
+        )
+    if not row:
+        return None
+    return {
+        "user_id": row["user_id"],
+        "username": row["username"],
+        "brand": row["brand"],
+        "link_url": row["link_url"],
+        "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
+        "attempts": int(row["attempts"]),
+        "options": _shuffled_brand_options(),
+    }
+
+
+async def answer_quiz(
+    user_id: int,
+    username: str | None,
+    answer: str,
+    db_path: Path = DB_PATH,
+) -> dict[str, Any]:
+    """Nilai satu jawaban kuis.
+
+    Mengembalikan dict:
+      - {"status": "no_question"} — user belum punya soal aktif (suruh /start).
+      - {"status": "correct", "expires_at": ...} — jawaban benar: unlock 24 jam,
+        soal dihapus, jawaban dicatat (correct=1).
+      - {"status": "wrong", "question": {...}} — jawaban SALAH: jawaban dicatat
+        (correct=0), attempts +1, soal TETAP SAMA (link yang sama) supaya user
+        disuruh klik link itu dan baca nama brandnya, lalu jawab ulang soal
+        yang sama. Jawaban benar TIDAK PERNAH dikembalikan/diungkap di sini.
+        User tidak pernah dikunci: boleh salah berkali-kali.
+    """
+    state = await get_quiz_state(user_id, db_path)
+    if state is None:
+        return {"status": "no_question"}
+
+    is_correct = answer.strip() == state["brand"]
+    now = _utc_now()
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                INSERT INTO quiz_answers
+                    (user_id, username, link_url, brand_shown, answer, correct, answered_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                """,
+                user_id,
+                username or "",
+                state["link_url"],
+                state["brand"],
+                answer.strip(),
+                1 if is_correct else 0,
+                now,
+            )
+            if is_correct:
+                await conn.execute("DELETE FROM quiz_state WHERE user_id = $1", user_id)
+            else:
+                await conn.execute(
+                    "UPDATE quiz_state SET attempts = attempts + 1 WHERE user_id = $1",
+                    user_id,
+                )
+
+    if is_correct:
+        _, expires_at = await record_unlock_click(user_id, username, db_path)
+        logger.info(
+            "Kuis BENAR | user_id=%s brand=%s expires_at=%s",
+            user_id,
+            state["brand"],
+            expires_at.isoformat(),
+        )
+        return {"status": "correct", "expires_at": expires_at}
+
+    logger.info(
+        "Kuis SALAH | user_id=%s jawab=%s (soal tetap: link sama)",
+        user_id,
+        answer.strip(),
+    )
+    refreshed = await get_quiz_state(user_id, db_path)
+    return {"status": "wrong", "question": refreshed}
+
+
+# ---------------------------------------------------------------------------
+# Fetcher & Cache Lokal (./cache/)
+# ---------------------------------------------------------------------------
+
+
+def _cache_file_for_key(cache_key: str, ext: str = "txt") -> Path:
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        # Vercel: filesystem read-only di luar /tmp — cache dimatikan (fetch tetap jalan).
+        logger.warning("Tidak bisa membuat cache dir %s: %s", CACHE_DIR, exc)
+    digest = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:24]
+    safe_prefix = re.sub(r"[^A-Za-z0-9_-]+", "_", cache_key)[:40].strip("_")
+    filename = f"{safe_prefix}_{digest}.{ext}" if safe_prefix else f"{digest}.{ext}"
+    return CACHE_DIR / filename
+
+
+def _read_cache(path: Path, allow_stale: bool = False) -> str | None:
+    if not path.exists():
+        return None
+    if not allow_stale and CACHE_TTL_SECONDS > 0:
+        age = time.time() - path.stat().st_mtime
+        if age > CACHE_TTL_SECONDS:
+            return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        logger.warning("Gagal membaca cache %s: %s", path, exc)
+        return None
+
+
+def _write_cache(path: Path, content: str) -> None:
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    except OSError as exc:
+        logger.warning("Gagal menulis cache %s: %s", path, exc)
+
+
+async def fetch_text_cached(
+    session: aiohttp.ClientSession,
+    url: str,
+    cache_key: str,
+    ext: str = "txt",
+) -> tuple[str | None, str]:
+    """Ambil teks dari URL dengan cache lokal TTL.
+
+    Mengembalikan tuple `(content, source)` dengan `source` bernilai:
+    `"cache"`, `"remote"`, `"stale-cache"`, atau `"error"`.
+    """
+    cache_path = _cache_file_for_key(cache_key, ext=ext)
+
+    cached = _read_cache(cache_path, allow_stale=False)
+    if cached is not None:
+        return cached, "cache"
+
+    try:
+        timeout = aiohttp.ClientTimeout(total=HTTP_TIMEOUT_SECONDS)
+        async with session.get(url, timeout=timeout) as resp:
+            if resp.status == 200:
+                text = await resp.text(encoding="utf-8", errors="replace")
+                _write_cache(cache_path, text)
+                return text, "remote"
+            logger.warning("HTTP %s saat fetch %s", resp.status, url)
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        logger.warning("Gagal fetch %s: %s", url, exc)
+
+    stale = _read_cache(cache_path, allow_stale=True)
+    if stale is not None:
+        return stale, "stale-cache"
+
+    return None, "error"
+
+
+async def fetch_json_cached(
+    session: aiohttp.ClientSession,
+    url: str,
+    cache_key: str,
+) -> tuple[Any | None, str]:
+    """Ambil dan parse JSON dari URL dengan cache lokal."""
+    raw, source = await fetch_text_cached(session, url, cache_key, ext="json")
+    if raw is None:
+        return None, "error"
+    try:
+        return json.loads(raw), source
+    except json.JSONDecodeError as exc:
+        logger.warning("JSON tidak valid dari %s: %s", url, exc)
+        return None, "error"
+
+
+def normalize_categories(payload: Any) -> list[dict[str, Any]]:
+    """Normalisasi format categories.json menjadi list dict yang seragam."""
+    raw_items = payload.get("categories") if isinstance(payload, dict) else payload
+    if not isinstance(raw_items, list):
+        return []
+
+    result: list[dict[str, Any]] = []
+    for item in raw_items:
+        if isinstance(item, str):
+            result.append({"id": item, "name": item, "description": "", "count": None})
+        elif isinstance(item, dict):
+            cat_id = str(item.get("id") or item.get("slug") or item.get("name") or "").strip()
+            if not cat_id:
+                continue
+            name = str(item.get("name_id") or item.get("name") or cat_id).strip()
+            desc = str(item.get("description") or "").strip()
+            count = item.get("count")
+            if count is None and isinstance(item.get("skills"), list):
+                count = len(item["skills"])
+            result.append(
+                {
+                    "id": cat_id,
+                    "repo": str(item.get("repo") or CATEGORY_REPOS.get(cat_id, {}).get("repo") or "").strip(),
+                    "name": name,
+                    "description": desc,
+                    "count": count,
+                }
+            )
+    return result
+
+
+def normalize_index(payload: Any) -> list[dict[str, str]]:
+    """Normalisasi berbagai bentuk index.json menjadi list `{name, category, description}`."""
+    items: list[dict[str, str]] = []
+
+    if isinstance(payload, dict):
+        # Format 1: {"skills": [{"name": ..., "category": ..., "description": ...}]}
+        if isinstance(payload.get("skills"), list):
+            raw_list = payload["skills"]
+            for entry in raw_list:
+                if isinstance(entry, dict) and entry.get("name"):
+                    items.append(
+                        {
+                            "name": str(entry["name"]).strip(),
+                            "category": str(entry.get("category") or "").strip(),
+                            "description": str(entry.get("description") or "").strip(),
+                        }
+                    )
+        # Format 2: {"categories": [{"id": "bug-bounty", "skills": ["argus", ...]}]}
+        elif isinstance(payload.get("categories"), list):
+            for cat in payload["categories"]:
+                if not isinstance(cat, dict):
+                    continue
+                cat_id = str(cat.get("id") or cat.get("slug") or "").strip()
+                for skill in cat.get("skills") or []:
+                    if isinstance(skill, str):
+                        items.append({"name": skill.strip(), "category": cat_id, "description": ""})
+                    elif isinstance(skill, dict) and skill.get("name"):
+                        items.append(
+                            {
+                                "name": str(skill["name"]).strip(),
+                                "category": str(skill.get("category") or cat_id).strip(),
+                                "description": str(skill.get("description") or "").strip(),
+                            }
+                        )
+        # Format 3: {"skill-name": "category-id", ...}
+        else:
+            for key, val in payload.items():
+                if isinstance(val, str):
+                    items.append({"name": str(key).strip(), "category": val.strip(), "description": ""})
+                elif isinstance(val, dict):
+                    items.append(
+                        {
+                            "name": str(key).strip(),
+                            "category": str(val.get("category") or "").strip(),
+                            "description": str(val.get("description") or "").strip(),
+                        }
+                    )
+    elif isinstance(payload, list):
+        for entry in payload:
+            if isinstance(entry, dict) and entry.get("name"):
+                items.append(
+                    {
+                        "name": str(entry["name"]).strip(),
+                        "category": str(entry.get("category") or "").strip(),
+                        "description": str(entry.get("description") or "").strip(),
+                    }
+                )
+
+    return [item for item in items if item["name"]]
+
+
+def normalize_tutorials(payload: Any) -> list[dict[str, str]]:
+    """Normalisasi format tutorials.json menjadi list tutorial."""
+    raw_items = payload.get("tutorials") if isinstance(payload, dict) else payload
+    if not isinstance(raw_items, list):
+        return []
+
+    result: list[dict[str, str]] = []
+    for idx, item in enumerate(raw_items, start=1):
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or item.get("name") or f"Tutorial #{idx}").strip()
+        result.append(
+            {
+                "id": str(item.get("id") or idx),
+                "title": title,
+                "level": str(item.get("level") or "").strip(),
+                "summary": str(item.get("summary") or item.get("description") or "").strip(),
+                "url": str(item.get("url") or "").strip(),
+            }
+        )
+    return result
+
+
+async def load_categories(session: aiohttp.ClientSession) -> tuple[list[dict[str, Any]], bool]:
+    """Kategori = mapping CATEGORY_REPOS (sumber kebenaran, selaras skills-mapping.json).
+
+    Tidak fetch categories.json: 11 repo terpisah tidak punya satu manifest
+    pusat. Kalau suatu repo nanti menerbitkan categories.json sendiri,
+    isinya tetap harus cocok dengan mapping ini.
+    """
+    return FALLBACK_CATEGORIES, False
+
+
+async def load_skill_index(session: aiohttp.ClientSession) -> tuple[list[dict[str, str]], bool]:
+    """Gabungkan index.json dari tiap repo kategori (parallel, cached per repo).
+
+    Format index.json per repo (dibuat saat push): {"skills": [{"name", "description"}]}
+    atau {"categories": [...]} atau {"skill-name": "category-id"} — lihat normalize_index.
+    Repo yang belum punya index.json / belum di-push dilewati diam-diam.
+    """
+    import asyncio
+
+    async def _one(cat_id: str) -> list[dict[str, str]]:
+        base = category_raw_base(cat_id)
+        if not base:
+            return []
+        data, _ = await fetch_json_cached(session, f"{base}/index.json", f"index_json_{cat_id}")
+        parsed = normalize_index(data) if data is not None else []
+        for item in parsed:
+            item.setdefault("category", cat_id)
+            if not item.get("category"):
+                item["category"] = cat_id
+        return parsed
+
+    results = await asyncio.gather(*[_one(cat_id) for cat_id in CATEGORY_REPOS], return_exceptions=True)
+    merged: list[dict[str, str]] = []
+    for res in results:
+        if isinstance(res, list):
+            merged.extend(res)
+    if merged:
+        return merged, False
+    return FALLBACK_INDEX, True
+
+
+async def load_tutorials(session: aiohttp.ClientSession) -> tuple[list[dict[str, str]], bool]:
+    """Gabungkan tutorials.json dari tiap repo kategori (parallel, cached per repo).
+
+    Repo yang belum punya tutorials.json dilewati diam-diam.
+    """
+    import asyncio
+
+    async def _one(cat_id: str) -> list[dict[str, str]]:
+        base = category_raw_base(cat_id)
+        if not base:
+            return []
+        data, _ = await fetch_json_cached(session, f"{base}/tutorials.json", f"tutorials_json_{cat_id}")
+        return normalize_tutorials(data) if data is not None else []
+
+    results = await asyncio.gather(*[_one(cat_id) for cat_id in CATEGORY_REPOS], return_exceptions=True)
+    merged: list[dict[str, str]] = []
+    for res in results:
+        if isinstance(res, list):
+            merged.extend(res)
+    if merged:
+        return merged, False
+    return FALLBACK_TUTORIALS, True
+
+
+def raw_url_to_github_blob_url(raw_url: str) -> str:
+    """Konversi URL raw.githubusercontent.com menjadi link halaman file GitHub."""
+    parsed = urlparse(raw_url)
+    if parsed.netloc == "raw.githubusercontent.com":
+        parts = [p for p in parsed.path.split("/") if p]
+        # Format: /{owner}/{repo}/{branch}/{path...}
+        if len(parts) >= 4:
+            owner, repo, branch = parts[0], parts[1], parts[2]
+            file_path = "/".join(parts[3:])
+            return f"https://github.com/{owner}/{repo}/blob/{branch}/{file_path}"
+    return raw_url
+
+
+# ---------------------------------------------------------------------------
+# UI Helpers (Pesan Gating & Menu Utama)
+# ---------------------------------------------------------------------------
+
+
+def build_quiz_text(
+    question: dict[str, Any],
+    *,
+    expired: bool = False,
+    wrong: bool = False,
+) -> str:
+    """Bangun teks soal kuis (murni teks — bisa di-unit-test tanpa Telegram).
+
+    `wrong=True` dipakai saat jawaban sebelumnya salah: teks WAJIB menyuruh user
+    klik link yang SAMA dan baca nama brandnya di sana, dan TIDAK BOLEH
+    mengungkap jawaban benar (nama brand benar tidak ditulis di teks ini —
+    brand hanya ada di tombol jawaban).
+    """
+    if wrong:
+        header = (
+            "❌ <b>Jawaban kamu salah!</b>\n\n"
+            "👉 Klik dulu link Shopee di bawah ini, lalu <b>BACA nama brandnya</b> "
+            "baik-baik di halaman Shopee itu. Setelah itu jawab lagi di bawah — "
+            "soalnya masih sama, linknya masih sama:"
+        )
+    elif expired:
+        header = (
+            f"⏳ Akses kamu sudah habis (berlaku {UNLOCK_HOURS} jam per jawaban benar). "
+            "Jawab 1 soal kuis lagi untuk membuka akses:"
+        )
+    else:
+        header = (
+            "👋 Selamat datang di <b>AI Skill &amp; Tutorial Bot</b>!\n\n"
+            f"Untuk membuka akses katalog skill AI &amp; tutorial selama <b>{UNLOCK_HOURS} jam</b>, "
+            "jawab dulu 1 soal kuis ini:"
+        )
+
+    link_block = (
+        f'\n\n🛒 Link Shopee: <a href="{html.escape(question["link_url"])}">'
+        f"{html.escape(question['link_url'])}</a>"
+    )
+    question_block = "\n\n❓ <b>Nama brand di link Shopee ini apa?</b>"
+
+    note_block = (
+        "\n\nℹ️ <i>Yang dicek bot adalah jawaban kuismu, bukan kliknya — "
+        "klik Shopee tidak bisa diverifikasi server-side. "
+        f"Jawaban benar = akses aktif {UNLOCK_HOURS} jam.</i>"
+    )
+    return header + link_block + question_block + note_block
+
+
+def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
+    """Keyboard kuis: tombol buka link + 4 tombol brand (diacak), 2 per baris."""
+    buttons: list[list[InlineKeyboardButton]] = [
+        [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])]
+    ]
+    options = question.get("options") or _shuffled_brand_options()
+    for i in range(0, len(options), 2):
+        row = [
+            InlineKeyboardButton(brand, callback_data=f"quiz:{brand}")
+            for brand in options[i : i + 2]
+        ]
+        buttons.append(row)
+    return InlineKeyboardMarkup(buttons)
+
+
+async def build_quiz_prompt(
+    user_id: int,
+    username: str | None,
+    *,
+    expired: bool = False,
+    db_path: Path = DB_PATH,
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Bangun pesan + keyboard kuis untuk user yang belum unlock.
+
+    Pakai soal aktif yang sudah ada kalau ada; kalau belum ada, terbitkan
+    soal baru (rotasi link berikutnya). Soal yang sama dipakai ulang sampai
+    dijawab benar — jawaban salah TIDAK mengganti soal.
+    """
+    question = await get_quiz_state(user_id, db_path)
+    if question is None:
+        question = await issue_quiz_question(user_id, username, db_path)
+    return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
+
+
+def build_main_menu_text(remaining: timedelta | None = None) -> str:
+    """Bangun teks menu utama setelah user berhasil unlock."""
+    remaining_line = (
+        f"⏱️ Sisa waktu akses: <b>{format_duration(remaining)}</b>\n\n"
+        if remaining is not None
+        else ""
+    )
+    return (
+        "📚 <b>Menu Utama — AI Skill &amp; Tutorial Bot</b>\n"
+        f"{remaining_line}"
+        "Pilih perintah yang ingin kamu gunakan:\n"
+        "• /kategori — Lihat daftar kategori skill AI\n"
+        "• /skill &lt;nama&gt; — Baca ringkasan SKILL.md (contoh: <code>/skill bb-methodology</code>)\n"
+        "• /tutorial — Daftar tutorial AI\n"
+        "• /cari &lt;kata&gt; — Cari skill berdasarkan nama\n"
+        "• /status — Cek status unlock &amp; sisa waktu"
+    )
+
+
+def build_main_menu_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("📂 Kategori", callback_data="menu:kategori"),
+                InlineKeyboardButton("🎓 Tutorial", callback_data="menu:tutorial"),
+            ],
+            [
+                InlineKeyboardButton("🔎 Cara Cari Skill", callback_data="menu:cari_help"),
+                InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
+            ],
+        ]
+    )
+
+
+async def ensure_unlocked(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
+    """Cek apakah user sedang unlock. Jika belum/expired, kirim prompt unlock."""
+    user = update.effective_user
+    message = update.effective_message
+    if not user or not message:
+        return False
+
+    status = await get_unlock_status(user.id)
+    if status["is_unlocked"]:
+        return True
+
+    text, keyboard = await build_quiz_prompt(
+        user.id, user.username, expired=status["ever_unlocked"]
+    )
+    await message.reply_text(
+        text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+    return False
+
+
+def _get_http_session(context: ContextTypes.DEFAULT_TYPE) -> aiohttp.ClientSession:
+    session: aiohttp.ClientSession | None = context.application.bot_data.get("http_session")
+    if session is None or session.closed:
+        session = aiohttp.ClientSession()
+        context.application.bot_data["http_session"] = session
+    return session
+
+
+# ---------------------------------------------------------------------------
+# Command & Callback Handlers
+# ---------------------------------------------------------------------------
+
+
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /start: sambutan + cek status unlock."""
+    user = update.effective_user
+    message = update.effective_message
+    if not user or not message:
+        return
+
+    status = await get_unlock_status(user.id)
+    if status["is_unlocked"]:
+        await message.reply_text(
+            f"Halo, <b>{html.escape(user.first_name or 'teman')}</b>! Akses kamu masih aktif.\n\n"
+            + build_main_menu_text(status["remaining"]),
+            parse_mode=ParseMode.HTML,
+            reply_markup=build_main_menu_keyboard(),
+        )
+        return
+
+    text, keyboard = await build_quiz_prompt(
+        user.id, user.username, expired=status["ever_unlocked"]
+    )
+    await message.reply_text(
+        text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+
+
+async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler tombol jawaban kuis (callback_data='quiz:<brand>').
+
+    - Benar -> unlock 24 jam + tampilkan menu utama.
+    - Salah -> JANGAN kasih soal baru dan JANGAN ungkap jawaban benar. Balas
+      dengan pesan "klik linknya dan baca nama brandnya" + link yang SAMA +
+      soal yang sama (tombol jawaban ditampilkan lagi untuk jawab ulang).
+    - Tanpa soal aktif -> suruh /start.
+    """
+    query = update.callback_query
+    user = update.effective_user
+    if not query or not user or not query.data:
+        return
+
+    answer = query.data.split(":", 1)[1].strip() if ":" in query.data else ""
+    known_brands = {link["brand"] for link in SHOPEE_LINKS}
+    if not answer or answer not in known_brands:
+        await query.answer("Jawaban tidak dikenal. Coba lagi ya.")
+        return
+
+    result = await answer_quiz(user.id, user.username, answer)
+
+    if result["status"] == "no_question":
+        await query.answer("Soalnya sudah tidak aktif.")
+        await query.edit_message_text(
+            "Soal kuisnya sudah tidak aktif. Kirim /start untuk dapat soal baru ya.",
+        )
+        return
+
+    if result["status"] == "correct":
+        expires_at = result["expires_at"]
+        remaining = expires_at - _utc_now()
+        await query.answer("Benar! 🎉 Akses kamu dibuka.")
+        unlock_header = (
+            f"✅ <b>Unlocked! Berlaku {UNLOCK_HOURS} jam</b>\n"
+            f"Berlaku sampai: <code>{expires_at.strftime('%Y-%m-%d %H:%M UTC')}</code>\n\n"
+        )
+        await query.edit_message_text(
+            unlock_header + build_main_menu_text(remaining),
+            parse_mode=ParseMode.HTML,
+            reply_markup=build_main_menu_keyboard(),
+        )
+        return
+
+    # Salah: soal + link TETAP SAMA, suruh klik linknya & baca nama brandnya.
+    question = result["question"]
+    await query.answer("Jawaban salah. Coba baca lagi brandnya di link Shopee itu ya.")
+    await query.edit_message_text(
+        build_quiz_text(question, wrong=True),
+        parse_mode=ParseMode.HTML,
+        reply_markup=build_quiz_keyboard(question),
+        disable_web_page_preview=True,
+    )
+
+
+async def _render_categories_text(session: aiohttp.ClientSession) -> str:
+    categories, is_fallback = await load_categories(session)
+    lines = ["📂 <b>Daftar Kategori Skill AI</b>\n"]
+    for idx, cat in enumerate(categories, start=1):
+        count_str = f" ({cat['count']} skill)" if cat.get("count") is not None else ""
+        desc = f"\n   <i>{html.escape(cat['description'])}</i>" if cat.get("description") else ""
+        repo = cat.get("repo") or CATEGORY_REPOS.get(cat["id"], {}).get("repo", "")
+        repo_line = f'\n   🔗 <a href="https://github.com/{SKILLS_OWNER}/{html.escape(repo)}">{html.escape(repo)}</a>' if repo else ""
+        lines.append(
+            f"{idx}. <b>{html.escape(cat['name'])}</b> — <code>{html.escape(cat['id'])}</code>{count_str}{desc}{repo_line}"
+        )
+    lines.append("\n💡 Gunakan <code>/cari &lt;kata&gt;</code> untuk mencari skill atau <code>/skill &lt;nama&gt;</code> untuk membaca detailnya.")
+    if is_fallback:
+        lines.append("\n⚠️ <i>Menampilkan daftar lokal (mapping kategori→repo di bot).</i>")
+    return "\n".join(lines)
+
+
+async def cmd_kategori(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /kategori: tampilkan daftar kategori skill."""
+    if not await ensure_unlocked(update, context):
+        return
+    message = update.effective_message
+    if not message:
+        return
+
+    session = _get_http_session(context)
+    text = await _render_categories_text(session)
+    await message.reply_text(text, parse_mode=ParseMode.HTML)
+
+
+async def _render_tutorials_text(session: aiohttp.ClientSession) -> str:
+    tutorials, is_fallback = await load_tutorials(session)
+    lines = ["🎓 <b>Daftar Tutorial AI</b>\n"]
+    for tut in tutorials:
+        level_badge = f" [{html.escape(tut['level'])}]" if tut.get("level") else ""
+        summary = f"\n   {html.escape(tut['summary'])}" if tut.get("summary") else ""
+        link = (
+            f'\n   🔗 <a href="{html.escape(tut["url"])}">Buka Tutorial</a>'
+            if tut.get("url") and _is_valid_http_url(tut["url"])
+            else ""
+        )
+        lines.append(f"• <b>{html.escape(tut['title'])}</b>{level_badge}{summary}{link}")
+    if is_fallback:
+        lines.append("\n⚠️ <i>Menampilkan 3 tutorial contoh (fallback lokal) karena tutorials.json di GitHub belum tersedia.</i>")
+    return "\n".join(lines)
+
+
+async def cmd_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /tutorial: tampilkan daftar tutorial AI."""
+    if not await ensure_unlocked(update, context):
+        return
+    message = update.effective_message
+    if not message:
+        return
+
+    session = _get_http_session(context)
+    text = await _render_tutorials_text(session)
+    await message.reply_text(
+        text,
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
+    )
+
+
+async def cmd_cari(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /cari <kata>: cari skill berdasarkan nama/kategori/deskripsi."""
+    if not await ensure_unlocked(update, context):
+        return
+    message = update.effective_message
+    if not message:
+        return
+
+    query_text = " ".join(context.args or []).strip().lower()
+    if not query_text:
+        await message.reply_text(
+            "🔎 Format: <code>/cari &lt;kata&gt;</code>\nContoh: <code>/cari bounty</code> atau <code>/cari blender</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    session = _get_http_session(context)
+    skills, is_fallback = await load_skill_index(session)
+
+    matches = [
+        item
+        for item in skills
+        if query_text in item["name"].lower()
+        or query_text in item.get("category", "").lower()
+        or query_text in item.get("description", "").lower()
+    ]
+
+    if not matches:
+        fallback_note = (
+            "\n\n⚠️ <i>Pencarian saat ini memakai index fallback lokal (index.json GitHub belum tersedia).</i>"
+            if is_fallback
+            else ""
+        )
+        await message.reply_text(
+            f"❌ Tidak ditemukan skill dengan kata kunci <code>{html.escape(query_text)}</code>.{fallback_note}",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    shown = matches[:MAX_SEARCH_RESULTS]
+    lines = [
+        f"🔎 <b>Hasil pencarian:</b> <code>{html.escape(query_text)}</code> "
+        f"(menampilkan {len(shown)} dari {len(matches)} hasil)\n"
+    ]
+    for item in shown:
+        cat_label = f" <i>[{html.escape(item['category'])}]</i>" if item.get("category") else ""
+        desc = f" — {html.escape(item['description'])}" if item.get("description") else ""
+        lines.append(f"• <code>{html.escape(item['name'])}</code>{cat_label}{desc}")
+
+    lines.append("\n💡 Baca detail dengan: <code>/skill &lt;nama&gt;</code>")
+    if is_fallback:
+        lines.append("⚠️ <i>Sumber: index fallback lokal (index.json GitHub belum bisa diambil).</i>")
+
+    await message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
+
+
+async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /skill <nama>: ambil SKILL.md dari GitHub (cached), kirim 4000 char pertama + link."""
+    if not await ensure_unlocked(update, context):
+        return
+    message = update.effective_message
+    if not message:
+        return
+
+    if not context.args:
+        await message.reply_text(
+            "📄 Format: <code>/skill &lt;nama&gt;</code> atau <code>/skill &lt;kategori&gt;/&lt;nama&gt;</code>\n"
+            "Contoh: <code>/skill bb-methodology</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    raw_arg = context.args[0].strip().strip("/")
+    category: str | None = None
+    skill_name: str = raw_arg
+
+    if "/" in raw_arg:
+        parts = raw_arg.split("/", 1)
+        category, skill_name = parts[0].strip(), parts[1].strip()
+
+    if not SAFE_SLUG_RE.match(skill_name) or (category is not None and not SAFE_SLUG_RE.match(category)):
+        await message.reply_text(
+            "⚠️ Nama skill atau kategori tidak valid. Gunakan huruf, angka, titik, garis bawah, atau tanda hubung saja.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    session = _get_http_session(context)
+
+    # Jika kategori belum disebutkan, cari di index.json terlebih dahulu
+    if not category:
+        skills, _ = await load_skill_index(session)
+        lower_target = skill_name.lower()
+        for item in skills:
+            if item["name"].lower() == lower_target and item.get("category"):
+                category = item["category"]
+                skill_name = item["name"]
+                break
+
+    # Jika masih belum ketemu di index, coba cek satu per satu berdasarkan daftar kategori
+    candidate_categories: list[str] = []
+    if category:
+        candidate_categories.append(category)
+    else:
+        categories, _ = await load_categories(session)
+        candidate_categories = [c["id"] for c in categories if c.get("id")]
+
+    content: str | None = None
+    source = "error"
+    resolved_category: str | None = None
+    resolved_raw_url: str = ""
+
+    for cat_id in candidate_categories:
+        base = category_raw_base(cat_id)
+        if not base:
+            continue
+        # Skill ada di ROOT repo kategorinya: <repo>/<skill>/SKILL.md
+        raw_url = f"{base}/{skill_name}/SKILL.md"
+        text, src = await fetch_text_cached(
+            session,
+            raw_url,
+            cache_key=f"skill_{cat_id}_{skill_name}",
+            ext="md",
+        )
+        if text is not None:
+            content = text
+            source = src
+            resolved_category = cat_id
+            resolved_raw_url = raw_url
+            break
+
+    if content is None or resolved_category is None:
+        tried_hint = (
+            f"<code>{html.escape(category_raw_base(category) or '')}/{html.escape(skill_name)}/SKILL.md</code>"
+            if category and category_raw_base(category)
+            else f"skill <code>{html.escape(skill_name)}</code> di semua repo kategori"
+        )
+        await message.reply_text(
+            f"❌ <b>SKILL.md tidak ditemukan</b> untuk {tried_hint}.\n\n"
+            "Pastikan nama skill benar (cek lewat <code>/cari &lt;kata&gt;</code>) dan "
+            "repo GitHub kategori terkait sudah dipublikasikan.",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    github_url = raw_url_to_github_blob_url(resolved_raw_url)
+    preview = content[:SKILL_PREVIEW_CHARS]
+    is_truncated = len(content) > SKILL_PREVIEW_CHARS
+
+    header = (
+        f"📄 Skill: {skill_name} (kategori: {resolved_category})\n"
+        f"Sumber: {source} | Total: {len(content)} karakter\n"
+        f"{'-' * 36}\n"
+    )
+    footer = (
+        f"\n\n{'... (dipotong pada 4000 karakter pertama)' if is_truncated else ''}\n"
+        f"🔗 GitHub: {github_url}"
+    ).strip()
+
+    combined = f"{header}{preview}\n\n{footer}"
+
+    # Jaga agar tidak pernah melampaui batas 4096 karakter Telegram API
+    if len(combined) <= TELEGRAM_MAX_MESSAGE_LEN:
+        await message.reply_text(combined, disable_web_page_preview=True)
+    else:
+        await message.reply_text(preview, disable_web_page_preview=True)
+        meta_msg = (
+            f"📄 Skill: {skill_name} (kategori: {resolved_category})\n"
+            f"Sumber: {source} | Menampilkan {len(preview)} dari {len(content)} karakter\n"
+            f"🔗 GitHub: {github_url}"
+        )
+        await message.reply_text(meta_msg, disable_web_page_preview=True)
+
+
+async def _render_status_text(
+    user_id: int, username: str | None = None
+) -> tuple[str, InlineKeyboardMarkup | None]:
+    status = await get_unlock_status(user_id)
+    if status["is_unlocked"]:
+        unlocked_str = status["unlocked_at"].strftime("%Y-%m-%d %H:%M UTC")
+        expires_str = status["unlock_expires_at"].strftime("%Y-%m-%d %H:%M UTC")
+        text = (
+            "📊 <b>Status Akses Kamu</b>\n\n"
+            "Status: <b>✅ UNLOCKED (Aktif)</b>\n"
+            f"Dibuka pada: <code>{unlocked_str}</code>\n"
+            f"Berlaku sampai: <code>{expires_str}</code>\n"
+            f"Sisa waktu: <b>{format_duration(status['remaining'])}</b>\n"
+            f"Total konfirmasi klik tercatat: <b>{status['total_clicks']}</b>"
+        )
+        return text, build_main_menu_keyboard()
+
+    if status["ever_unlocked"]:
+        expires_str = status["unlock_expires_at"].strftime("%Y-%m-%d %H:%M UTC")
+        prompt_text, prompt_kb = await build_quiz_prompt(
+            user_id, username, expired=True
+        )
+        text = (
+            "📊 <b>Status Akses Kamu</b>\n\n"
+            "Status: <b>⏳ EXPIRED</b>\n"
+            f"Terakhir berakhir: <code>{expires_str}</code>\n"
+            f"Total konfirmasi klik tercatat: <b>{status['total_clicks']}</b>\n\n"
+            + prompt_text
+        )
+        return text, prompt_kb
+
+    prompt_text, prompt_kb = await build_quiz_prompt(user_id, username, expired=False)
+    text = (
+        "📊 <b>Status Akses Kamu</b>\n\n"
+        "Status: <b>🔒 BELUM UNLOCK</b>\n\n"
+        + prompt_text
+    )
+    return text, prompt_kb
+
+
+async def cmd_status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler /status: tampilkan status unlock user + sisa waktu."""
+    user = update.effective_user
+    message = update.effective_message
+    if not user or not message:
+        return
+
+    text, keyboard = await _render_status_text(user.id, user.username)
+    await message.reply_text(
+        text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+
+
+async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler tombol menu utama inline."""
+    query = update.callback_query
+    user = update.effective_user
+    if not query or not user or not query.data or not query.message:
+        return
+
+    await query.answer()
+    action = query.data.split(":", 1)[1]
+
+    if action == "status":
+        text, keyboard = await _render_status_text(user.id, user.username)
+        await query.message.reply_text(
+            text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=keyboard,
+            disable_web_page_preview=True,
+        )
+        return
+
+    # Menu konten tetap wajib lolos pengecekan unlock
+    status = await get_unlock_status(user.id)
+    if not status["is_unlocked"]:
+        prompt_text, prompt_kb = await build_quiz_prompt(
+            user.id, user.username, expired=status["ever_unlocked"]
+        )
+        await query.message.reply_text(
+            prompt_text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=prompt_kb,
+            disable_web_page_preview=True,
+        )
+        return
+
+    session = _get_http_session(context)
+    if action == "kategori":
+        text = await _render_categories_text(session)
+        await query.message.reply_text(text, parse_mode=ParseMode.HTML)
+    elif action == "tutorial":
+        text = await _render_tutorials_text(session)
+        await query.message.reply_text(
+            text,
+            parse_mode=ParseMode.HTML,
+            disable_web_page_preview=True,
+        )
+    elif action == "cari_help":
+        await query.message.reply_text(
+            "🔎 Ketik <code>/cari &lt;kata&gt;</code> untuk mencari skill.\n"
+            "Contoh: <code>/cari bounty</code>, <code>/cari blender</code>, atau <code>/cari audit</code>\n\n"
+            "Setelah menemukan nama skill, buka detailnya dengan:\n"
+            "<code>/skill &lt;nama&gt;</code>",
+            parse_mode=ParseMode.HTML,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Lifecycle & Error Handler
+# ---------------------------------------------------------------------------
+
+
+async def post_init(application: Application) -> None:
+    """Inisialisasi Postgres (Neon) dan HTTP session saat bot mulai jalan."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    await init_db_pg()
+    application.bot_data["http_session"] = aiohttp.ClientSession()
+    logger.info(
+        "Bot siap | owner=%s | repos=%s | UNLOCK_HOURS=%s | CACHE_TTL_SECONDS=%s",
+        SKILLS_OWNER,
+        ",".join(entry["repo"] for entry in CATEGORY_REPOS.values()),
+        UNLOCK_HOURS,
+        CACHE_TTL_SECONDS,
+    )
+
+
+async def post_shutdown(application: Application) -> None:
+    """Tutup HTTP session dan pool Postgres dengan rapi saat bot berhenti."""
+    session: aiohttp.ClientSession | None = application.bot_data.get("http_session")
+    if session and not session.closed:
+        await session.close()
+    await close_pool()
+    logger.info("HTTP session ditutup. Bot berhenti.")
+
+
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Global error handler agar error tak terduga tercatat rapi di console."""
+    logger.exception("Terjadi error saat memproses update %s", update, exc_info=context.error)
+    if isinstance(update, Update) and update.effective_message:
+        try:
+            await update.effective_message.reply_text(
+                "⚠️ Maaf, terjadi gangguan sementara saat memproses permintaan kamu. Coba lagi sebentar ya."
+            )
+        except Exception:
+            logger.debug("Gagal mengirim pesan error ke user.", exc_info=True)
+
+
+def _sanitize_no_proxy_env() -> None:
+    """Buang entri NO_PROXY berbentuk [IPv6] (mis. `[::1]`, `[fd8b:...]`).
+
+    httpx (dipakai python-telegram-bot) gagal parse entri itu saat membangun
+    client (`InvalidURL: Invalid port: ':1]'`) sehingga bot crash sebelum
+    polling. Proxy egress VM sendiri (HTTP_PROXY dkk.) tetap dipakai.
+    """
+    for key in ("NO_PROXY", "no_proxy"):
+        raw = os.environ.get(key, "")
+        if not raw:
+            continue
+        cleaned = ",".join(
+            part for part in raw.split(",") if not part.strip().startswith("[")
+        )
+        os.environ[key] = cleaned
+
+
+def build_application() -> Application:
+    """Bangun Application python-telegram-bot (dipakai polling lokal & webhook Vercel)."""
+    if not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError(
+            "TELEGRAM_BOT_TOKEN belum diatur. Salin .env.example menjadi .env.local lalu isi token BotFather."
+        )
+
+    # Sanitasi NO_PROXY di sini (bukan hanya di main()) supaya path webhook
+    # yang tidak lewat main() juga aman dari entri [IPv6] yang merusak httpx.
+    _sanitize_no_proxy_env()
+
+    application = (
+        ApplicationBuilder()
+        .token(TELEGRAM_BOT_TOKEN)
+        .post_init(post_init)
+        .post_shutdown(post_shutdown)
+        .build()
+    )
+
+    application.add_handler(CommandHandler("start", cmd_start))
+    application.add_handler(CommandHandler("kategori", cmd_kategori))
+    application.add_handler(CommandHandler("skill", cmd_skill))
+    application.add_handler(CommandHandler("tutorial", cmd_tutorial))
+    application.add_handler(CommandHandler("cari", cmd_cari))
+    application.add_handler(CommandHandler("status", cmd_status))
+
+    application.add_handler(CallbackQueryHandler(cb_quiz_answer, pattern=r"^quiz:"))
+    application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^menu:"))
+
+    application.add_error_handler(error_handler)
+    return application
+
+
+def main() -> None:
+    """Entry point utama bot menggunakan ApplicationBuilder + run_polling."""
+    _sanitize_no_proxy_env()
+
+    if len(SHOPEE_LINKS) < 4:
+        logger.warning(
+            "SHOPEE_LINKS hanya berisi %d link valid (diharapkan 4). "
+            "Kuis tetap jalan dengan link yang ada; cek format env "
+            "SHOPEE_LINKS='Brand|https://...,Brand|https://...'.",
+            len(SHOPEE_LINKS),
+        )
+    else:
+        logger.info(
+            "Kuis Shopee siap | %d link: %s",
+            len(SHOPEE_LINKS),
+            ", ".join(link["brand"] for link in SHOPEE_LINKS),
+        )
+
+    application = build_application()
+
+    logger.info("Menjalankan polling Telegram Bot...")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == "__main__":
+    main()

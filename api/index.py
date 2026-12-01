@@ -261,6 +261,24 @@ def _admin_path_token_from_path(path: str) -> str | None:
     return None
 
 
+def _admin_request_token(path: str, query: str) -> str | None:
+    """Token admin dari request: dari path /admin/<token>, atau — hanya
+    bila path-nya /api/index.py (yaitu lewat rewrite Vercel, yang mengubah
+    path yang dilihat fungsi menjadi path tujuan) — dari query
+    ?admin_token=<token> yang diteruskan rewrite
+    /admin/:token -> /api/index.py?admin_token=:token."""
+    token = _admin_path_token_from_path(path)
+    if token is not None:
+        return token
+    if path == "/api/index.py":
+        vals = parse_qs(query).get("admin_token") or []
+        if vals and len(vals[0]) == 64 and all(
+            c in "0123456789abcdef" for c in vals[0]
+        ):
+            return vals[0]
+    return None
+
+
 def _admin_path_token_valid(token: str | None) -> bool:
     if not token:
         return False
@@ -419,7 +437,16 @@ class handler(BaseHTTPRequestHandler):
             self._send_html(401, _admin_login_html(admin_path, error=True))
 
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
+        split = urlsplit(self.path)
         path = self._route_path(self.path)
+        # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
+        token = _admin_request_token(path, split.query)
+        if token is not None:
+            if _admin_path_token_valid(token):
+                self._handle_admin_get(token)
+            else:
+                self._send_json(404, {"ok": False, "error": "not found"})
+            return
         if path in ("/", "/api/index.py"):
             self._send_json(200, {
                 "ok": True, "service": "belajar-ai-bot-webhook",
@@ -428,14 +455,6 @@ class handler(BaseHTTPRequestHandler):
                 "catalog_categories": len(bot_module.REPO_CATEGORIES),
             })
             return
-        # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
-        token = _admin_path_token_from_path(path)
-        if token is not None:
-            if _admin_path_token_valid(token):
-                self._handle_admin_get(token)
-            else:
-                self._send_json(404, {"ok": False, "error": "not found"})
-            return
         self._send_json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
@@ -443,10 +462,11 @@ class handler(BaseHTTPRequestHandler):
         # sisa body sebagai request berikutnya), baru routing/verifikasi.
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length > 0 else b""
+        split = urlsplit(self.path)
         path = self._route_path(self.path)
 
         # Login admin: hanya di path rahasia, hanya lewat POST body form.
-        token = _admin_path_token_from_path(path)
+        token = _admin_request_token(path, split.query)
         if token is not None:
             if _admin_path_token_valid(token):
                 self._handle_admin_post(raw, token)

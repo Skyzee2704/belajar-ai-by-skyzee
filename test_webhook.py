@@ -2,7 +2,7 @@
 
 Jalankan:  venv/bin/python test_webhook.py
 
-1) WebhookTest (14 test HTTP lokal):
+1) WebhookTest (16 test HTTP lokal):
    - GET / -> 200 health (catalog_repositories=14, catalog_categories=5)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
@@ -11,7 +11,10 @@ Jalankan:  venv/bin/python test_webhook.py
    - POST /start kedua (user sama) -> 200 lagi (bukti instance warm +
      loop permanen bertahan antar request)
    - GET /admin (tanpa token) / token salah -> 404 (endpoint tersembunyi)
+   - GET /api/index.py?admin_token=<token-salah> -> 404
    - GET /admin/<token-tes> tanpa sesi -> 200 form login (tanpa hash di body)
+   - GET /api/index.py?admin_token=<token-tes> (simulasi rewrite Vercel)
+     -> 200 form login
    - GET /admin/<token-tes> cookie salah -> 200 form login lagi
    - POST /admin/<token-tes> password salah -> 401 pesan generik
    - POST password salah 5x dari 1 IP -> percobaan ke-6 kena 429 (lockout)
@@ -334,6 +337,23 @@ class WebhookTest(unittest.TestCase):
 
     def test_admin_get_wrong_token_404(self):
         status, _, body = self._req_raw("GET", "/admin/" + "b" * 64)
+        self.assertEqual(status, 404)
+        self.assertNotIn("<form", body)
+
+    def test_admin_get_via_rewrite_query_token_shows_login_form(self):
+        """Simulasi rewrite Vercel /admin/:token -> /api/index.py?admin_token=:token."""
+        status, _, body = self._req_raw(
+            "GET", f"/api/index.py?admin_token={TEST_ADMIN_TOKEN}"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("<form", body)
+        self.assertIn(f'action="{TEST_ADMIN_PATH}"', body)
+        self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+
+    def test_admin_get_via_rewrite_wrong_query_token_404(self):
+        status, _, body = self._req_raw(
+            "GET", "/api/index.py?admin_token=" + "b" * 64
+        )
         self.assertEqual(status, 404)
         self.assertNotIn("<form", body)
 

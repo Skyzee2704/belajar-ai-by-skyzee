@@ -241,7 +241,7 @@ logger = logging.getLogger("telegram_ai_skill_bot")
 
 # ---------------------------------------------------------------------------
 # Kategori lokal (sumber kebenaran = original-repos-catalog.json).
-# Dipakai /kategori, tombol Cari Skill, /skill.
+# Dipakai /kategori, tombol Cari Repo, /skill.
 # ---------------------------------------------------------------------------
 FALLBACK_CATEGORIES: list[dict[str, Any]] = [
     {
@@ -831,7 +831,7 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
         [
             [
                 InlineKeyboardButton("📂 Kategori", callback_data="menu:kategori"),
-                InlineKeyboardButton("🔎 Cari Skill", callback_data="menu:cari"),
+                InlineKeyboardButton("🔎 Cari Repo", callback_data="menu:cari"),
             ],
             [
                 InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
@@ -997,7 +997,7 @@ def build_category_skills_page(
             cat_repos,
             footer,
             include_category=False,
-            desc_limits=(120, 60, None),
+            desc_limits=(1000, 120, 60),
         )
 
     rows: list[list[InlineKeyboardButton]] = [
@@ -1057,7 +1057,7 @@ def build_search_results_text(
         shown,
         footer,
         include_category=True,
-        desc_limits=(60, 35, None),
+        desc_limits=(1000, 120, 60, 35),
     )
 
 

@@ -348,7 +348,8 @@ class WebhookTest(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertIn("<form", body)
-        self.assertIn(f'action="{TEST_ADMIN_PATH}"', body)
+        self.assertNotIn(TEST_ADMIN_TOKEN, body)
+        self.assertIn('<form method="post">', body)
         self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
 
     def test_admin_get_via_rewrite_wrong_query_token_404(self):
@@ -364,7 +365,8 @@ class WebhookTest(unittest.TestCase):
         self.assertIn("text/html", headers.get("content-type", ""))
         self.assertIn("<form", body)
         self.assertIn('type="password"', body)
-        self.assertIn(f'action="{TEST_ADMIN_PATH}"', body)
+        self.assertNotIn(TEST_ADMIN_TOKEN, body)
+        self.assertIn('<form method="post">', body)
         # Tidak ada hash/digest di respons mana pun.
         self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
         self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)

@@ -17,6 +17,7 @@ Jalankan:  venv/bin/python test_webhook.py
      -> 200 form login
    - GET /admin/<token-tes> cookie salah -> 200 form login lagi
    - POST /admin/<token-tes> password salah -> 401 pesan generik
+   - POST password salah saat DB rate limit down -> 500 (fail closed)
    - POST password salah 5x dari 1 IP -> percobaan ke-6 kena 429 (lockout)
    - GET /admin/<token-tes> cookie sesi valid (diturunkan dari digest)
      -> 200 daftar user
@@ -390,6 +391,25 @@ class WebhookTest(unittest.TestCase):
             self.assertEqual(status, 401)
             self.assertIn("Password salah", body)
             self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+            self.assertNotIn("Daftar User", body)
+        finally:
+            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
+
+    def test_admin_post_record_failure_500(self):
+        """DB rate limit down -> 500 (fail closed), bukan 401 diam-diam."""
+        async def _raise(*args, **kwargs):
+            raise RuntimeError("db down (simulasi)")
+
+        try:
+            with patch.object(webhook, "_admin_record_failure", _raise):
+                status, _, body = self._req_raw(
+                    "POST", TEST_ADMIN_PATH, "password=salah123",
+                    {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
+                    },
+                )
+            self.assertEqual(status, 500)
             self.assertNotIn("Daftar User", body)
         finally:
             webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))

@@ -432,8 +432,16 @@ class handler(BaseHTTPRequestHandler):
         else:
             try:
                 _run(_admin_record_failure(ip))
-            except Exception:  # noqa: BLE001 - login gagal tetap 401
+            except Exception:  # noqa: BLE001 - rate limit DB down = fail closed
+                # Jangan diam-diam 401: kalau percobaan gagal tidak tercatat,
+                # lockout tidak jalan. Gagal keras supaya terlihat di log/live.
                 bot_module.logger.exception("Gagal catat percobaan login admin")
+                self._send_html(
+                    500,
+                    "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
+                    "</body></html>",
+                )
+                return
             self._send_html(401, _admin_login_html(admin_path, error=True))
 
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler

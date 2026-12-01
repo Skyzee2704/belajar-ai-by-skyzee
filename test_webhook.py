@@ -58,6 +58,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -101,7 +102,7 @@ FAKE_UPDATE = {
 async def _cleanup_user(user_id: int) -> None:
     pool = await bot.get_pool()
     async with pool.acquire() as conn:
-        for table in ("quiz_state", "quiz_answers", "click_logs", "users"):
+        for table in ("quiz_state", "quiz_answers", "click_logs", "shopee_clicks", "users"):
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
 
 
@@ -200,6 +201,52 @@ def _collect_callbacks(markup) -> list[str]:
         for btn in row
         if btn.callback_data
     ]
+
+
+class ShopeeGoSignatureTest(unittest.TestCase):
+    def setUp(self):
+        self.secret_patch = patch.object(bot, "TELEGRAM_WEBHOOK_SECRET", "test-only-shopee-secret")
+        self.secret_patch.start()
+        self.addCleanup(self.secret_patch.stop)
+        self.brand = bot.SHOPEE_LINKS[0]["brand"]
+        self.params = parse_qs(urlsplit(bot.build_shopee_go_url(FAKE_USER, self.brand)).query)
+        self.signature = self.params["s"][0]
+
+    def test_generated_signature_is_valid_and_url_encoded(self):
+        self.assertEqual(self.params["u"], [str(FAKE_USER)])
+        self.assertEqual(self.params["b"], [self.brand])
+        self.assertTrue(bot.verify_shopee_go_signature(FAKE_USER, self.brand, self.signature))
+        with patch.object(bot, "SHOPEE_LINKS", [{"brand": "Brand & café", "url": "https://example.com"}]):
+            params = parse_qs(urlsplit(bot.build_shopee_go_url(FAKE_USER, "Brand & café")).query)
+            self.assertEqual(params["b"], ["Brand & café"])
+            self.assertTrue(bot.verify_shopee_go_signature(FAKE_USER, params["b"][0], params["s"][0]))
+
+    def test_wrong_signature_rejected(self):
+        wrong = ("0" if self.signature[0] != "0" else "1") + self.signature[1:]
+        self.assertFalse(bot.verify_shopee_go_signature(FAKE_USER, self.brand, wrong))
+
+    def test_signature_for_another_user_rejected(self):
+        self.assertFalse(bot.verify_shopee_go_signature(FAKE_USER + 1, self.brand, self.signature))
+
+    def test_signature_for_another_brand_rejected(self):
+        self.assertFalse(bot.verify_shopee_go_signature(FAKE_USER, bot.SHOPEE_LINKS[1]["brand"], self.signature))
+
+    def test_unknown_brand_and_invalid_user_rejected(self):
+        for user_id, brand in ((FAKE_USER, "unknown"), (0, self.brand), (-1, self.brand), (2**63, self.brand)):
+            with self.subTest(user_id=user_id, brand=brand):
+                signature = bot._shopee_go_signature(user_id, brand)
+                self.assertFalse(bot.verify_shopee_go_signature(user_id, brand, signature))
+
+    def test_missing_secret_fails_closed(self):
+        with patch.object(bot, "TELEGRAM_WEBHOOK_SECRET", ""):
+            self.assertFalse(bot.verify_shopee_go_signature(FAKE_USER, self.brand, self.signature))
+            with self.assertRaises(RuntimeError):
+                bot.build_shopee_go_url(FAKE_USER, self.brand)
+
+    def test_malformed_signature_rejected(self):
+        for signature in ("", "bad", "é" * 64, "a" * 65):
+            with self.subTest(length=len(signature)):
+                self.assertFalse(bot.verify_shopee_go_signature(FAKE_USER, self.brand, signature))
 
 
 class AdminTimeDisplayTest(unittest.TestCase):
@@ -310,6 +357,100 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(data.get("catalog_repositories"), 14)
         self.assertEqual(data.get("catalog_categories"), 5)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
+
+    def _go_path(self, **overrides):
+        url = urlsplit(bot.build_shopee_go_url(FAKE_USER, bot.SHOPEE_LINKS[0]["brand"]))
+        params = {key: values[0] for key, values in parse_qs(url.query).items()}
+        params.update(overrides)
+        return "/go?" + urlencode(params)
+
+    def _shopee_clicks(self):
+        async def fetch():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                return await conn.fetch(
+                    "SELECT user_id, link_url, clicked_at FROM shopee_clicks WHERE user_id = $1",
+                    FAKE_USER,
+                )
+        return webhook._run(fetch())
+
+    def test_go_valid_records_click_then_redirects_302(self):
+        self._shopee_clicks()  # Schema siap untuk cleanup, tanpa init Telegram.
+        webhook._run(_cleanup_user(FAKE_USER))
+        before = bot._utc_now()
+        with patch.object(webhook, "_get_application", AsyncMock(side_effect=AssertionError("unexpected Telegram init"))):
+            status, headers, body = self._req_raw("GET", self._go_path())
+        self.assertEqual(status, 302)
+        self.assertEqual(headers.get("location"), bot.SHOPEE_LINKS[0]["url"])
+        self.assertEqual(headers.get("cache-control"), "no-store")
+        self.assertEqual(headers.get("referrer-policy"), "no-referrer")
+        self.assertEqual(body, "")
+        clicks = self._shopee_clicks()
+        self.assertEqual(len(clicks), 1)
+        self.assertEqual(clicks[0]["link_url"], bot.SHOPEE_LINKS[0]["url"])
+        self.assertGreaterEqual(clicks[0]["clicked_at"], before)
+        self.assertLessEqual(clicks[0]["clicked_at"], bot._utc_now())
+
+    def test_go_generated_api_url_and_repeated_clicks_are_recorded(self):
+        self._shopee_clicks()
+        webhook._run(_cleanup_user(FAKE_USER))
+        url = urlsplit(bot.build_shopee_go_url(FAKE_USER, bot.SHOPEE_LINKS[0]["brand"]))
+        for _ in range(2):
+            status, headers, _ = self._req_raw("GET", url.path + "?" + url.query)
+            self.assertEqual(status, 302)
+            self.assertEqual(headers.get("location"), bot.SHOPEE_LINKS[0]["url"])
+        self.assertEqual(len(self._shopee_clicks()), 2)
+
+    def test_go_invalid_requests_never_record_or_redirect(self):
+        self._shopee_clicks()
+        webhook._run(_cleanup_user(FAKE_USER))
+        paths = [
+            "/go", "/go?u=1&b=x", self._go_path(s="bad"),
+            self._go_path(u=FAKE_USER + 1),
+            self._go_path(b=bot.SHOPEE_LINKS[1]["brand"]),
+            self._go_path(u="not-a-number"), self._go_path(u=str(2**63)),
+            self._go_path(s="é" * 64), self._go_path() + "&u=42",
+            self._go_path() + "&b=other", self._go_path() + "&s=other",
+        ]
+        with patch.object(bot, "record_shopee_click", AsyncMock()) as record:
+            for path in paths:
+                with self.subTest(case=paths.index(path)):
+                    status, headers, body = self._req_raw("GET", path)
+                    self.assertEqual(status, 404)
+                    self.assertNotIn("location", headers)
+                    self.assertEqual(body, "not found")
+            record.assert_not_awaited()
+        self.assertEqual(len(self._shopee_clicks()), 0)
+
+    def test_go_record_failure_returns_retry_without_redirect(self):
+        self._shopee_clicks()
+        webhook._run(_cleanup_user(FAKE_USER))
+        with patch.object(bot, "record_shopee_click", AsyncMock(side_effect=RuntimeError("fixture"))):
+            status, headers, body = self._req_raw("GET", self._go_path())
+        self.assertEqual(status, 500)
+        self.assertEqual(body, "coba lagi")
+        self.assertNotIn("location", headers)
+        self.assertEqual(len(self._shopee_clicks()), 0)
+
+    def test_go_schema_failure_returns_retry_without_redirect(self):
+        with patch.object(bot, "init_db_pg", AsyncMock(side_effect=RuntimeError("fixture"))):
+            status, headers, body = self._req_raw("GET", self._go_path())
+        self.assertEqual(status, 500)
+        self.assertEqual(body, "coba lagi")
+        self.assertNotIn("location", headers)
+
+    def test_go_click_unlocks_confirmation_for_active_question_end_to_end(self):
+        self._shopee_clicks()
+        webhook._run(_cleanup_user(FAKE_USER))
+        webhook._run(bot.issue_quiz_question(FAKE_USER, "tester"))
+        status, _, _ = self._req_raw("GET", self._go_path())
+        self.assertEqual(status, 302)
+        update = _make_callback_update(FAKE_USER, "quiz:open")
+        update.callback_query.message.text = ""
+        webhook._run(bot.cb_quiz_open(update, _make_context()))
+        self.assertTrue(webhook._run(bot.get_quiz_state(FAKE_USER))["link_opened"])
+        update.callback_query.edit_message_text.assert_awaited_once()
 
     def test_post_no_secret_forbidden(self):
         status, _ = self._req("POST", "/", FAKE_UPDATE)

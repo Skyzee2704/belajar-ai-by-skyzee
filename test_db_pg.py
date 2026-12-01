@@ -13,6 +13,9 @@ import sys
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -35,7 +38,10 @@ def _wrong_brand(correct: str) -> str:
 
 
 async def _open_quiz(user_id: int) -> None:
-    """Simulasi user mengetuk tombol 'Buka Link Shopee' soal aktifnya."""
+    """Simulasi redirect tercatat + konfirmasi soal aktif."""
+    state = await bot.get_quiz_state(user_id)
+    await bot.record_shopee_click(user_id, state["link_url"])
+    assert await bot.has_verified_shopee_click(user_id, state["link_url"], state["shown_at"])
     opened = await bot.mark_quiz_link_opened(user_id)
     assert opened, "soal aktif harus ada saat dibuka"
 
@@ -43,7 +49,7 @@ async def _open_quiz(user_id: int) -> None:
 async def _cleanup_user(user_id: int) -> None:
     pool = await bot.get_pool()
     async with pool.acquire() as conn:
-        for table in ("quiz_state", "quiz_answers", "click_logs", "users"):
+        for table in ("quiz_state", "quiz_answers", "click_logs", "shopee_clicks", "users"):
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
 
 
@@ -60,7 +66,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         pool = await bot.get_pool()
         async with pool.acquire() as conn:
             self.assertEqual(await conn.fetchval("SELECT 1"), 1)
-            for table in ("users", "click_logs", "quiz_state", "quiz_answers"):
+            for table in ("users", "click_logs", "quiz_state", "quiz_answers", "shopee_clicks"):
                 exists = await conn.fetchval(
                     "SELECT count(*) FROM information_schema.tables"
                     " WHERE table_schema = 'public' AND table_name = $1",
@@ -288,8 +294,11 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
         self.assertEqual(len(gated_buttons), 2)
-        # Tombol pertama BENAR-BENAR membuka Shopee (tombol URL asli).
-        self.assertEqual(gated_buttons[0].url, q["link_url"])
+        # Tombol pertama melewati redirect bertanda tangan milik kita.
+        redirect = urlsplit(gated_buttons[0].url)
+        params = parse_qs(redirect.query)
+        self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
+        self.assertTrue(bot.verify_shopee_go_signature(USER, q["brand"], params["s"][0]))
         self.assertIsNone(gated_buttons[0].callback_data)
         # Tombol kedua = konfirmasi sudah buka, baru kuis terbuka.
         self.assertEqual(gated_buttons[1].callback_data, "quiz:open")
@@ -309,6 +318,98 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             sorted(b.text for b in answer_buttons), sorted(BRANDS)
         )
+
+    async def _confirm_quiz(self):
+        query = SimpleNamespace(
+            data="quiz:open", message=SimpleNamespace(text=""),
+            answer=AsyncMock(), edit_message_text=AsyncMock(),
+        )
+        update = SimpleNamespace(callback_query=query, effective_user=SimpleNamespace(id=USER))
+        await bot.cb_quiz_open(update, SimpleNamespace())
+        return query
+
+    async def _assert_confirmation_rejected(self):
+        before = await bot.get_quiz_state(USER)
+        query = await self._confirm_quiz()
+        query.answer.assert_awaited_once_with("Buka link Shopee dulu ya 👆", show_alert=True)
+        query.edit_message_text.assert_not_awaited()
+        after = await bot.get_quiz_state(USER)
+        self.assertFalse(after["link_opened"])
+        self.assertEqual(after["shown_at"], before["shown_at"])
+        self.assertEqual(await bot._count_quiz_answers(USER), 0)
+        self.assertFalse((await bot.get_unlock_status(USER))["is_unlocked"])
+
+    async def test_confirmation_without_verified_click_stays_locked(self):
+        await bot.issue_quiz_question(USER, "tester")
+        await self._assert_confirmation_rejected()
+
+    async def test_confirmation_with_current_click_opens_question(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        await bot.record_shopee_click(USER, q["link_url"])
+        query = await self._confirm_quiz()
+        self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
+        query.edit_message_text.assert_awaited_once()
+        self.assertIn("Nama brand di link Shopee ini apa?", query.edit_message_text.call_args.args[0])
+        self.assertFalse((await bot.get_unlock_status(USER))["is_unlocked"])
+
+    async def test_confirmation_rejects_click_for_other_link(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        other = next(link for link in LINKS if link != q["link_url"])
+        await bot.record_shopee_click(USER, other)
+        await self._assert_confirmation_rejected()
+
+    async def test_confirmation_rejects_click_before_active_question(self):
+        await bot.record_shopee_click(USER, LINKS[0])
+        await bot.issue_quiz_question(USER, "tester")
+        await self._assert_confirmation_rejected()
+
+    async def test_confirmation_rejects_click_for_other_user(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        try:
+            await bot.record_shopee_click(USER + 1, q["link_url"])
+            await self._assert_confirmation_rejected()
+        finally:
+            await _cleanup_user(USER + 1)
+
+    async def test_confirmation_accepts_click_exactly_at_shown_at(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        state = await bot.get_quiz_state(USER)
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO shopee_clicks (user_id, link_url, clicked_at) VALUES ($1, $2, $3)",
+                USER, q["link_url"], bot._parse_iso_utc(state["shown_at"]),
+            )
+        query = await self._confirm_quiz()
+        query.edit_message_text.assert_awaited_once()
+        self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
+
+    async def test_confirmation_cannot_open_replaced_question(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        await bot.record_shopee_click(USER, q["link_url"])
+        original_check = bot.has_verified_shopee_click
+
+        async def check_then_replace(*args):
+            verified = await original_check(*args)
+            await bot.reissue_quiz_question(USER, "tester")
+            return verified
+
+        with patch.object(bot, "has_verified_shopee_click", check_then_replace):
+            await self._assert_confirmation_rejected_after_replacement()
+
+    async def _assert_confirmation_rejected_after_replacement(self):
+        query = await self._confirm_quiz()
+        query.answer.assert_awaited_once_with("Buka link Shopee dulu ya 👆", show_alert=True)
+        query.edit_message_text.assert_not_awaited()
+        self.assertFalse((await bot.get_quiz_state(USER))["link_opened"])
+
+    async def test_reissued_question_rejects_old_click_even_if_link_repeats(self):
+        q = await bot.issue_quiz_question(USER, "tester")
+        await bot.record_shopee_click(USER, q["link_url"])
+        await bot.reissue_quiz_question(USER, "tester")
+        with patch.object(bot, "_pick_random_different_link", return_value={"brand": q["brand"], "url": q["link_url"]}):
+            await bot.reissue_quiz_question(USER, "tester")
+        await self._assert_confirmation_rejected()
 
     async def test_format_wita(self):
         """Jam bot = jam user (WITA, UTC+8), bukan UTC."""

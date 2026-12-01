@@ -3,11 +3,11 @@
 Bot ini menyediakan akses ke katalog 14 repo GitHub (5 kategori, link +
 deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
-CATATAN JUJUR TENTANG GATING SHOPEE:
-Klik link affiliate Shopee TIDAK BISA diverifikasi secara server-side tanpa
-integrasi API / webhook resmi dari Shopee Affiliate Program. Oleh karena itu,
-bot ini TIDAK memverifikasi klik — yang diverifikasi bot adalah JAWABAN KUIS:
-user membuka link Shopee yang ditampilkan (rotasi 4 link affiliate), lalu
+GATING SHOPEE:
+Server memverifikasi HMAC link redirect dan mencatat klik di `shopee_clicks`.
+Konfirmasi hanya membuka soal jika klik cocok dengan user, link, dan waktu
+soal aktif. Catatan ini membuktikan akses ke redirect kita; kunjungan selesai
+di Shopee atau pembelian tidak diverifikasi. Setelah membuka link, user
 menjawab pertanyaan "Nama brand di link Shopee ini apa?" dengan memilih 1 dari
 4 tombol brand. Jawaban benar -> unlock 1 jam (default UNLOCK_HOURS=1); jawaban
 salah -> soal baru dengan link Shopee acak yang BERBEDA (tidak pernah link yang
@@ -15,13 +15,13 @@ sama berturut-turut; user tidak pernah dikunci permanen). Semua jawaban + unlock
 dicatat di Postgres (Neon) — tabel `quiz_answers`, `quiz_state`, `click_logs`,
 `users` (dulu SQLite lokal, kini Neon Postgres via asyncpg).
 
-Jangan pernah mengklaim ke user atau pihak lain bahwa bot ini melakukan
-verifikasi klik Shopee secara server-side.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import html
 import json
 import logging
@@ -32,7 +32,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import asyncpg
 from dotenv import load_dotenv
@@ -62,6 +62,8 @@ load_dotenv(BASE_DIR / ".env")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 # Secret verifikasi webhook Telegram (header X-Telegram-Bot-Api-Secret-Token).
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+# URL API langsung bekerja tanpa menambah rewrite /go di vercel.json.
+SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
@@ -362,6 +364,13 @@ CREATE TABLE IF NOT EXISTS quiz_state (
                 attempts INTEGER NOT NULL DEFAULT 0,
                 link_opened INTEGER NOT NULL DEFAULT 0
             );
+CREATE TABLE IF NOT EXISTS shopee_clicks (
+                user_id BIGINT NOT NULL,
+                link_url TEXT NOT NULL,
+                clicked_at TIMESTAMPTZ NOT NULL
+            );
+CREATE INDEX IF NOT EXISTS shopee_clicks_lookup
+            ON shopee_clicks (user_id, link_url, clicked_at);
 CREATE TABLE IF NOT EXISTS quiz_answers (
                 id BIGSERIAL PRIMARY KEY,
                 user_id BIGINT NOT NULL,
@@ -548,6 +557,58 @@ def _shuffled_brand_options() -> list[str]:
     return options
 
 
+def _shopee_go_signature(user_id: int, brand: str) -> str:
+    if not TELEGRAM_WEBHOOK_SECRET:
+        raise RuntimeError("TELEGRAM_WEBHOOK_SECRET belum diatur.")
+    return hmac.new(
+        TELEGRAM_WEBHOOK_SECRET.encode("utf-8"),
+        f"{user_id}:{brand}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_shopee_go_signature(user_id: int, brand: str, signature: str) -> bool:
+    """Tolak identitas/brand tak dikenal dan secret kosong (fail closed)."""
+    if (
+        not TELEGRAM_WEBHOOK_SECRET
+        or not 0 < user_id <= 9223372036854775807
+        or not any(link["brand"] == brand for link in SHOPEE_LINKS)
+        or not re.fullmatch(r"[0-9a-f]{64}", signature)
+    ):
+        return False
+    return hmac.compare_digest(_shopee_go_signature(user_id, brand), signature)
+
+
+def build_shopee_go_url(user_id: int, brand: str) -> str:
+    """Link bertanda tangan; tujuan Shopee ditentukan server dari brand."""
+    query = urlencode({"go": "1", "u": user_id, "b": brand,
+                       "s": _shopee_go_signature(user_id, brand)})
+    return f"{SHOPEE_GO_ENDPOINT}?{query}"
+
+
+async def record_shopee_click(user_id: int, link_url: str) -> None:
+    """Catat sebelum redirect, termasuk saat GET menjadi request cold pertama."""
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO shopee_clicks (user_id, link_url, clicked_at) "
+            "VALUES ($1, $2, clock_timestamp())", user_id, link_url,
+        )
+
+
+async def has_verified_shopee_click(
+    user_id: int, link_url: str, shown_at: str | datetime,
+) -> bool:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        return bool(await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM shopee_clicks "
+            "WHERE user_id = $1 AND link_url = $2 AND clicked_at >= $3)",
+            user_id, link_url, _parse_iso_utc(shown_at),
+        ))
+
+
 async def issue_quiz_question(
     user_id: int,
     username: str | None,
@@ -594,6 +655,7 @@ async def issue_quiz_question(
         total + 1,
     )
     return {
+        "user_id": user_id,
         "brand": link["brand"],
         "link_url": link["url"],
         "options": _shuffled_brand_options(),
@@ -647,6 +709,7 @@ async def reissue_quiz_question(
         link["url"],
     )
     return {
+        "user_id": user_id,
         "brand": link["brand"],
         "link_url": link["url"],
         "options": _shuffled_brand_options(),
@@ -835,10 +898,9 @@ def build_quiz_text(
     brand hanya ada di tombol jawaban).
 
     GATING (Sky, 2 Des 2026): soal TERKUNCI sampai user membuka link Shopee.
-    Tombol "Buka Link Shopee" adalah tombol URL ASLI (mengetuknya BENAR-BENAR
-    membuka Shopee di browser) — Telegram tidak memberi tahu bot saat tombol
-    URL diketuk, jadi ada tombol kedua "✅ Saya Sudah Buka Linknya" (callback
-    `quiz:open`) yang diketuk user setelah kembali dari Shopee. Selama
+    Tombol "Buka Link Shopee" menuju redirect bertanda tangan yang mencatat
+    klik sebelum membuka Shopee. Tombol "✅ Saya Sudah Buka Linknya" (callback
+    `quiz:open`) memeriksa catatan itu untuk soal aktif. Selama
     `link_opened` False, teks TIDAK menampilkan URL Shopee mentah dan TIDAK
     menampilkan pertanyaan — hanya instruksi dua langkah itu. Setelah dibuka,
     tampil lengkap (link + pertanyaan) seperti biasa.
@@ -891,7 +953,10 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
             [
-                [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])],
+                [InlineKeyboardButton(
+                    "🛒 Buka Link Shopee",
+                    url=build_shopee_go_url(question["user_id"], question["brand"]),
+                )],
                 [
                     InlineKeyboardButton(
                         "✅ Saya Sudah Buka Linknya", callback_data="quiz:open"
@@ -1266,7 +1331,10 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
-async def mark_quiz_link_opened(user_id: int, db_path: Path = DB_PATH) -> bool:
+async def mark_quiz_link_opened(
+    user_id: int, db_path: Path = DB_PATH, *,
+    link_url: str | None = None, shown_at: str | datetime | None = None,
+) -> bool:
     """Tandai soal aktif user sudah dibuka lewat tombol "Buka Link Shopee".
 
     Mengembalikan True kalau ada soal aktif yang ditandai, False kalau tidak ada.
@@ -1275,8 +1343,12 @@ async def mark_quiz_link_opened(user_id: int, db_path: Path = DB_PATH) -> bool:
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             "UPDATE quiz_state SET link_opened = 1 WHERE user_id = $1 "
+            "AND ($2::text IS NULL OR link_url = $2) "
+            "AND ($3::timestamptz IS NULL OR shown_at = $3) "
             "RETURNING user_id",
             user_id,
+            link_url,
+            _parse_iso_utc(shown_at) if shown_at is not None else None,
         )
     return row is not None
 
@@ -1284,12 +1356,8 @@ async def mark_quiz_link_opened(user_id: int, db_path: Path = DB_PATH) -> bool:
 async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handler tombol "✅ Saya Sudah Buka Linknya" (callback_data='quiz:open').
 
-    Diketuk user setelah kembali dari Shopee (tombol "Buka Link Shopee" adalah
-    tombol URL asli — Telegram tidak memberi tahu bot saat tombol URL diketuk,
-    jadi konfirmasi ini yang menandai soal sudah dibuka). Menandai soal aktif
-    sudah dibuka, lalu mengedit pesan yang sama menjadi soal lengkap
-    (link Shopee + tombol jawaban). Tanpa mengetuk tombol ini kuis tidak bisa
-    dijawab: answer_quiz menolak jawaban saat link_opened False.
+    Periksa klik redirect untuk user + link + waktu soal aktif sebelum
+    menandai soal dibuka dan menampilkan link Shopee + tombol jawaban.
     """
     query = update.callback_query
     user = update.effective_user
@@ -1304,7 +1372,17 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         )
         return
 
-    await mark_quiz_link_opened(user.id)
+    if not await has_verified_shopee_click(user.id, state["link_url"], state["shown_at"]):
+        await query.answer("Buka link Shopee dulu ya 👆", show_alert=True)
+        return
+
+    # /start atau jawaban salah bisa mengganti soal selama pemeriksaan klik.
+    opened = await mark_quiz_link_opened(
+        user.id, link_url=state["link_url"], shown_at=state["shown_at"],
+    )
+    if not opened:
+        await query.answer("Buka link Shopee dulu ya 👆", show_alert=True)
+        return
     state["link_opened"] = True
     current_text = (query.message.text or "") if query.message else ""
     wrong = "Jawaban kamu salah" in current_text

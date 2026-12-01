@@ -12,7 +12,8 @@ HASH PBKDF2 passwordnya dan SHA-256 token path, bukan password/token itu
 sendiri; sesi berupa cookie HMAC HttpOnly + Secure; 5x login gagal dari
 satu IP -> kunci 15 menit (tabel admin_login_attempts di Neon).
 
-Tidak ada versi web di sini — endpoint ini HANYA webhook Telegram.
+GET /go (atau /api/index.py?go=1): redirect Shopee bertanda tangan,
+catat klik di Postgres sebelum mengirim respons 302.
 Mode polling lokal tetap jalan lewat `python bot.py`.
 """
 
@@ -558,9 +559,44 @@ class handler(BaseHTTPRequestHandler):
                 return
             self._send_html(401, _admin_login_html(admin_path, error=True))
 
+    def _handle_shopee_go(self, query: str) -> None:
+        params = parse_qs(query, keep_blank_values=True)
+        # Tolak parameter ambigu dan ID yang tidak dapat disimpan di BIGINT.
+        if any(len(params.get(key, [])) != 1 for key in ("u", "b", "s")):
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        try:
+            user_id = int(params["u"][0])
+        except ValueError:
+            user_id = 0
+        brand = params["b"][0]
+        if not bot_module.verify_shopee_go_signature(user_id, brand, params["s"][0]):
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        link_url = next(link["url"] for link in bot_module.SHOPEE_LINKS
+                        if link["brand"] == brand)
+        try:
+            _run(bot_module.record_shopee_click(user_id, link_url))
+        except Exception:  # noqa: BLE001 - gagal mencatat = jangan redirect
+            bot_module.logger.exception("Gagal mencatat klik redirect Shopee")
+            self._send_html(500, "coba lagi", {"Cache-Control": "no-store"})
+            return
+        self.send_response(302)
+        self.send_header("Location", link_url)
+        # Setiap klik harus mencapai server, termasuk URL yang dipakai ulang.
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
+        if path == "/go" or (
+            path == "/api/index.py" and "go" in parse_qs(split.query, keep_blank_values=True)
+        ):
+            self._handle_shopee_go(split.query)
+            return
         # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
         token = _admin_request_token(path, split.query)
         if token is not None:

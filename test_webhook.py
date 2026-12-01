@@ -27,11 +27,14 @@ dibaca dari .env.local (tidak pernah di-print).
 """
 
 import http.client
+import html
 import importlib.util
 import json
 import os
 import sys
 import threading
+import asyncio
+import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -45,6 +48,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://postgres@127.0.0.1:5433/post
 
 import bot  # noqa: E402
 from telegram.ext import CommandHandler  # noqa: E402
+from telegram.ext import ExtBot
+from telegram import User, Message, Chat
 
 _spec = importlib.util.spec_from_file_location("webhook_index", ROOT / "api" / "index.py")
 webhook = importlib.util.module_from_spec(_spec)
@@ -159,6 +164,17 @@ def _collect_callbacks(markup) -> list[str]:
 class WebhookTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        async def fake_get_me(self, *args, **kwargs):
+            user = User(111111, "CatalogTest", True, username="BelajarAI_SkyBOT")
+            object.__setattr__(self, "_bot_user", user)
+            return user
+        cls.patches = [
+            patch.object(ExtBot, "get_me", fake_get_me),
+            patch.object(ExtBot, "send_message", AsyncMock(return_value=Message(1, bot._utc_now(), Chat(FAKE_USER, "private")))),
+            patch.object(ExtBot, "set_my_commands", AsyncMock(return_value=True)),
+        ]
+        for p in cls.patches:
+            p.start()
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), webhook.handler)
         cls.port = cls.server.server_address[1]
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -172,7 +188,13 @@ class WebhookTest(unittest.TestCase):
         cls.server.server_close()
         # Semua akses DB lewat loop permanen webhook (pool terikat ke loop itu).
         webhook._run(_cleanup_user(FAKE_USER))
-        webhook._run(bot.close_pool())
+        if webhook._application:
+            webhook._run(webhook._application.shutdown())
+            webhook._run(bot.post_shutdown(webhook._application))
+        else:
+            webhook._run(bot.close_pool())
+        for p in reversed(cls.patches):
+            p.stop()
 
     def _req(self, method, path, body=None, headers=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
@@ -195,6 +217,17 @@ class WebhookTest(unittest.TestCase):
     def test_post_no_secret_forbidden(self):
         status, _ = self._req("POST", "/", FAKE_UPDATE)
         self.assertEqual(status, 403)
+
+    def test_post_noop_diagnostics_requires_secret_and_sends_no_message(self):
+        status, _ = self._req("POST", "/", {"update_id": 90000003})
+        self.assertEqual(status, 403)
+        before = ExtBot.send_message.await_count
+        status, data = self._req("POST", "/", {"update_id": 90000003},
+            {"X-Telegram-Bot-Api-Secret-Token": self.secret})
+        self.assertEqual(status, 200)
+        self.assertIn("pool_init_ms", data["startup_timings"])
+        self.assertIn("set_my_commands_ms", data["startup_timings"])
+        self.assertEqual(ExtBot.send_message.await_count, before)
 
     def test_post_wrong_secret_forbidden(self):
         status, _ = self._req(
@@ -524,10 +557,10 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [b.callback_data for b in menu_kb.inline_keyboard[1]],
-            ["menu:status"],
+            ["menu:repos", "menu:status"],
         )
         menu_text = bot.build_main_menu_text()
-        self.assertIn("AI Skill Bot", menu_text)
+        self.assertIn(html.escape(bot.CATALOG_TITLE), menu_text)
         self.assertNotIn("Tutorial", menu_text)
         self.assertNotIn("/tutorial", menu_text)
         self.assertNotIn("/cari", menu_text)
@@ -542,6 +575,89 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(registered_cmds, {"start", "kategori", "skill", "status"})
         self.assertNotIn("tutorial", registered_cmds)
         self.assertNotIn("cari", registered_cmds)
+
+    async def test_useful_repositories_menu_gate_and_back(self):
+        ctx = _make_context({"awaiting_search": True})
+        locked = _make_callback_update(BUTTON_USER, "menu:repos")
+        await bot.cb_menu_router(locked, ctx)
+        self.assertIn("Shopee", locked.callback_query.edit_message_text.call_args.args[0])
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+        unlocked = _make_callback_update(BUTTON_USER, "menu:repos")
+        await bot.cb_menu_router(unlocked, ctx)
+        unlocked.callback_query.answer.assert_awaited_once()
+        unlocked.callback_query.message.reply_text.assert_not_awaited()
+        rendered = unlocked.callback_query.edit_message_text.call_args
+        for value in ["Penthera", "Claude Shorts Skills", "https://github.com/danoszz/penthera", "https://github.com/fahniazz/claude-shorts-skills"]:
+            self.assertIn(value, rendered.args[0])
+        self.assertLessEqual(len(rendered.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
+        self.assertIn("menu:main", _collect_callbacks(rendered.kwargs["reply_markup"]))
+        self.assertFalse(ctx.user_data.get("awaiting_search"))
+
+
+class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
+    async def test_post_init_registers_exact_commands(self):
+        application = SimpleNamespace(bot=SimpleNamespace(set_my_commands=AsyncMock()), bot_data={})
+        with patch.object(bot, "init_db_pg", AsyncMock()) as init:
+            await bot.post_init(application)
+        init.assert_awaited_once()
+        application.bot.set_my_commands.assert_awaited_once_with(bot.BOT_COMMANDS)
+        self.assertEqual([x.command for x in bot.BOT_COMMANDS], ["start", "kategori", "skill", "status"])
+        self.assertTrue(all(1 <= len(x.description) <= 256 for x in bot.BOT_COMMANDS))
+        await application.bot_data["http_session"].close()
+
+    async def test_concurrent_cold_start_calls_post_init_once(self):
+        app = SimpleNamespace(initialize=AsyncMock(), post_init=AsyncMock(), shutdown=AsyncMock(), bot_data={})
+        with patch.object(webhook, "_application", None), patch.object(webhook, "_application_lock", None), patch.object(bot, "build_application", return_value=app) as build:
+            applications = await asyncio.gather(*(webhook._get_application() for _ in range(8)))
+        self.assertTrue(all(a is app for a in applications))
+        build.assert_called_once()
+        app.initialize.assert_awaited_once()
+        app.post_init.assert_awaited_once_with(app)
+
+    async def test_cold_start_failure_does_not_publish_partial_application(self):
+        app = SimpleNamespace(initialize=AsyncMock(), post_init=AsyncMock(side_effect=RuntimeError("fixture")), shutdown=AsyncMock())
+        with patch.object(webhook, "_application", None), patch.object(webhook, "_application_lock", None), patch.object(bot, "build_application", return_value=app), patch.object(bot, "post_shutdown", AsyncMock()):
+            with self.assertRaises(RuntimeError):
+                await webhook._get_application()
+            self.assertIsNone(webhook._application)
+        app.shutdown.assert_awaited_once()
+
+    async def test_snapshot_cold_read_and_refresh_preserve_all_categories(self):
+        import aiohttp
+        with patch.object(bot, "_index_cache", None), patch.object(bot, "_index_cached_at", 0), patch.object(bot, "fetch_json_cached", AsyncMock(return_value=(None, "error"))) as fetch:
+            first, fallback = await bot.load_skill_index(None)
+            self.assertEqual(len(first), 465)
+            self.assertFalse(fallback)
+            fetch.assert_not_awaited()
+            self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), len(first))
+            page, _ = bot.build_category_skills_page("game-dev-3d", first, 0)
+            self.assertLess(page.index("roblox-production"), page.index("aaa-open-world"))
+            self.assertEqual(sum(i["name"].startswith("roblox-") for i in first), 1)
+            with patch.object(bot, "_index_cached_at", -10**10):
+                refreshed, _ = await bot.load_skill_index(None)
+            self.assertEqual(len(refreshed), 465)
+            self.assertEqual(fetch.await_count, 11)
+
+    async def test_callback_ack_precedes_db_and_start_categories_never_fetch_index(self):
+        events = []
+        async def status(*args):
+            events.append("db")
+            await asyncio.sleep(.02)
+            return {"is_unlocked": True, "remaining": bot.timedelta(minutes=30)}
+        ctx = _make_context()
+        upd = _make_callback_update(BUTTON_USER, "menu:kategori")
+        async def ack(): events.append("ack")
+        upd.callback_query.answer.side_effect = ack
+        with patch.object(bot, "get_unlock_status", status), patch.object(bot, "load_skill_index", AsyncMock(side_effect=AssertionError("unexpected index fetch"))), patch.object(bot, "fetch_text_cached", AsyncMock(side_effect=AssertionError("unexpected SKILL fetch"))):
+            t = time.perf_counter()
+            await bot.cb_menu_router(upd, ctx)
+            category_ms = (time.perf_counter() - t) * 1000
+            self.assertEqual(events[:2], ["ack", "db"])
+            t = time.perf_counter()
+            await bot.cmd_start(_make_message_update(BUTTON_USER, "/start"), ctx)
+            start_ms = (time.perf_counter() - t) * 1000
+        self.assertLess(category_ms, 500)
+        self.assertLess(start_ms, 500)
 
 
 if __name__ == "__main__":

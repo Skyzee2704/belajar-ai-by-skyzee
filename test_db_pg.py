@@ -8,6 +8,7 @@ membersihkan barisnya sendiri — aman dijalankan berulang.
 """
 
 import os
+import html
 import sys
 import unittest
 from datetime import timedelta
@@ -247,7 +248,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(status["is_unlocked"])
         text, _ = await bot.build_quiz_prompt(USER, "tester")
         self.assertIn("Nama brand di link Shopee ini apa?", text)
-        self.assertIn("AI Skill Bot", text)
+        self.assertIn(html.escape(bot.CATALOG_TITLE), text)
         self.assertNotIn("Tutorial", text)
         state = await bot.get_quiz_state(USER)
         self.assertIsNotNone(state)

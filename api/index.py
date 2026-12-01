@@ -12,6 +12,9 @@ Mode polling lokal tetap jalan lewat `python bot.py`.
 
 from __future__ import annotations
 
+import time
+_import_started = time.perf_counter()
+
 import asyncio
 import hmac
 import json
@@ -31,6 +34,9 @@ from telegram import Update  # noqa: E402
 _application = None
 _loop: asyncio.AbstractEventLoop | None = None
 _loop_thread: threading.Thread | None = None
+_loop_lock = threading.Lock()
+_application_lock: asyncio.Lock | None = None
+_startup_timings: dict[str, float] = {}
 
 
 def _get_loop() -> asyncio.AbstractEventLoop:
@@ -41,6 +47,11 @@ def _get_loop() -> asyncio.AbstractEventLoop:
     sebelumnya mati ("Event loop is closed"). Dengan loop permanen ini,
     Application + pool bertahan antar request selama instance warm.
     """
+    with _loop_lock:
+        return _get_loop_locked()
+
+
+def _get_loop_locked() -> asyncio.AbstractEventLoop:
     global _loop, _loop_thread
     if _loop is None:
         _loop = asyncio.new_event_loop()
@@ -64,10 +75,32 @@ def _run(coro):
 
 async def _get_application():
     """Application PTB singleton per instance (initialize sekali, dipakai ulang)."""
-    global _application
+    global _application, _application_lock
+    if _application_lock is None:
+        _application_lock = asyncio.Lock()
     if _application is None:
-        _application = bot_module.build_application()
-        await _application.initialize()
+        async with _application_lock:
+            if _application is None:
+                started = time.perf_counter()
+                application = bot_module.build_application()
+                build_ms = (time.perf_counter() - started) * 1000
+                try:
+                    started = time.perf_counter()
+                    await application.initialize()
+                    telegram_init_ms = (time.perf_counter() - started) * 1000
+                    # initialize() tidak memanggil post_init secara otomatis.
+                    if application.post_init:
+                        await application.post_init(application)
+                except Exception:
+                    await application.shutdown()
+                    await bot_module.post_shutdown(application)
+                    raise
+                _application = application
+                _startup_timings.update(
+                    build_application_ms=build_ms,
+                    telegram_initialize_ms=telegram_init_ms,
+                    **application.bot_data.get("startup_timings", {}),
+                )
     return _application
 
 
@@ -100,7 +133,12 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
-        self._send_json(200, {"ok": True, "service": "belajar-ai-bot-webhook"})
+        self._send_json(200, {
+            "ok": True, "service": "belajar-ai-bot-webhook",
+            "catalog_title": bot_module.CATALOG_TITLE,
+            "catalog_skills": bot_module.CATALOG_SNAPSHOT["count"],
+            "useful_repositories": len(bot_module.USEFUL_REPOSITORIES),
+        })
 
     def do_POST(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         # Baca body DULU (wajib, supaya koneksi keep-alive tidak salah parse
@@ -132,7 +170,17 @@ class handler(BaseHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": "internal error"})
             return
 
-        self._send_json(200, {"ok": True})
+        # Authenticated no-op update: measure cold initialization without sending
+        # a Telegram message or changing a user's quiz/unlock state.
+        if set(data) == {"update_id"}:
+            self._send_json(200, {"ok": True, "startup_timings": {
+                "python_import_ms": _import_ms, **_startup_timings,
+            }})
+        else:
+            self._send_json(200, {"ok": True})
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - override stdlib
         bot_module.logger.info("%s - %s", self.address_string(), format % args)
+
+
+_import_ms = (time.perf_counter() - _import_started) * 1000

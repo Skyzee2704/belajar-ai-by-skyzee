@@ -1,6 +1,6 @@
-"""Telegram Bot untuk Katalog Skill AI.
+"""Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog ~482 skill AI (yang di-host per kategori
+Bot ini menyediakan akses ke katalog 465 skill AI (yang di-host per kategori
 di GitHub) dengan mekanisme gating kuis affiliate Shopee.
 
 CATATAN JUJUR TENTANG GATING SHOPEE:
@@ -38,7 +38,7 @@ from urllib.parse import urlparse
 import aiohttp
 import asyncpg
 from dotenv import load_dotenv
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 from telegram.ext import (
@@ -67,6 +67,15 @@ TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 SKILLS_OWNER = os.getenv("SKILLS_OWNER", "Skyzee2704").strip() or "Skyzee2704"
+CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
+CATALOG_SNAPSHOT = json.loads((BASE_DIR / "catalog.json").read_text(encoding="utf-8"))
+USEFUL_REPOSITORIES = CATALOG_SNAPSHOT["useful_repositories"]
+BOT_COMMANDS = [
+    BotCommand("start", "Mulai bot & buka menu utama"),
+    BotCommand("kategori", "Lihat kategori skill"),
+    BotCommand("skill", "Baca ringkasan skill (contoh: /skill bb-methodology)"),
+    BotCommand("status", "Cek status akses & sisa waktu"),
+]
 
 
 def _is_valid_http_url(url: str) -> bool:
@@ -119,7 +128,7 @@ CATEGORY_REPOS: dict[str, dict[str, Any]] = {
         "repo": "sky-bug-bounty",
         "name": "Bug Bounty & Hunting",
         "description": "Workflow bounty end-to-end: recon, hunting per vuln class (hunt-*), validasi temuan, triage, dan report ke HackerOne/Bugcrowd/Immunefi.",
-        "count": 112,
+        "count": 103,
     },
     "web-offensive": {
         "repo": "sky-web-offensive",
@@ -137,13 +146,13 @@ CATEGORY_REPOS: dict[str, dict[str, Any]] = {
         "repo": "sky-web3-contract",
         "name": "Web3, Smart Contract & NFT",
         "description": "Audit smart contract multi-chain (EVM, Solana, TON, Cairo, Cosmos, Substrate, Algorand).",
-        "count": 23,
+        "count": 21,
     },
     "game-dev-3d": {
         "repo": "sky-game-dev-3d",
         "name": "🎮 Game Development",
         "description": "Bikin game dan aset 3D: Three.js, Godot, Unity, Unreal, Roblox, Phaser, Bevy, Blender.",
-        "count": 109,
+        "count": 103,
     },
     "ai-agent-automation": {
         "repo": "sky-ai-agent",
@@ -185,7 +194,7 @@ CATEGORY_REPOS: dict[str, dict[str, Any]] = {
 
 
 # Skill yang di-pin ke urutan teratas halaman 1 kategori tertentu (prefix nama).
-# Game Development: 5 skill Roblox (roblox-*) harus kelihatan di halaman 1,
+# Game Development: skill Roblox terpadu (roblox-*) harus kelihatan di halaman 1,
 # jangan ketimbun di halaman belakang.
 CATEGORY_PINNED_PREFIXES: dict[str, tuple[str, ...]] = {
     "game-dev-3d": ("roblox-",),
@@ -309,6 +318,10 @@ FALLBACK_INDEX: list[dict[str, str]] = [
 
 _pool: asyncpg.Pool | None = None
 _pool_loop: Any = None  # event loop yang membuat pool (pool terikat ke loop-nya)
+_pool_init_lock: asyncio.Lock | None = None
+_pool_init_loop: Any = None
+_last_pool_init_ms: float = 0
+_last_schema_init_ms: float = 0
 
 
 def _sanitize_database_url(url: str) -> str:
@@ -339,21 +352,27 @@ async def get_pool() -> asyncpg.Pool:
     Pool terikat ke event loop pembuatnya: kalau dipanggil dari loop lain
     (mis. tiap request webhook bikin loop baru), pool dibuat ulang.
     """
-    global _pool, _pool_loop
+    global _pool, _pool_loop, _pool_init_lock, _pool_init_loop, _last_pool_init_ms
     loop = asyncio.get_running_loop()
-    if _pool is None or _pool_loop is not loop:
-        if not DATABASE_URL:
-            raise RuntimeError("DATABASE_URL belum diatur (Neon Postgres).")
-        # Pool lama (kalau ada) tidak ditutup di sini — loop-nya mungkin sudah
-        # mati; koneksinya akan timeout sendiri di sisi server.
-        _pool = await asyncpg.create_pool(
-            _sanitize_database_url(DATABASE_URL),
-            min_size=1,
-            max_size=5,
-            statement_cache_size=0,
-            command_timeout=30,
-        )
-        _pool_loop = loop
+    if _pool is not None and _pool_loop is loop:
+        return _pool
+    if _pool_init_loop is not loop:
+        _pool_init_lock = asyncio.Lock()
+        _pool_init_loop = loop
+    async with _pool_init_lock:
+        if _pool is None or _pool_loop is not loop:
+            if not DATABASE_URL:
+                raise RuntimeError("DATABASE_URL belum diatur (Neon Postgres).")
+            started = time.perf_counter()
+            _pool = await asyncpg.create_pool(
+                _sanitize_database_url(DATABASE_URL),
+                min_size=1,
+                max_size=5,
+                statement_cache_size=0,
+                command_timeout=30,
+            )
+            _pool_loop = loop
+            _last_pool_init_ms = (time.perf_counter() - started) * 1000
     return _pool
 
 
@@ -367,51 +386,35 @@ async def close_pool() -> None:
 
 
 async def init_db_pg() -> None:
-    """Inisialisasi tabel Postgres (idempotent) untuk status unlock & kuis."""
+    """Inisialisasi schema yang sama dalam satu round trip per cold instance."""
+    global _last_schema_init_ms
     pool = await get_pool()
+    started = time.perf_counter()
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE IF NOT EXISTS users (
                 user_id BIGINT PRIMARY KEY,
                 username TEXT,
                 unlocked_at TIMESTAMPTZ NOT NULL,
                 unlock_expires_at TIMESTAMPTZ NOT NULL
-            )
-            """
-        )
-        # Log setiap kali user berhasil unlock (dulu: tombol konfirmasi klik).
-        # Sekarang unlock hanya terjadi setelah jawaban kuis benar; ini catatan
-        # unlock, BUKAN bukti verifikasi klik dari Shopee.
-        await conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS click_logs (
+            );
+CREATE TABLE IF NOT EXISTS click_logs (
                 id BIGSERIAL PRIMARY KEY,
                 user_id BIGINT NOT NULL,
                 username TEXT,
                 clicked_at TIMESTAMPTZ NOT NULL,
                 unlock_expires_at TIMESTAMPTZ NOT NULL
-            )
-            """
-        )
-        # Soal kuis aktif user (1 soal per user): link + brand yang ditampilkan.
-        # Dipakai untuk mengecek jawaban tanpa pernah mengungkap jawaban benar.
-        await conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS quiz_state (
+            );
+CREATE TABLE IF NOT EXISTS quiz_state (
                 user_id BIGINT PRIMARY KEY,
                 username TEXT,
                 brand TEXT NOT NULL,
                 link_url TEXT NOT NULL,
                 shown_at TIMESTAMPTZ NOT NULL,
                 attempts INTEGER NOT NULL DEFAULT 0
-            )
-            """
-        )
-        # Riwayat semua jawaban kuis (benar/salah) — juga jadi dasar rotasi link.
-        await conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS quiz_answers (
+            );
+CREATE TABLE IF NOT EXISTS quiz_answers (
                 id BIGSERIAL PRIMARY KEY,
                 user_id BIGINT NOT NULL,
                 username TEXT,
@@ -420,11 +423,11 @@ async def init_db_pg() -> None:
                 answer TEXT NOT NULL,
                 correct INTEGER NOT NULL,
                 answered_at TIMESTAMPTZ NOT NULL
-            )
+            );
             """
         )
+    _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")
-
 
 async def init_db(db_path: Path = DB_PATH) -> None:
     """Kompatibilitas lama: init_db() kini memanggil init_db_pg() (db_path diabaikan)."""
@@ -505,16 +508,15 @@ async def get_unlock_status(
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT user_id, username, unlocked_at, unlock_expires_at FROM users WHERE user_id = $1",
+            """SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at,
+                      (SELECT COUNT(*) FROM click_logs WHERE user_id = $1) AS total_clicks
+               FROM (SELECT $1::bigint AS id) AS requested
+               LEFT JOIN users u ON u.user_id = requested.id""",
             user_id,
         )
-        total_clicks = await conn.fetchval(
-            "SELECT COUNT(*) FROM click_logs WHERE user_id = $1",
-            user_id,
-        )
-    total_clicks = int(total_clicks or 0)
+    total_clicks = int(row["total_clicks"] or 0)
 
-    if not row:
+    if row["user_id"] is None:
         return {
             "is_unlocked": False,
             "ever_unlocked": False,
@@ -969,6 +971,10 @@ async def load_categories(session: aiohttp.ClientSession) -> tuple[list[dict[str
     return FALLBACK_CATEGORIES, False
 
 
+_index_cache: list[dict[str, str]] | None = None
+_index_cached_at: float = 0
+
+
 async def load_skill_index(session: aiohttp.ClientSession) -> tuple[list[dict[str, str]], bool]:
     """Gabungkan index.json dari tiap repo kategori (parallel, cached per repo).
 
@@ -976,12 +982,23 @@ async def load_skill_index(session: aiohttp.ClientSession) -> tuple[list[dict[st
     atau {"categories": [...]} atau {"skill-name": "category-id"} — lihat normalize_index.
     Repo yang belum punya index.json / belum di-push dilewati diam-diam.
     """
+    global _index_cache, _index_cached_at
+    # Snapshot dibangun dari mapping yang sama dengan 11 index.json. Cold instance
+    # langsung melayani katalog; refresh remote tetap paralel setelah TTL 1 jam.
+    if _index_cache is None:
+        _index_cache = normalize_index(CATALOG_SNAPSHOT)
+        _index_cached_at = time.monotonic()
+    if CACHE_TTL_SECONDS <= 0 or time.monotonic() - _index_cached_at < CACHE_TTL_SECONDS:
+        return _index_cache, False
+
     async def _one(cat_id: str) -> list[dict[str, str]]:
         base = category_raw_base(cat_id)
         if not base:
             return []
         data, _ = await fetch_json_cached(session, f"{base}/index.json", f"index_json_{cat_id}")
         parsed = normalize_index(data) if data is not None else []
+        if not parsed:
+            parsed = [item for item in _index_cache if item["category"] == cat_id]
         for item in parsed:
             if not item.get("category"):
                 item["category"] = cat_id
@@ -995,7 +1012,9 @@ async def load_skill_index(session: aiohttp.ClientSession) -> tuple[list[dict[st
         if isinstance(res, list):
             merged.extend(res)
     if merged:
-        return merged, False
+        _index_cache = merged
+        _index_cached_at = time.monotonic()
+        return _index_cache, False
     return FALLBACK_INDEX, True
 
 
@@ -1058,8 +1077,8 @@ def build_quiz_text(
         )
     else:
         header = (
-            "👋 Selamat datang di <b>AI Skill Bot</b>!\n\n"
-            f"Untuk membuka akses katalog skill AI selama <b>{UNLOCK_HOURS} jam</b>, "
+            f"👋 Selamat datang di <b>{html.escape(CATALOG_TITLE)}</b>!\n\n"
+            f"Untuk membuka akses katalog selama <b>{UNLOCK_HOURS} jam</b>, "
             "jawab dulu 1 soal kuis ini:"
         )
 
@@ -1119,11 +1138,12 @@ def build_main_menu_text(remaining: timedelta | None = None) -> str:
         else ""
     )
     return (
-        "📚 <b>Menu Utama — AI Skill Bot</b>\n"
+        f"📚 <b>Menu Utama — {html.escape(CATALOG_TITLE)}</b>\n"
         f"{remaining_line}"
         "Pilih menu atau perintah yang ingin kamu gunakan:\n"
         "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 11 kategori skill AI\n"
         "• 🔎 <b>Cari Skill</b> (tombol di bawah) — Cari skill berdasarkan kata kunci\n"
+        "• 📦 <b>Repo Berguna</b> — Repo GitHub bermanfaat beserta deskripsi dan tautannya\n"
         "• /skill &lt;nama&gt; — Baca ringkasan SKILL.md (contoh: <code>/skill bb-methodology</code>)\n"
         "• /status — Cek status unlock &amp; sisa waktu"
     )
@@ -1137,10 +1157,21 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("🔎 Cari Skill", callback_data="menu:cari"),
             ],
             [
+                InlineKeyboardButton("📦 Repo Berguna", callback_data="menu:repos"),
                 InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
             ],
         ]
     )
+
+
+def build_useful_repositories_menu() -> tuple[str, InlineKeyboardMarkup]:
+    text = "📦 <b>Repo Berguna</b>\n\n"
+    text += "\n\n".join(
+        f'<b>{html.escape(repo["name"])}</b>\n{html.escape(repo["description"])}\n'
+        f'<a href="{html.escape(repo["url"])}">Buka GitHub</a>'
+        for repo in USEFUL_REPOSITORIES
+    )
+    return text, build_search_results_keyboard()
 
 
 async def _safe_edit_message_text(query, text: str, **kwargs) -> bool:
@@ -1698,6 +1729,10 @@ async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         parts = raw_arg.split("/", 1)
         category, skill_name = parts[0].strip(), parts[1].strip()
 
+    alias = CATALOG_SNAPSHOT.get("aliases", {}).get(skill_name)
+    if alias and (category is None or category == alias["category"]):
+        category, skill_name = alias["category"], alias["name"]
+
     if not SAFE_SLUG_RE.match(skill_name) or (category is not None and not SAFE_SLUG_RE.match(category)):
         await message.reply_text(
             "⚠️ Nama skill atau kategori tidak valid. Gunakan huruf, angka, titik, garis bawah, atau tanda hubung saja.",
@@ -1915,6 +1950,14 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             reply_markup=keyboard,
             disable_web_page_preview=True,
         )
+    elif action == "repos":
+        if context.user_data is not None:
+            context.user_data.pop("awaiting_search", None)
+        text, keyboard = build_useful_repositories_menu()
+        await _safe_edit_message_text(
+            query, text, parse_mode=ParseMode.HTML, reply_markup=keyboard,
+            disable_web_page_preview=True,
+        )
     elif action == "cari":
         # EDIT pesan menu yang sama jadi prompt kata kunci (1 bubble).
         # Simpan id pesan prompt supaya hasil pencarian nanti di-edit ke
@@ -1947,7 +1990,18 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 async def post_init(application: Application) -> None:
     """Inisialisasi Postgres (Neon) dan HTTP session saat bot mulai jalan."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    await init_db_pg()
+    command_ms = 0
+    async def register_commands():
+        nonlocal command_ms
+        started = time.perf_counter()
+        await application.bot.set_my_commands(BOT_COMMANDS)
+        command_ms = (time.perf_counter() - started) * 1000
+    await asyncio.gather(init_db_pg(), register_commands())
+    application.bot_data["startup_timings"] = {
+        "pool_init_ms": _last_pool_init_ms,
+        "schema_init_ms": _last_schema_init_ms,
+        "set_my_commands_ms": command_ms,
+    }
     application.bot_data["http_session"] = aiohttp.ClientSession(trust_env=True)
     logger.info(
         "Bot siap | owner=%s | repos=%s | UNLOCK_HOURS=%s | CACHE_TTL_SECONDS=%s",

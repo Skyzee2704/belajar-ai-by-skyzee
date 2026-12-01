@@ -1,6 +1,6 @@
-# Belajar AI — Telegram Bot (@BelajarAI_SkyBOT)
+# Skill AI & Repo GitHub Bermanfaat — @BelajarAI_SkyBOT
 
-Bot Telegram (**AI Skill Bot**) untuk katalog **482 skill AI** (11 repo GitHub per
+Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **465 skill AI + 2 repo GitHub bermanfaat** (11 repo GitHub per
 kategori, masing-masing dilengkapi `index.json`), dengan gating kuis 1 soal
 (tebak brand dari 4 link affiliate Shopee, rotasi) untuk unlock **1 jam**
 (`UNLOCK_HOURS`, default `1`).
@@ -33,7 +33,7 @@ DB-nya tetap Neon Postgres yang sama (bukan SQLite lagi).
     GitHub (`https://github.com/<owner>/<repo>/blob/main/<path>`), dipaginasi
     20 skill per halaman (`Prev` / `Next` / `⬅️ Back` / `Menu Utama`).
     Label kategori game adalah **🎮 Game Development** (repo tetap
-    `sky-game-dev-3d`); 5 skill Roblox (`roblox-*`) di-pin ke urutan teratas
+    `sky-game-dev-3d`); Skill Roblox terpadu (`roblox-production`) di-pin ke urutan teratas
     halaman 1 kategori ini supaya kelihatan.
   - **Cari Skill** (`menu:cari`): klik tombol -> pesan menu yang sama di-edit
     jadi prompt kata kunci. Ketik kata kunci (pesan teks biasa) -> hasil
@@ -125,3 +125,13 @@ memverifikasi klik** — yang diverifikasi adalah **jawaban kuis brand-nya**.
   Di Vercel, TCP langsung ke Neon jalan normal.
 - Cache skill di Vercel memakai `/tmp/bot-cache` (filesystem hanya `/tmp`
   yang bisa ditulis); kalau cache gagal ditulis, fetch tetap jalan.
+
+### Repo Berguna
+
+Menu **📦 Repo Berguna** (`menu:repos`) menampilkan Penthera dan Claude Shorts Skills, lengkap dengan deskripsi Indonesia dan tautan GitHub. Gate kuis dan navigasi satu bubble dengan **⬅️ Back** tetap berlaku. Empat skill video belum disalin; rencana kategori `video-shorts` menunggu persetujuan Sky.
+
+### Lifecycle dan performa katalog
+
+Webhook menjalankan `post_init` sekali setelah `initialize`, dengan lock untuk request cold start bersamaan. `post_init` mendaftarkan tepat empat command (`start`, `kategori`, `skill`, `status`) melalui `setMyCommands`. Pool asyncpg tetap satu per instance; cek akses menggunakan satu query untuk data user dan jumlah unlock. Snapshot `catalog.json` dibangun dari mapping dan 11 indeks yang sama: cold load langsung lokal, cache memori satu jam, lalu refresh remote paralel dengan fallback per kategori. `/start` dan tombol Kategori tidak mengambil indeks atau SKILL.md. `maxDuration` tetap 30 detik.
+
+Diagnostik deploy: GET health menyertakan jumlah skill dan repo. POST autentik ke webhook dengan hanya `update_id` menjalankan no-op dan mengembalikan timing import Python, pembuatan Application, init Telegram, pool Neon, schema, dan `setMyCommands`. No-op ini tidak mengirim pesan Telegram dan tidak mengubah kuis atau akses user. Waktu boot infrastruktur Vercel di luar import Python tidak dapat dipisahkan dari jaringan hanya dengan pengukuran HTTP.

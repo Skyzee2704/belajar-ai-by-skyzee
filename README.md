@@ -79,7 +79,7 @@ push — bot langsung memakainya tanpa fetch.
 | `original-repos-catalog.json` | Katalog repo (mesin): 5 kategori, 14 repo — nama, author, URL, deskripsi, lisensi, stars |
 | `ORIGINAL-REPOS-CATALOG.md` | Katalog repo (manusia): daftar yang sama + deskripsi asli repo + skill Sky per repo |
 | `tutorials/cara-membuat-akun-muse.md` | Tutorial "Cara Membuat Akun Muse" (versi file; isi yang sama tampil inline di bot) |
-| `vercel.json` | `maxDuration: 30`, rewrite `/api/telegram/webhook` -> `/api/index.py`, rewrite `/admin` -> `/api/index.py` |
+| `vercel.json` | `maxDuration: 30`, rewrite `/api/telegram/webhook` -> `/api/index.py`, rewrite `/admin/:token` -> `/api/index.py` |
 | `requirements.txt` | `python-telegram-bot==21.11.1`, `asyncpg==0.30.0`, `python-dotenv==1.2.4` |
 | `test_db_pg.py` | Test DB Postgres: rotasi kuis, jawaban salah -> soal baru + link acak berbeda, unlock 1 jam, expired (~61 menit), tanpa lockout |
 | `test_webhook.py` | Test webhook lokal + alur tombol inline (Cari Repo, Kategori 5 kategori, gate user terkunci, navigasi 1 bubble via edit, menu Tutorial, `/skill` cari repo, batas 4096 char) |

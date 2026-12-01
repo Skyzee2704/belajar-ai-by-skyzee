@@ -29,10 +29,12 @@ import json
 import os
 import sys
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 # bot.py ada di root project; api/ bukan package.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -383,9 +385,22 @@ def _admin_login_html(admin_path: str, error: bool = False) -> str:
     )
 
 
-def _admin_list_html(users: list[dict[str, Any]]) -> str:
-    from datetime import datetime, timezone
+_ADMIN_TIMEZONE = ZoneInfo("Asia/Makassar")
+_ADMIN_MONTHS_ID = (
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+)
 
+
+def _admin_time_wita(value: datetime | None) -> str:
+    """Format timestamp untuk tampilan saja; nilai/status asli tetap UTC."""
+    if value is None:
+        return "—"
+    local = value.astimezone(_ADMIN_TIMEZONE)
+    return f"{local:%d} {_ADMIN_MONTHS_ID[local.month - 1]} {local:%Y, %H:%M} WITA"
+
+
+def _admin_list_html(users: list[dict[str, Any]]) -> str:
     now = datetime.now(timezone.utc)
     rows = []
     for u in users:
@@ -399,8 +414,8 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
             '<td><span class="pill {}">{}</span></td></tr>'.format(
                 html.escape(str(u["user_id"])),
                 html.escape(str(u["username"] or "—")),
-                html.escape(str(u["unlocked_at"])),
-                html.escape(str(u["unlock_expires_at"])),
+                html.escape(_admin_time_wita(u["unlocked_at"])),
+                html.escape(_admin_time_wita(u["unlock_expires_at"])),
                 status_class,
                 status,
             )
@@ -420,7 +435,7 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         '<table>'
         f'<caption>Total: {len(users)} user</caption>'
         '<thead><tr><th scope="col">User ID</th><th scope="col">Username</th>'
-        '<th scope="col">Unlock</th><th scope="col">Berakhir</th>'
+        '<th scope="col">Mulai</th><th scope="col">Berakhir</th>'
         '<th scope="col">Status</th></tr></thead><tbody>'
         + "".join(rows) + '</tbody></table></div></section></main>',
     )

@@ -52,6 +52,7 @@ import threading
 import asyncio
 import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -199,6 +200,40 @@ def _collect_callbacks(markup) -> list[str]:
         for btn in row
         if btn.callback_data
     ]
+
+
+class AdminTimeDisplayTest(unittest.TestCase):
+    def test_wita_date_and_year_rollover(self):
+        for utc, expected in (
+            (datetime(2026, 12, 1, 19, 15, 42, tzinfo=timezone.utc), "02 Des 2026, 03:15 WITA"),
+            (datetime(2026, 12, 31, 17, 5, tzinfo=timezone.utc), "01 Jan 2027, 01:05 WITA"),
+            (datetime(2026, 5, 1, 0, 0, tzinfo=timezone.utc), "01 Mei 2026, 08:00 WITA"),
+        ):
+            with self.subTest(utc=utc):
+                self.assertEqual(webhook._admin_time_wita(utc), expected)
+        self.assertEqual(webhook._admin_time_wita(None), "—")
+
+    def test_both_columns_use_wita_and_status_uses_original_time(self):
+        now = datetime(2026, 12, 1, 19, 45, tzinfo=timezone.utc)
+        users = [
+            {"user_id": 1, "username": "active", "unlocked_at": now - timedelta(minutes=30),
+             "unlock_expires_at": now + timedelta(minutes=30)},
+            {"user_id": 2, "username": "expired", "unlocked_at": now - timedelta(hours=1),
+             "unlock_expires_at": now},
+            {"user_id": 3, "username": None, "unlocked_at": None,
+             "unlock_expires_at": None},
+        ]
+        with patch.object(webhook, "datetime") as clock:
+            clock.now.return_value = now
+            body = webhook._admin_list_html(users)
+        self.assertIn('<td class="mono date">02 Des 2026, 03:15 WITA</td>', body)
+        self.assertIn('<td class="mono date">02 Des 2026, 04:15 WITA</td>', body)
+        self.assertIn('<td class="mono date">02 Des 2026, 02:45 WITA</td>', body)
+        self.assertIn('<td class="mono date">02 Des 2026, 03:45 WITA</td>', body)
+        self.assertEqual(body.count('<td class="mono date">—</td>'), 2)
+        self.assertEqual(body.count('<span class="pill ok">Aktif</span>'), 1)
+        self.assertEqual(body.count('<span class="pill muted">Kadaluarsa</span>'), 2)
+        self.assertEqual(users[0]["unlock_expires_at"], now + timedelta(minutes=30))
 
 
 class WebhookTest(unittest.TestCase):
@@ -442,14 +477,17 @@ class WebhookTest(unittest.TestCase):
             await bot.init_db_pg()
             pool = await bot.get_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
+                return await conn.fetchrow(
                     "INSERT INTO users (user_id, username, unlocked_at, "
                     "unlock_expires_at) VALUES ($1, $2, now(), "
                     "now() + interval '1 hour') "
-                    "ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username",
+                    "ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username, "
+                    "unlocked_at = EXCLUDED.unlocked_at, "
+                    "unlock_expires_at = EXCLUDED.unlock_expires_at "
+                    "RETURNING unlocked_at, unlock_expires_at",
                     555444333, "admintest",
                 )
-        webhook._run(_insert())
+        inserted = webhook._run(_insert())
         try:
             cookie = webhook._admin_session_value()
             status, _, body = self._req_raw(
@@ -459,10 +497,17 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("Daftar User", body)
             self.assertIn("555444333", body)
             self.assertIn("admintest", body)
+            for column in ("unlocked_at", "unlock_expires_at"):
+                local = inserted[column].astimezone(timezone(timedelta(hours=8)))
+                months = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+                          "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+                expected = f"{local:%d} {months[local.month - 1]} {local:%Y, %H:%M} WITA"
+                self.assertIn(f'<td class="mono date">{expected}</td>', body)
             self.assertIn("Aktif", body)
             self.assertIn("Total:", body)
             self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
             self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+            self.assertNotIn(TEST_ADMIN_TOKEN, body)
         finally:
             webhook._run(_cleanup_user(555444333))
 

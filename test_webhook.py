@@ -2,7 +2,7 @@
 
 Jalankan:  venv/bin/python test_webhook.py
 
-1) WebhookTest (6 test HTTP lokal):
+1) WebhookTest (14 test HTTP lokal):
    - GET / -> 200 health (catalog_repositories=14, catalog_categories=5)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
@@ -10,6 +10,13 @@ Jalankan:  venv/bin/python test_webhook.py
      di Postgres (bukti update diproses end-to-end sampai DB)
    - POST /start kedua (user sama) -> 200 lagi (bukti instance warm +
      loop permanen bertahan antar request)
+   - GET /admin (tanpa token) / token salah -> 404 (endpoint tersembunyi)
+   - GET /admin/<token-tes> tanpa sesi -> 200 form login (tanpa hash di body)
+   - GET /admin/<token-tes> cookie salah -> 200 form login lagi
+   - POST /admin/<token-tes> password salah -> 401 pesan generik
+   - POST password salah 5x dari 1 IP -> percobaan ke-6 kena 429 (lockout)
+   - GET /admin/<token-tes> cookie sesi valid (diturunkan dari digest)
+     -> 200 daftar user
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -31,6 +38,7 @@ dibaca dari .env.local (tidak pernah di-print).
 """
 
 import http.client
+import hashlib
 import html
 import importlib.util
 import json
@@ -63,6 +71,13 @@ _spec.loader.exec_module(webhook)
 FAKE_USER = 999888777
 BUTTON_USER = 999777666
 
+# Token path admin KHUSUS tes: hash-nya di-patch ke modul webhook saat
+# WebhookTest jalan (token asli TIDAK PERNAH ada di tes / repo).
+TEST_ADMIN_TOKEN = "a" * 64
+TEST_ADMIN_PATH = f"/admin/{TEST_ADMIN_TOKEN}"
+TEST_ADMIN_IP_WRONG = "203.0.113.50"
+TEST_ADMIN_IP_LOCKOUT = "203.0.113.99"
+
 # NOTE: entities bot_command WAJIB ada — Telegram asli selalu mengirimnya
 # untuk /start, dan CommandHandler PTB mengabaikan perintah tanpa entity itu.
 FAKE_UPDATE = {
@@ -83,6 +98,13 @@ async def _cleanup_user(user_id: int) -> None:
     async with pool.acquire() as conn:
         for table in ("quiz_state", "quiz_answers", "click_logs", "users"):
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
+
+
+async def _cleanup_admin_ip(ip: str) -> None:
+    await bot.init_db_pg()
+    pool = await bot.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM admin_login_attempts WHERE ip = $1", ip)
 
 
 def _make_sample_repos() -> list[dict[str, Any]]:
@@ -195,9 +217,15 @@ class WebhookTest(unittest.TestCase):
         cls.thread.start()
         cls.secret = bot.TELEGRAM_WEBHOOK_SECRET
         assert cls.secret, "TELEGRAM_WEBHOOK_SECRET kosong di .env.local"
+        # Token path admin khusus tes (token asli tidak pernah dipakai di tes).
+        cls._orig_admin_token_hash = webhook._ADMIN_PATH_TOKEN_SHA256
+        webhook._ADMIN_PATH_TOKEN_SHA256 = hashlib.sha256(
+            TEST_ADMIN_TOKEN.encode()
+        ).hexdigest()
 
     @classmethod
     def tearDownClass(cls):
+        webhook._ADMIN_PATH_TOKEN_SHA256 = cls._orig_admin_token_hash
         cls.server.shutdown()
         cls.server.server_close()
         # Semua akses DB lewat loop permanen webhook (pool terikat ke loop itu).
@@ -222,6 +250,18 @@ class WebhookTest(unittest.TestCase):
         data = resp.read()
         conn.close()
         return resp.status, json.loads(data.decode("utf-8")) if data else {}
+
+    def _req_raw(self, method, path, body=None, headers=None):
+        """Request mentah (untuk /admin yang merespons HTML, bukan JSON)."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
+        hdrs = dict(headers or {})
+        payload = body.encode("utf-8") if isinstance(body, str) else body
+        conn.request(method, path, body=payload, headers=hdrs)
+        resp = conn.getresponse()
+        data = resp.read()
+        resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+        conn.close()
+        return resp.status, resp_headers, data.decode("utf-8", errors="replace")
 
     def test_get_health(self):
         status, data = self._req("GET", "/")
@@ -283,6 +323,106 @@ class WebhookTest(unittest.TestCase):
         )
         self.assertEqual(status, 200, f"respons: {data}")
         self.assertTrue(data.get("ok"))
+
+    # --- /admin: secret path + login form + rate limit + daftar user ---
+    # (hash-only, tanpa password/token plaintext; token tes di-patch di atas)
+
+    def test_admin_get_without_token_404(self):
+        status, _, body = self._req_raw("GET", "/admin")
+        self.assertEqual(status, 404)
+        self.assertNotIn("<form", body)
+
+    def test_admin_get_wrong_token_404(self):
+        status, _, body = self._req_raw("GET", "/admin/" + "b" * 64)
+        self.assertEqual(status, 404)
+        self.assertNotIn("<form", body)
+
+    def test_admin_get_without_session_shows_login_form(self):
+        status, headers, body = self._req_raw("GET", TEST_ADMIN_PATH)
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers.get("content-type", ""))
+        self.assertIn("<form", body)
+        self.assertIn('type="password"', body)
+        self.assertIn(f'action="{TEST_ADMIN_PATH}"', body)
+        # Tidak ada hash/digest di respons mana pun.
+        self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+        self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+        self.assertNotIn("admin_session=", body)
+        self.assertNotIn("Daftar User", body)
+
+    def test_admin_get_with_invalid_session_shows_login_form(self):
+        status, _, body = self._req_raw(
+            "GET", TEST_ADMIN_PATH, headers={"Cookie": "admin_session=ngawur"},
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("<form", body)
+        self.assertNotIn("Daftar User", body)
+
+    def test_admin_post_wrong_password_401(self):
+        try:
+            status, _, body = self._req_raw(
+                "POST", TEST_ADMIN_PATH, "password=salah123",
+                {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
+                },
+            )
+            self.assertEqual(status, 401)
+            self.assertIn("Password salah", body)
+            self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+            self.assertNotIn("Daftar User", body)
+        finally:
+            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
+
+    def test_admin_post_wrong_password_5x_locks_out_429(self):
+        """5x gagal dari 1 IP -> percobaan ke-6 kena 429 (lockout 15 menit)."""
+        headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-Forwarded-For": TEST_ADMIN_IP_LOCKOUT,
+        }
+        try:
+            for i in range(5):
+                status, _, _ = self._req_raw(
+                    "POST", TEST_ADMIN_PATH, "password=salah123", headers,
+                )
+                self.assertEqual(status, 401, f"percobaan ke-{i + 1}")
+            status, _, body = self._req_raw(
+                "POST", TEST_ADMIN_PATH, "password=salah123", headers,
+            )
+            self.assertEqual(status, 429)
+            self.assertIn("Terlalu banyak", body)
+        finally:
+            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_LOCKOUT))
+
+    def test_admin_get_with_valid_session_shows_users(self):
+        """Cookie sesi diturunkan dari digest (bukan dari password asli)."""
+        async def _insert():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO users (user_id, username, unlocked_at, "
+                    "unlock_expires_at) VALUES ($1, $2, now(), "
+                    "now() + interval '1 hour') "
+                    "ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username",
+                    555444333, "admintest",
+                )
+        webhook._run(_insert())
+        try:
+            cookie = webhook._admin_session_value()
+            status, _, body = self._req_raw(
+                "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+            )
+            self.assertEqual(status, 200, f"respons: {body[:200]}")
+            self.assertIn("Daftar User", body)
+            self.assertIn("555444333", body)
+            self.assertIn("admintest", body)
+            self.assertIn("Aktif", body)
+            self.assertIn("Total:", body)
+            self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+            self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+        finally:
+            webhook._run(_cleanup_user(555444333))
 
 
 class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):

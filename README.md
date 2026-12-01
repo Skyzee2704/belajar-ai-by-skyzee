@@ -75,11 +75,11 @@ push — bot langsung memakainya tanpa fetch.
 | File | Isi |
 |---|---|
 | `bot.py` | Semua logika bot: handler, kuis Shopee, tombol Kategori & Cari Repo, menu Tutorial, DB layer Postgres (`init_db_pg`, `get_pool`) |
-| `api/index.py` | Vercel serverless function: verifikasi secret webhook + proses update via PTB (loop permanen per instance); GET `/` = health (jumlah repo & kategori) |
+| `api/index.py` | Vercel serverless function: verifikasi secret webhook + proses update via PTB (loop permanen per instance); GET `/` = health (jumlah repo & kategori); GET/POST `/admin/<token-64-hex>` = halaman admin read-only (daftar user Neon) di balik path rahasia 256-bit + login password (hash PBKDF2 di kode, tanpa password plaintext) + rate limit 5x gagal -> kunci IP 15 menit |
 | `original-repos-catalog.json` | Katalog repo (mesin): 5 kategori, 14 repo — nama, author, URL, deskripsi, lisensi, stars |
 | `ORIGINAL-REPOS-CATALOG.md` | Katalog repo (manusia): daftar yang sama + deskripsi asli repo + skill Sky per repo |
 | `tutorials/cara-membuat-akun-muse.md` | Tutorial "Cara Membuat Akun Muse" (versi file; isi yang sama tampil inline di bot) |
-| `vercel.json` | `maxDuration: 30`, rewrite `/api/telegram/webhook` -> `/api/index.py` |
+| `vercel.json` | `maxDuration: 30`, rewrite `/api/telegram/webhook` -> `/api/index.py`, rewrite `/admin` -> `/api/index.py` |
 | `requirements.txt` | `python-telegram-bot==21.11.1`, `asyncpg==0.30.0`, `python-dotenv==1.2.4` |
 | `test_db_pg.py` | Test DB Postgres: rotasi kuis, jawaban salah -> soal baru + link acak berbeda, unlock 1 jam, expired (~61 menit), tanpa lockout |
 | `test_webhook.py` | Test webhook lokal + alur tombol inline (Cari Repo, Kategori 5 kategori, gate user terkunci, navigasi 1 bubble via edit, menu Tutorial, `/skill` cari repo, batas 4096 char) |

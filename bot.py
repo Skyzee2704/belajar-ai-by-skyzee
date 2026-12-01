@@ -341,6 +341,11 @@ CREATE TABLE IF NOT EXISTS users (
                 unlocked_at TIMESTAMPTZ NOT NULL,
                 unlock_expires_at TIMESTAMPTZ NOT NULL
             );
+CREATE TABLE IF NOT EXISTS admin_login_attempts (
+                ip TEXT PRIMARY KEY,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                locked_until TIMESTAMPTZ
+            );
 CREATE TABLE IF NOT EXISTS click_logs (
                 id BIGSERIAL PRIMARY KEY,
                 user_id BIGINT NOT NULL,

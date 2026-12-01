@@ -1,7 +1,7 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 464 skill AI (yang di-host per kategori
-di GitHub) dengan mekanisme gating kuis affiliate Shopee.
+Bot ini menyediakan akses ke katalog 14 repo GitHub (5 kategori, link +
+deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
 CATATAN JUJUR TENTANG GATING SHOPEE:
 Klik link affiliate Shopee TIDAK BISA diverifikasi secara server-side tanpa
@@ -22,7 +22,6 @@ verifikasi klik Shopee secara server-side.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import html
 import json
 import logging
@@ -35,7 +34,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-import aiohttp
 import asyncpg
 from dotenv import load_dotenv
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -66,16 +64,52 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-SKILLS_OWNER = os.getenv("SKILLS_OWNER", "Skyzee2704").strip() or "Skyzee2704"
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-CATALOG_SNAPSHOT = json.loads((BASE_DIR / "catalog.json").read_text(encoding="utf-8"))
-USEFUL_REPOSITORIES = CATALOG_SNAPSHOT["useful_repositories"]
+# Katalog repo (link-only): original-repos-catalog.json — 5 kategori, 14 repo.
+# File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
+# dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
+REPOS_CATALOG = json.loads(
+    (BASE_DIR / "original-repos-catalog.json").read_text(encoding="utf-8")
+)
 BOT_COMMANDS = [
     BotCommand("start", "Mulai bot & buka menu utama"),
-    BotCommand("kategori", "Lihat kategori skill"),
-    BotCommand("skill", "Baca ringkasan skill (contoh: /skill bb-methodology)"),
+    BotCommand("kategori", "Lihat kategori repo"),
+    BotCommand("skill", "Cari repo (contoh: /skill penthera)"),
     BotCommand("status", "Cek status akses & sisa waktu"),
 ]
+
+# Tutorial inline di bot (BUKAN link repo). Isi tiap tutorial untuk sekarang
+# placeholder — langkah-langkah ASLI baru ditulis begitu Sky mengirim
+# rangkumannya. JANGAN mengarang langkah di sini (no halu).
+TUTORIALS = [
+    {
+        "id": "muse-account",
+        "title": "Cara Membuat Akun Muse",
+        "body": (
+            "Yang kamu butuhkan: aplikasi Windscribe VPN (gratis), alamat email "
+            "yang sama dengan akun Instagram atau Threads kamu, dan kode referral 2LEUGW.\n\n"
+            "1. Download dan instal Windscribe VPN:\n"
+            "• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n"
+            "• iPhone/iPad: buka https://windscribe.com/download, pilih tab iOS, instal dari App Store\n"
+            "• PC (Chrome): https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n"
+            "• Semua platform: https://windscribe.com/download\n\n"
+            "2. Buka Windscribe, lalu konek ke server United States - Los Angeles (Dogg). "
+            "Tunggu sampai status Connected.\n\n"
+            "3. Selama VPN masih terhubung, buka https://muse.ai dan daftar dengan email "
+            "yang sama dengan akun Instagram atau Threads kamu.\n\n"
+            "4. Saat diminta, masukkan kode referral 2LEUGW untuk mendapatkan 1B token gratis.\n\n"
+            "5. Selesai - akun Muse kamu sudah aktif dan token gratis langsung masuk.\n\n"
+            "Tips: jangan matikan VPN sebelum pendaftaran selesai; kalau server Los Angeles "
+            "(Dogg) penuh, coba server Los Angeles lainnya."
+        ),
+    },
+    {
+        "id": "muse-free-3b-tokens",
+        "title": "Cara Mendapatkan 3B Token Muse Gratis",
+        "body": "Segera hadir — rangkuman sedang disiapkan.",
+    },
+]
+TUTORIALS_BY_ID = {t["id"]: t for t in TUTORIALS}
 
 
 def _is_valid_http_url(url: str) -> bool:
@@ -115,106 +149,65 @@ if not SHOPEE_LINKS:
     SHOPEE_LINKS = list(DEFAULT_SHOPEE_LINKS)
 
 # ---------------------------------------------------------------------------
-# Kategori skill -> repo GitHub per kategori (SATU repo per kategori).
-# Nama repo dipersingkat atas order Sky 1 Des 2026 16:20 WITA
-# (dulu: sky-ai-skills-<kategori>). Sumber mapping: skills-mapping.json.
-# Layout tiap repo (hasil split-skills.py): skill ada di ROOT repo,
-#   https://github.com/<owner>/<repo>/<skill>/SKILL.md
-#   https://raw.githubusercontent.com/<owner>/<repo>/main/<skill>/SKILL.md
-# Manifest per repo (dibuat saat push): index.json.
+# Katalog repo (link-only) — sumber: original-repos-catalog.json.
+# 5 kategori, 14 repo. Kategori Bug Bounty / Animation / Tool / Games Building
+# berisi repo ORIGINAL orang lain (bukan repo Sky); kategori Make Fun berisi
+# repo make.fun milik Sky sendiri yang masih ada. Bot TIDAK mengambil isi
+# repo — hanya menampilkan nama, author, deskripsi, dan tautan GitHub.
 # ---------------------------------------------------------------------------
-CATEGORY_REPOS: dict[str, dict[str, Any]] = {
-    "bug-bounty": {
-        "repo": "sky-bug-bounty",
-        "name": "Bug Bounty & Hunting",
-        "description": "Workflow bounty end-to-end: recon, hunting per vuln class (hunt-*), validasi temuan, triage, dan report ke HackerOne/Bugcrowd/Immunefi.",
-        "count": 103,
-    },
-    "web-offensive": {
-        "repo": "sky-web-offensive",
-        "name": "Web & API Offensive",
-        "description": "Playbook serangan web/API: XSS, SQLi, SSRF, SSTI, XXE, auth bypass, JWT/OAuth, GraphQL.",
-        "count": 58,
-    },
-    "infra-redteam": {
-        "repo": "sky-infra-redteam",
-        "name": "Infrastructure, Cloud & Red Team",
-        "description": "Serangan infrastruktur: Active Directory, cloud, Kubernetes, jaringan, privilege escalation, forensik.",
-        "count": 41,
-    },
-    "web3-smart-contract": {
-        "repo": "sky-web3-contract",
-        "name": "Web3, Smart Contract & NFT",
-        "description": "Audit smart contract multi-chain (EVM, Solana, TON, Cairo, Cosmos, Substrate, Algorand).",
-        "count": 21,
-    },
-    "game-dev-3d": {
-        "repo": "sky-game-dev-3d",
-        "name": "🎮 Game Development",
-        "description": "Bikin game dan aset 3D: Three.js, Godot, Unity, Unreal, Roblox, Phaser, Bevy, Blender.",
-        "count": 102,
-    },
-    "ai-agent-automation": {
-        "repo": "sky-ai-agent",
-        "name": "AI Agent & Automation",
-        "description": "Skill tentang AI agent itu sendiri: LLM security/red-team, MCP, prompt injection, orkestrasi agent.",
-        "count": 21,
-    },
-    "coding-devtools": {
-        "repo": "sky-coding-devtools",
-        "name": "Coding, Testing & Dev Tools",
-        "description": "Tooling developer: bahasa modern, fuzzing, property/mutation testing, patch & review, GitHub workflow.",
-        "count": 40,
-    },
-    "security-audit-defense": {
-        "repo": "sky-security-audit",
-        "name": "Security Audit & Defense",
-        "description": "Audit defensif dan pertahanan: SAST/scanner (Semgrep, CodeQL, Trailmark), code review, SOC/SIEM, IR.",
-        "count": 46,
-    },
-    "compliance-governance": {
-        "repo": "sky-compliance",
-        "name": "Compliance, Privacy & Governance",
-        "description": "Kepatuhan dan tata kelola: HIPAA, PCI DSS, NIST CSF, kontrol audit, privasi/GDPR.",
-        "count": 8,
-    },
-    "crypto-binary": {
-        "repo": "sky-crypto-binary",
-        "name": "Crypto, Binary & Reverse Engineering",
-        "description": "Eksploitasi binary dan kriptografi: heap/stack/ROP, kernel exploit, sandbox escape, analisis kripto.",
-        "count": 23,
-    },
-    "culture-index": {
-        "repo": "sky-culture-index",
-        "name": "Culture Index & People Analytics",
-        "description": "Interpretasi survei Culture Index: profil perilaku individu & tim, deteksi burnout (Survey vs Job, EU), profil hiring, coaching manajer, dan mediasi konflik. Satu-satunya skill HR/non-teknis di koleksi ini.",
-        "count": 1,
-    },
+CATEGORY_DESCRIPTIONS: dict[str, str] = {
+    "bug-bounty": "Repo original skill bug bounty & security: hunting, audit, triage, dan report.",
+    "animation": "Repo original skill animasi: Shorts cerita kartun 3D dan video Minecraft.",
+    "tool": "Tool bermanfaat: security agent offline, auto-clipping video, dan humanizer teks.",
+    "games-building": "Repo original skill bikin game & aset 3D: game-dev dan image-to-3D.",
+    "make-fun": "Repo make.fun milik Sky yang masih ada.",
 }
 
 
-# Skill yang di-pin ke urutan teratas halaman 1 kategori tertentu (prefix nama).
-# Game Development: skill Roblox terpadu (roblox-*) harus kelihatan di halaman 1,
-# jangan ketimbun di halaman belakang.
-CATEGORY_PINNED_PREFIXES: dict[str, tuple[str, ...]] = {
-    "game-dev-3d": ("roblox-",),
-}
+def _category_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
 
 
-def category_raw_base(cat_id: str) -> str | None:
-    """Base URL raw.githubusercontent untuk repo kategori tertentu."""
-    entry = CATEGORY_REPOS.get(cat_id)
-    if not entry:
-        return None
-    return f"https://raw.githubusercontent.com/{SKILLS_OWNER}/{entry['repo']}/main"
+def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Bangun mapping kategori + index datar 14 repo dari REPOS_CATALOG."""
+    categories: dict[str, dict[str, Any]] = {}
+    flat: list[dict[str, Any]] = []
+    for cat in REPOS_CATALOG.get("categories", []):
+        cat_name = str(cat.get("name") or "").strip()
+        cat_id = _category_slug(cat_name)
+        repos: list[dict[str, Any]] = []
+        for r in cat.get("repositories", []):
+            skills_from = r.get("skills_from_this_repo") or {}
+            item = {
+                "name": str(r.get("name") or "").strip(),
+                "repo": str(r.get("repo") or "").strip(),
+                "author": str(r.get("author") or "").strip(),
+                "url": str(r.get("url") or "").strip(),
+                "category": cat_id,
+                "category_name": cat_name,
+                "description": str(
+                    r.get("description_id") or r.get("description_original") or ""
+                ).strip(),
+                "license": str(r.get("license") or "").strip(),
+                "stars": r.get("stars"),
+                "skills_count": skills_from.get("count"),
+                "skill_examples": list(skills_from.get("examples") or []),
+            }
+            if item["name"] and item["url"]:
+                repos.append(item)
+                flat.append(item)
+        categories[cat_id] = {
+            "id": cat_id,
+            "name": cat_name,
+            "description": CATEGORY_DESCRIPTIONS.get(cat_id, ""),
+            "count": len(repos),
+            "repositories": repos,
+        }
+    return categories, flat
 
 
-def category_github_url(cat_id: str) -> str | None:
-    """URL halaman GitHub repo kategori tertentu."""
-    entry = CATEGORY_REPOS.get(cat_id)
-    if not entry:
-        return None
-    return f"https://github.com/{SKILLS_OWNER}/{entry['repo']}"
+CATEGORY_REPOS, REPO_INDEX = _build_repo_index()
+REPO_CATEGORIES: list[dict[str, Any]] = list(CATEGORY_REPOS.values())
 
 
 def _parse_int_env(name: str, default: int, minimum: int = 1) -> int:
@@ -229,19 +222,11 @@ def _parse_int_env(name: str, default: int, minimum: int = 1) -> int:
 
 
 UNLOCK_HOURS = _parse_int_env("UNLOCK_HOURS", 1, minimum=1)
-CACHE_TTL_SECONDS = _parse_int_env("CACHE_TTL_SECONDS", 3600, minimum=0)
 
 DB_PATH = BASE_DIR / "unlocked.db"  # legacy: tidak dipakai lagi (Postgres), dipertahankan agar signature fungsi DB lama tetap kompatibel.
-# Cache skill GitHub: di Vercel filesystem hanya /tmp yang bisa ditulis.
-CACHE_DIR = Path("/tmp/bot-cache") if os.getenv("VERCEL") else BASE_DIR / "cache"
 
-HTTP_TIMEOUT_SECONDS = 15
 TELEGRAM_MAX_MESSAGE_LEN = 4096
-SKILL_PREVIEW_CHARS = 4000
 MAX_SEARCH_RESULTS = 25
-SKILLS_PER_PAGE = 20
-
-SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -255,60 +240,17 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("telegram_ai_skill_bot")
 
 # ---------------------------------------------------------------------------
-# Fallback Data (digunakan jika fetch ke GitHub gagal / belum tersedia)
+# Kategori lokal (sumber kebenaran = original-repos-catalog.json).
+# Dipakai /kategori, tombol Cari Skill, /skill.
 # ---------------------------------------------------------------------------
-
-# Fallback = mapping kategori->repo di atas (sumber kebenaran lokal,
-# selaras dengan skills-mapping.json). Dipakai /kategori, tombol Cari Skill, /skill
-# kalau fetch manifest per repo gagal / repo belum di-push.
 FALLBACK_CATEGORIES: list[dict[str, Any]] = [
     {
         "id": cat_id,
-        "repo": entry["repo"],
         "name": entry["name"],
         "description": entry["description"],
         "count": entry["count"],
     }
     for cat_id, entry in CATEGORY_REPOS.items()
-]
-
-FALLBACK_INDEX: list[dict[str, str]] = [
-    {
-        "name": "bb-methodology",
-        "category": "bug-bounty",
-        "path": "bb-methodology/SKILL.md",
-        "description": "Metodologi bug bounty terstruktur dari recon sampai validasi.",
-    },
-    {
-        "name": "bug-bounty-null200ok",
-        "category": "bug-bounty",
-        "path": "bug-bounty-null200ok/SKILL.md",
-        "description": "Panduan hunting Web2 & Web3 berbasis bukti PoC.",
-    },
-    {
-        "name": "evm-audit-skills",
-        "category": "web3-smart-contract",
-        "path": "evm-audit-skills/SKILL.md",
-        "description": "Checklist audit smart contract EVM & DeFi.",
-    },
-    {
-        "name": "blender-game-3d",
-        "category": "game-dev-3d",
-        "path": "blender-game-3d/SKILL.md",
-        "description": "Pipeline pembuatan aset 3D di Blender untuk game engine.",
-    },
-    {
-        "name": "ai-agent-orchestrator",
-        "category": "ai-agent-automation",
-        "path": "ai-agent-orchestrator/SKILL.md",
-        "description": "Pola desain dan orkestrasi multi-agent AI.",
-    },
-    {
-        "name": "code-review-defense",
-        "category": "security-audit-defense",
-        "path": "code-review-defense/SKILL.md",
-        "description": "Panduan review keamanan kode dan mitigasi celah umum.",
-    },
 ]
 
 
@@ -759,289 +701,24 @@ async def answer_quiz(
 
 
 # ---------------------------------------------------------------------------
-# Fetcher & Cache Lokal (./cache/)
+# Katalog repo (lokal, tanpa fetch)
 # ---------------------------------------------------------------------------
 
 
-def _cache_file_for_key(cache_key: str, ext: str = "txt") -> Path:
-    try:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        # Vercel: filesystem read-only di luar /tmp — cache dimatikan (fetch tetap jalan).
-        logger.warning("Tidak bisa membuat cache dir %s: %s", CACHE_DIR, exc)
-    digest = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:24]
-    safe_prefix = re.sub(r"[^A-Za-z0-9_-]+", "_", cache_key)[:40].strip("_")
-    filename = f"{safe_prefix}_{digest}.{ext}" if safe_prefix else f"{digest}.{ext}"
-    return CACHE_DIR / filename
-
-
-def _read_cache(path: Path, allow_stale: bool = False) -> str | None:
-    if not path.exists():
-        return None
-    if not allow_stale and CACHE_TTL_SECONDS > 0:
-        age = time.time() - path.stat().st_mtime
-        if age > CACHE_TTL_SECONDS:
-            return None
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError as exc:
-        logger.warning("Gagal membaca cache %s: %s", path, exc)
-        return None
-
-
-def _write_cache(path: Path, content: str) -> None:
-    try:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-    except OSError as exc:
-        logger.warning("Gagal menulis cache %s: %s", path, exc)
-
-
-async def fetch_text_cached(
-    session: aiohttp.ClientSession,
-    url: str,
-    cache_key: str,
-    ext: str = "txt",
-) -> tuple[str | None, str]:
-    """Ambil teks dari URL dengan cache lokal TTL.
-
-    Mengembalikan tuple `(content, source)` dengan `source` bernilai:
-    `"cache"`, `"remote"`, `"stale-cache"`, atau `"error"`.
-    """
-    cache_path = _cache_file_for_key(cache_key, ext=ext)
-
-    cached = _read_cache(cache_path, allow_stale=False)
-    if cached is not None:
-        return cached, "cache"
-
-    try:
-        timeout = aiohttp.ClientTimeout(total=HTTP_TIMEOUT_SECONDS)
-        async with session.get(url, timeout=timeout) as resp:
-            if resp.status == 200:
-                text = await resp.text(encoding="utf-8", errors="replace")
-                _write_cache(cache_path, text)
-                return text, "remote"
-            logger.warning("HTTP %s saat fetch %s", resp.status, url)
-    except (aiohttp.ClientError, TimeoutError) as exc:
-        logger.warning("Gagal fetch %s: %s", url, exc)
-
-    stale = _read_cache(cache_path, allow_stale=True)
-    if stale is not None:
-        return stale, "stale-cache"
-
-    return None, "error"
-
-
-async def fetch_json_cached(
-    session: aiohttp.ClientSession,
-    url: str,
-    cache_key: str,
-) -> tuple[Any | None, str]:
-    """Ambil dan parse JSON dari URL dengan cache lokal."""
-    raw, source = await fetch_text_cached(session, url, cache_key, ext="json")
-    if raw is None:
-        return None, "error"
-    try:
-        return json.loads(raw), source
-    except json.JSONDecodeError as exc:
-        logger.warning("JSON tidak valid dari %s: %s", url, exc)
-        return None, "error"
-
-
-def normalize_categories(payload: Any) -> list[dict[str, Any]]:
-    """Normalisasi format categories.json menjadi list dict yang seragam."""
-    raw_items = payload.get("categories") if isinstance(payload, dict) else payload
-    if not isinstance(raw_items, list):
-        return []
-
-    result: list[dict[str, Any]] = []
-    for item in raw_items:
-        if isinstance(item, str):
-            result.append({"id": item, "name": item, "description": "", "count": None})
-        elif isinstance(item, dict):
-            cat_id = str(item.get("id") or item.get("slug") or item.get("name") or "").strip()
-            if not cat_id:
-                continue
-            name = str(item.get("name_id") or item.get("name") or cat_id).strip()
-            desc = str(item.get("description") or "").strip()
-            count = item.get("count")
-            if count is None and isinstance(item.get("skills"), list):
-                count = len(item["skills"])
-            result.append(
-                {
-                    "id": cat_id,
-                    "repo": str(item.get("repo") or CATEGORY_REPOS.get(cat_id, {}).get("repo") or "").strip(),
-                    "name": name,
-                    "description": desc,
-                    "count": count,
-                }
-            )
-    return result
-
-
-def _build_index_item(
-    name: Any,
-    category: Any = "",
-    description: Any = "",
-    path: Any = "",
-) -> dict[str, str]:
-    name_clean = str(name or "").strip()
-    path_clean = str(path or "").strip() or (f"{name_clean}/SKILL.md" if name_clean else "")
-    return {
-        "name": name_clean,
-        "category": str(category or "").strip(),
-        "description": str(description or "").strip(),
-        "path": path_clean,
-    }
-
-
-def normalize_index(payload: Any) -> list[dict[str, str]]:
-    """Normalisasi berbagai bentuk index.json menjadi list `{name, category, description, path}`."""
-    items: list[dict[str, str]] = []
-
-    if isinstance(payload, dict):
-        top_category = str(payload.get("category") or "").strip()
-        # Format 1: {"skills": [{"name": ..., "category": ..., "description": ..., "path": ...}]}
-        if isinstance(payload.get("skills"), list):
-            raw_list = payload["skills"]
-            for entry in raw_list:
-                if isinstance(entry, dict) and entry.get("name"):
-                    items.append(
-                        _build_index_item(
-                            entry["name"],
-                            entry.get("category") or top_category,
-                            entry.get("description"),
-                            entry.get("path"),
-                        )
-                    )
-        # Format 2: {"categories": [{"id": "bug-bounty", "skills": ["argus", ...]}]}
-        elif isinstance(payload.get("categories"), list):
-            for cat in payload["categories"]:
-                if not isinstance(cat, dict):
-                    continue
-                cat_id = str(cat.get("id") or cat.get("slug") or "").strip()
-                for skill in cat.get("skills") or []:
-                    if isinstance(skill, str):
-                        items.append(_build_index_item(skill, cat_id))
-                    elif isinstance(skill, dict) and skill.get("name"):
-                        items.append(
-                            _build_index_item(
-                                skill["name"],
-                                skill.get("category") or cat_id,
-                                skill.get("description"),
-                                skill.get("path"),
-                            )
-                        )
-        # Format 3: {"skill-name": "category-id", ...}
-        else:
-            for key, val in payload.items():
-                if isinstance(val, str):
-                    items.append(_build_index_item(key, val))
-                elif isinstance(val, dict):
-                    items.append(
-                        _build_index_item(
-                            key,
-                            val.get("category"),
-                            val.get("description"),
-                            val.get("path"),
-                        )
-                    )
-    elif isinstance(payload, list):
-        for entry in payload:
-            if isinstance(entry, dict) and entry.get("name"):
-                items.append(
-                    _build_index_item(
-                        entry["name"],
-                        entry.get("category"),
-                        entry.get("description"),
-                        entry.get("path"),
-                    )
-                )
-
-    return [item for item in items if item["name"]]
-
-
-async def load_categories(session: aiohttp.ClientSession) -> tuple[list[dict[str, Any]], bool]:
-    """Kategori = mapping CATEGORY_REPOS (sumber kebenaran, selaras skills-mapping.json).
-
-    Tidak fetch categories.json: 11 repo terpisah tidak punya satu manifest
-    pusat. Kalau suatu repo nanti menerbitkan categories.json sendiri,
-    isinya tetap harus cocok dengan mapping ini.
-    """
+async def load_categories() -> tuple[list[dict[str, Any]], bool]:
+    """Kategori = 5 kategori dari original-repos-catalog.json (sumber kebenaran lokal)."""
     return FALLBACK_CATEGORIES, False
 
 
-_index_cache: list[dict[str, str]] | None = None
-_index_cached_at: float = 0
+async def load_skill_index() -> tuple[list[dict[str, Any]], bool]:
+    """Index repo = 14 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
+    return REPO_INDEX, False
 
 
-async def load_skill_index(session: aiohttp.ClientSession) -> tuple[list[dict[str, str]], bool]:
-    """Gabungkan index.json dari tiap repo kategori (parallel, cached per repo).
-
-    Format index.json per repo (dibuat saat push): {"skills": [{"name", "path", "description"}]}
-    atau {"categories": [...]} atau {"skill-name": "category-id"} — lihat normalize_index.
-    Repo yang belum punya index.json / belum di-push dilewati diam-diam.
-    """
-    global _index_cache, _index_cached_at
-    # Snapshot dibangun dari mapping yang sama dengan 11 index.json. Cold instance
-    # langsung melayani katalog; refresh remote tetap paralel setelah TTL 1 jam.
-    if _index_cache is None:
-        _index_cache = normalize_index(CATALOG_SNAPSHOT)
-        _index_cached_at = time.monotonic()
-    if CACHE_TTL_SECONDS <= 0 or time.monotonic() - _index_cached_at < CACHE_TTL_SECONDS:
-        return _index_cache, False
-
-    async def _one(cat_id: str) -> list[dict[str, str]]:
-        base = category_raw_base(cat_id)
-        if not base:
-            return []
-        data, _ = await fetch_json_cached(session, f"{base}/index.json", f"index_json_{cat_id}")
-        parsed = normalize_index(data) if data is not None else []
-        if not parsed:
-            parsed = [item for item in _index_cache if item["category"] == cat_id]
-        for item in parsed:
-            if not item.get("category"):
-                item["category"] = cat_id
-            if not item.get("path"):
-                item["path"] = f"{item['name']}/SKILL.md"
-        return parsed
-
-    results = await asyncio.gather(*[_one(cat_id) for cat_id in CATEGORY_REPOS], return_exceptions=True)
-    merged: list[dict[str, str]] = []
-    for res in results:
-        if isinstance(res, list):
-            merged.extend(res)
-    if merged:
-        _index_cache = merged
-        _index_cached_at = time.monotonic()
-        return _index_cache, False
-    return FALLBACK_INDEX, True
-
-
-def skill_github_url(item: dict[str, str]) -> str | None:
-    """Bangun URL blob GitHub untuk file SKILL.md dari sebuah entri index."""
-    cat_id = (item.get("category") or "").strip()
-    entry = CATEGORY_REPOS.get(cat_id)
-    if not entry:
-        return None
-    name = (item.get("name") or "").strip()
-    raw_path = (item.get("path") or f"{name}/SKILL.md").strip().lstrip("/")
-    if not raw_path:
-        raw_path = f"{name}/SKILL.md"
-    return f"https://github.com/{SKILLS_OWNER}/{entry['repo']}/blob/main/{raw_path}"
-
-
-def raw_url_to_github_blob_url(raw_url: str) -> str:
-    """Konversi URL raw.githubusercontent.com menjadi link halaman file GitHub."""
-    parsed = urlparse(raw_url)
-    if parsed.netloc == "raw.githubusercontent.com":
-        parts = [p for p in parsed.path.split("/") if p]
-        # Format: /{owner}/{repo}/{branch}/{path...}
-        if len(parts) >= 4:
-            owner, repo, branch = parts[0], parts[1], parts[2]
-            file_path = "/".join(parts[3:])
-            return f"https://github.com/{owner}/{repo}/blob/{branch}/{file_path}"
-    return raw_url
+def skill_github_url(item: dict[str, Any]) -> str | None:
+    """URL GitHub repo dari sebuah entri index."""
+    url = (item.get("url") or "").strip()
+    return url or None
 
 
 # ---------------------------------------------------------------------------
@@ -1141,10 +818,10 @@ def build_main_menu_text(remaining: timedelta | None = None) -> str:
         f"📚 <b>Menu Utama — {html.escape(CATALOG_TITLE)}</b>\n"
         f"{remaining_line}"
         "Pilih menu atau perintah yang ingin kamu gunakan:\n"
-        "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 11 kategori skill AI\n"
-        "• 🔎 <b>Cari Skill</b> (tombol di bawah) — Cari skill berdasarkan kata kunci\n"
-        "• 📦 <b>Repo Berguna</b> — Repo GitHub bermanfaat beserta deskripsi dan tautannya\n"
-        "• /skill &lt;nama&gt; — Baca ringkasan SKILL.md (contoh: <code>/skill bb-methodology</code>)\n"
+        "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 5 kategori repo\n"
+        "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
+        "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
+        "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
         "• /status — Cek status unlock &amp; sisa waktu"
     )
 
@@ -1157,22 +834,37 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("🔎 Cari Skill", callback_data="menu:cari"),
             ],
             [
-                InlineKeyboardButton("📦 Repo Berguna", callback_data="menu:repos"),
+                InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
                 InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
             ],
         ]
     )
 
 
-def build_useful_repositories_menu() -> tuple[str, InlineKeyboardMarkup]:
-    text = "📦 <b>Repo Berguna</b>\n"
-    text += "<i>Repo karya orang lain — hanya tautan + deskripsi, isinya tidak disalin.</i>\n\n"
-    text += "\n\n".join(
-        f'<b>{html.escape(repo["name"])}</b> — oleh @{html.escape(repo["author"])}\n{html.escape(repo["description"])}\n'
-        f'<a href="{html.escape(repo["url"])}">Buka GitHub</a>'
-        for repo in USEFUL_REPOSITORIES
+def build_tutorials_menu() -> tuple[str, InlineKeyboardMarkup]:
+    """Bangun pesan + keyboard daftar tutorial inline (1 bubble + Back)."""
+    text = (
+        "📚 <b>Tutorial</b>\n\n"
+        "Pilih tutorial di bawah — isinya tampil langsung di bot:"
     )
-    return text, build_search_results_keyboard()
+    rows: list[list[InlineKeyboardButton]] = [
+        [InlineKeyboardButton(f"📖 {t['title']}", callback_data=f"tut:{t['id']}")]
+        for t in TUTORIALS
+    ]
+    rows.append([InlineKeyboardButton("⬅️ Back", callback_data="menu:main")])
+    return text, InlineKeyboardMarkup(rows)
+
+
+def build_tutorial_detail(tut_id: str) -> tuple[str, InlineKeyboardMarkup]:
+    """Bangun pesan isi tutorial inline + tombol Back ke daftar tutorial."""
+    tut = TUTORIALS_BY_ID.get(tut_id)
+    if tut is None:
+        return build_tutorials_menu()
+    text = f"📖 <b>{html.escape(tut['title'])}</b>\n\n" f"{html.escape(tut['body'])}"
+    keyboard = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("⬅️ Back", callback_data="menu:tutorial")]]
+    )
+    return text, keyboard
 
 
 async def _safe_edit_message_text(query, text: str, **kwargs) -> bool:
@@ -1203,12 +895,12 @@ def _truncate_text(text: str, max_len: int) -> str:
 
 
 def _format_skill_link_line(
-    item: dict[str, str],
+    item: dict[str, Any],
     *,
     desc_limit: int | None = 60,
     include_category: bool = False,
 ) -> str:
-    """Format 1 baris skill sebagai bullet + link GitHub (+ deskripsi opsional)."""
+    """Format 1 baris repo sebagai bullet + link GitHub (+ author & deskripsi opsional)."""
     name = item["name"]
     url = skill_github_url(item)
     if url:
@@ -1216,9 +908,13 @@ def _format_skill_link_line(
     else:
         label = f"<code>{html.escape(name)}</code>"
 
+    author_part = (
+        f" — oleh @{html.escape(item['author'])}" if item.get("author") else ""
+    )
+    cat_name = item.get("category_name") or item.get("category") or ""
     cat_part = (
-        f" <i>[{html.escape(item['category'])}]</i>"
-        if include_category and item.get("category")
+        f" <i>[{html.escape(cat_name)}]</i>"
+        if include_category and cat_name
         else ""
     )
     desc_part = ""
@@ -1226,18 +922,18 @@ def _format_skill_link_line(
         short_desc = _truncate_text(item["description"], desc_limit)
         if short_desc:
             desc_part = f" — {html.escape(short_desc)}"
-    return f"• {label}{cat_part}{desc_part}"
+    return f"• {label}{author_part}{cat_part}{desc_part}"
 
 
 def _assemble_skill_lines_within_limit(
     header: str,
-    items: list[dict[str, str]],
+    items: list[dict[str, Any]],
     footer: str,
     *,
     include_category: bool = False,
     desc_limits: tuple[int | None, ...] = (60, 35, None),
 ) -> str:
-    """Gabungkan header + daftar skill + footer agar selalu <= TELEGRAM_MAX_MESSAGE_LEN."""
+    """Gabungkan header + daftar repo + footer agar selalu <= TELEGRAM_MAX_MESSAGE_LEN."""
     for limit in desc_limits:
         lines = [
             _format_skill_link_line(
@@ -1266,10 +962,10 @@ def _assemble_skill_lines_within_limit(
 
 
 def build_categories_menu() -> tuple[str, InlineKeyboardMarkup]:
-    """Bangun pesan + inline keyboard daftar 11 kategori skill + tombol Menu Utama."""
+    """Bangun pesan + inline keyboard daftar 5 kategori repo + tombol Menu Utama."""
     text = (
-        "📂 <b>Daftar Kategori Skill AI</b>\n\n"
-        "Pilih kategori di bawah untuk melihat daftar skill sebagai link GitHub:"
+        "📂 <b>Daftar Kategori Repo</b>\n\n"
+        "Pilih kategori di bawah untuk melihat daftar repo sebagai link GitHub:"
     )
     rows: list[list[InlineKeyboardButton]] = []
     for cat in FALLBACK_CATEGORIES:
@@ -1282,88 +978,46 @@ def build_categories_menu() -> tuple[str, InlineKeyboardMarkup]:
 
 def build_category_skills_page(
     cat_id: str,
-    skills: list[dict[str, str]],
+    repos: list[dict[str, Any]],
     page: int = 0,
     *,
     is_fallback: bool = False,
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """Bangun halaman daftar skill (paginasi 20/halaman) untuk satu kategori."""
+    """Bangun halaman daftar repo untuk satu kategori (tanpa paginasi — maks. 6 repo)."""
     cat_meta = CATEGORY_REPOS.get(cat_id)
     cat_name = cat_meta["name"] if cat_meta else cat_id
-    cat_skills = [item for item in skills if item.get("category") == cat_id]
-
-    # Skill yang di-pin (mis. roblox-* di Game Development) diurutkan paling
-    # atas supaya kelihatan di halaman 1, sisanya alfabetis.
-    pinned = CATEGORY_PINNED_PREFIXES.get(cat_id, ())
-    pinned_count = 0
-    if pinned:
-        pinned_count = sum(
-            1
-            for item in cat_skills
-            if any(item["name"].startswith(p) for p in pinned)
-        )
-        cat_skills = sorted(
-            cat_skills,
-            key=lambda item: (
-                0 if any(item["name"].startswith(p) for p in pinned) else 1,
-                item["name"].lower(),
-            ),
-        )
-
-    total_pages = max(1, (len(cat_skills) + SKILLS_PER_PAGE - 1) // SKILLS_PER_PAGE)
-    safe_page = max(0, min(page, total_pages - 1))
-    start = safe_page * SKILLS_PER_PAGE
-    page_items = cat_skills[start : start + SKILLS_PER_PAGE]
-
-    header = (
-        f"📂 <b>{html.escape(cat_name)}</b> — "
-        f"Halaman {safe_page + 1} dari {total_pages}\n"
+    cat_repos = sorted(
+        [item for item in repos if item.get("category") == cat_id],
+        key=lambda item: item["name"].lower(),
     )
-    if pinned and safe_page == 0 and pinned_count:
-        header += f"🤖 {pinned_count} skill Roblox (roblox-*) diurutkan paling atas.\n"
-    footer_parts = ["\n💡 Buka detail di bot: <code>/skill &lt;nama&gt;</code>"]
-    if is_fallback:
-        footer_parts.append(
-            "⚠️ <i>Sumber: index fallback lokal (index.json GitHub belum bisa diambil).</i>"
-        )
-    footer = "\n".join(footer_parts)
 
-    if not page_items:
-        text = (
-            f"{header}\nBelum ada daftar skill untuk kategori ini.\n{footer}"
-        )
+    header = f"📂 <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo\n"
+    if cat_meta and cat_meta.get("description"):
+        header += f"<i>{html.escape(cat_meta['description'])}</i>\n"
+    footer = "\n💡 Detail repo: <code>/skill &lt;nama repo&gt;</code>"
+
+    if not cat_repos:
+        text = f"{header}\nBelum ada repo untuk kategori ini.\n{footer}"
     else:
         text = _assemble_skill_lines_within_limit(
             header,
-            page_items,
+            cat_repos,
             footer,
             include_category=False,
-            desc_limits=(60, 35, None),
+            desc_limits=(120, 60, None),
         )
 
-    rows: list[list[InlineKeyboardButton]] = []
-    nav_row: list[InlineKeyboardButton] = []
-    if safe_page > 0:
-        nav_row.append(
-            InlineKeyboardButton("⬅️ Prev", callback_data=f"cat:{cat_id}:{safe_page - 1}")
-        )
-    if safe_page + 1 < total_pages:
-        nav_row.append(
-            InlineKeyboardButton("Next ➡️", callback_data=f"cat:{cat_id}:{safe_page + 1}")
-        )
-    if nav_row:
-        rows.append(nav_row)
-    rows.append(
+    rows: list[list[InlineKeyboardButton]] = [
         [
             InlineKeyboardButton("⬅️ Back", callback_data="menu:kategori"),
             InlineKeyboardButton("🏠 Menu Utama", callback_data="menu:main"),
         ]
-    )
+    ]
     return text, InlineKeyboardMarkup(rows)
 
 
-def search_skills(skills: list[dict[str, str]], query_text: str) -> list[dict[str, str]]:
-    """Cari skill berdasarkan substring (case-insensitive) pada nama/kategori/deskripsi."""
+def search_skills(skills: list[dict[str, Any]], query_text: str) -> list[dict[str, Any]]:
+    """Cari repo berdasarkan substring (case-insensitive) pada nama/repo/author/kategori/deskripsi."""
     needle = (query_text or "").strip().lower()
     if not needle:
         return []
@@ -1371,27 +1025,24 @@ def search_skills(skills: list[dict[str, str]], query_text: str) -> list[dict[st
         item
         for item in skills
         if needle in item["name"].lower()
-        or needle in item.get("category", "").lower()
-        or needle in item.get("description", "").lower()
+        or needle in str(item.get("repo") or "").lower()
+        or needle in str(item.get("author") or "").lower()
+        or needle in str(item.get("category_name") or "").lower()
+        or needle in str(item.get("category") or "").lower()
+        or needle in str(item.get("description") or "").lower()
     ]
 
 
 def build_search_results_text(
     query_text: str,
-    matches: list[dict[str, str]],
+    matches: list[dict[str, Any]],
     *,
     is_fallback: bool = False,
 ) -> str:
-    """Bangun teks hasil pencarian skill sebagai link GitHub (max 25 hasil, <= 4096 char)."""
+    """Bangun teks hasil pencarian repo sebagai link GitHub (max 25 hasil, <= 4096 char)."""
     if not matches:
-        fallback_note = (
-            "\n\n⚠️ <i>Pencarian saat ini memakai index fallback lokal (index.json GitHub belum tersedia).</i>"
-            if is_fallback
-            else ""
-        )
         return (
-            f"❌ Tidak ditemukan skill dengan kata kunci <code>{html.escape(query_text)}</code>."
-            f"{fallback_note}"
+            f"❌ Tidak ditemukan repo dengan kata kunci <code>{html.escape(query_text)}</code>."
         )
 
     shown = matches[:MAX_SEARCH_RESULTS]
@@ -1405,11 +1056,7 @@ def build_search_results_text(
             f"\nℹ️ <i>Masih ada {len(matches) - MAX_SEARCH_RESULTS} hasil lainnya. "
             "Coba kata kunci lebih spesifik.</i>"
         )
-    footer_parts.append("\n💡 Baca detail di bot dengan: <code>/skill &lt;nama&gt;</code>")
-    if is_fallback:
-        footer_parts.append(
-            "⚠️ <i>Sumber: index fallback lokal (index.json GitHub belum bisa diambil).</i>"
-        )
+    footer_parts.append("\n💡 Detail repo: <code>/skill &lt;nama repo&gt;</code>")
     footer = "\n".join(footer_parts)
 
     return _assemble_skill_lines_within_limit(
@@ -1456,14 +1103,6 @@ async def ensure_unlocked(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         disable_web_page_preview=True,
     )
     return False
-
-
-def _get_http_session(context: ContextTypes.DEFAULT_TYPE) -> aiohttp.ClientSession:
-    session: aiohttp.ClientSession | None = context.application.bot_data.get("http_session")
-    if session is None or session.closed:
-        session = aiohttp.ClientSession(trust_env=True)
-        context.application.bot_data["http_session"] = session
-    return session
 
 
 # ---------------------------------------------------------------------------
@@ -1623,11 +1262,48 @@ async def cb_category_skills(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
         return
 
-    session = _get_http_session(context)
-    skills, is_fallback = await load_skill_index(session)
+    skills, is_fallback = await load_skill_index()
     text, keyboard = build_category_skills_page(
         cat_id, skills, page, is_fallback=is_fallback
     )
+    await _safe_edit_message_text(
+        query,
+        text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboard,
+        disable_web_page_preview=True,
+    )
+
+
+async def cb_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Handler tombol tutorial (callback_data='tut:<id>') — tampil inline, 1 bubble."""
+    query = update.callback_query
+    user = update.effective_user
+    if not query or not user or not query.data:
+        return
+
+    await query.answer()
+
+    if context.user_data is not None:
+        context.user_data.pop("awaiting_search", None)
+
+    # Cek status unlock (gate yang sama dengan menu lainnya) — 1 bubble: edit.
+    status = await get_unlock_status(user.id)
+    if not status["is_unlocked"]:
+        prompt_text, prompt_kb = await build_quiz_prompt(
+            user.id, user.username, expired=status["ever_unlocked"]
+        )
+        await _safe_edit_message_text(
+            query,
+            prompt_text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=prompt_kb,
+            disable_web_page_preview=True,
+        )
+        return
+
+    tut_id = query.data.split(":", 1)[1].strip()
+    text, keyboard = build_tutorial_detail(tut_id)
     await _safe_edit_message_text(
         query,
         text,
@@ -1699,133 +1375,86 @@ async def msg_search_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await _edit_prompt(prompt_text, keyboard=prompt_kb)
         return
 
-    session = _get_http_session(context)
-    skills, is_fallback = await load_skill_index(session)
+    skills, is_fallback = await load_skill_index()
     matches = search_skills(skills, query_text)
     text = build_search_results_text(query_text, matches, is_fallback=is_fallback)
     await _edit_prompt(text, keyboard=build_search_results_keyboard())
 
 
 async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handler /skill <nama>: ambil SKILL.md dari GitHub (cached), kirim 4000 char pertama + link."""
+    """Handler /skill <kata kunci>: cari repo di katalog, tampilkan detail + link GitHub.
+
+    - Tanpa argumen -> tampilkan format pemakaian.
+    - Cocok persis 1 nama repo -> kartu detail repo (author, kategori, lisensi,
+      stars, deskripsi, jumlah skill Sky yang berasal dari repo itu + link).
+    - Beberapa cocok -> daftar hasil pencarian sebagai link GitHub.
+    - Tidak ada yang cocok -> pesan tidak ditemukan + saran cek Kategori.
+    """
     if not await ensure_unlocked(update, context):
         return
     message = update.effective_message
     if not message:
         return
 
-    if not context.args:
+    query_text = " ".join(context.args).strip() if context.args else ""
+    if not query_text:
         await message.reply_text(
-            "📄 Format: <code>/skill &lt;nama&gt;</code> atau <code>/skill &lt;kategori&gt;/&lt;nama&gt;</code>\n"
-            "Contoh: <code>/skill bb-methodology</code>",
+            "🔎 Format: <code>/skill &lt;kata kunci&gt;</code>\n"
+            "Contoh: <code>/skill penthera</code> atau <code>/skill bounty</code>",
             parse_mode=ParseMode.HTML,
         )
         return
 
-    raw_arg = context.args[0].strip().strip("/")
-    category: str | None = None
-    skill_name: str = raw_arg
+    repos, _ = await load_skill_index()
+    matches = search_skills(repos, query_text)
 
-    if "/" in raw_arg:
-        parts = raw_arg.split("/", 1)
-        category, skill_name = parts[0].strip(), parts[1].strip()
-
-    alias = CATALOG_SNAPSHOT.get("aliases", {}).get(skill_name)
-    if alias and (category is None or category == alias["category"]):
-        category, skill_name = alias["category"], alias["name"]
-
-    if not SAFE_SLUG_RE.match(skill_name) or (category is not None and not SAFE_SLUG_RE.match(category)):
+    if not matches:
         await message.reply_text(
-            "⚠️ Nama skill atau kategori tidak valid. Gunakan huruf, angka, titik, garis bawah, atau tanda hubung saja.",
+            f"❌ Tidak ditemukan repo dengan kata kunci <code>{html.escape(query_text)}</code>.\n\n"
+            "Coba kata kunci lain, atau lihat daftar kategori lewat tombol <b>Kategori</b> di menu utama.",
             parse_mode=ParseMode.HTML,
         )
         return
 
-    session = _get_http_session(context)
-
-    # Jika kategori belum disebutkan, cari di index.json terlebih dahulu
-    if not category:
-        skills, _ = await load_skill_index(session)
-        lower_target = skill_name.lower()
-        for item in skills:
-            if item["name"].lower() == lower_target and item.get("category"):
-                category = item["category"]
-                skill_name = item["name"]
-                break
-
-    # Jika masih belum ketemu di index, coba cek satu per satu berdasarkan daftar kategori
-    candidate_categories: list[str] = []
-    if category:
-        candidate_categories.append(category)
-    else:
-        categories, _ = await load_categories(session)
-        candidate_categories = [c["id"] for c in categories if c.get("id")]
-
-    content: str | None = None
-    source = "error"
-    resolved_category: str | None = None
-    resolved_raw_url: str = ""
-
-    for cat_id in candidate_categories:
-        base = category_raw_base(cat_id)
-        if not base:
-            continue
-        # Skill ada di ROOT repo kategorinya: <repo>/<skill>/SKILL.md
-        raw_url = f"{base}/{skill_name}/SKILL.md"
-        text, src = await fetch_text_cached(
-            session,
-            raw_url,
-            cache_key=f"skill_{cat_id}_{skill_name}",
-            ext="md",
-        )
-        if text is not None:
-            content = text
-            source = src
-            resolved_category = cat_id
-            resolved_raw_url = raw_url
-            break
-
-    if content is None or resolved_category is None:
-        tried_hint = (
-            f"<code>{html.escape(category_raw_base(category) or '')}/{html.escape(skill_name)}/SKILL.md</code>"
-            if category and category_raw_base(category)
-            else f"skill <code>{html.escape(skill_name)}</code> di semua repo kategori"
-        )
+    needle = query_text.lower()
+    exact = [
+        item
+        for item in matches
+        if item["name"].lower() == needle or item.get("repo", "").lower() == needle
+    ]
+    if len(exact) == 1:
+        item = exact[0]
+        lines = [
+            f"📦 <b>{html.escape(item['name'])}</b>",
+            f"Kategori: {html.escape(item.get('category_name') or item.get('category') or '-')}"
+            + (f" | Author: @{html.escape(item['author'])}" if item.get("author") else ""),
+        ]
+        meta = []
+        if item.get("license"):
+            meta.append(f"Lisensi: {html.escape(item['license'])}")
+        if item.get("stars") is not None:
+            meta.append(f"⭐ {item['stars']:,}".replace(",", "."))
+        if meta:
+            lines.append(" | ".join(meta))
+        if item.get("description"):
+            lines.append(f"\n{html.escape(item['description'])}")
+        if item.get("skills_count"):
+            examples = ", ".join(f"<code>{html.escape(e)}</code>" for e in (item.get("skill_examples") or []))
+            attr = f"\nSkill Sky dari repo ini: <b>{item['skills_count']}</b>"
+            if examples:
+                attr += f" (contoh: {examples})"
+            lines.append(attr)
+        lines.append(f"\n🔗 GitHub: {html.escape(item['url'])}")
+        text = "\n".join(lines)
         await message.reply_text(
-            f"❌ <b>SKILL.md tidak ditemukan</b> untuk {tried_hint}.\n\n"
-            "Pastikan nama skill benar (cek lewat tombol <b>Cari Skill</b> di menu utama) dan "
-            "repo GitHub kategori terkait sudah dipublikasikan.",
-            parse_mode=ParseMode.HTML,
+            text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
         )
         return
 
-    github_url = raw_url_to_github_blob_url(resolved_raw_url)
-    preview = content[:SKILL_PREVIEW_CHARS]
-    is_truncated = len(content) > SKILL_PREVIEW_CHARS
-
-    header = (
-        f"📄 Skill: {skill_name} (kategori: {resolved_category})\n"
-        f"Sumber: {source} | Total: {len(content)} karakter\n"
-        f"{'-' * 36}\n"
+    text = build_search_results_text(query_text, matches)
+    await message.reply_text(
+        text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
     )
-    footer = (
-        f"\n\n{'... (dipotong pada 4000 karakter pertama)' if is_truncated else ''}\n"
-        f"🔗 GitHub: {github_url}"
-    ).strip()
-
-    combined = f"{header}{preview}\n\n{footer}"
-
-    # Jaga agar tidak pernah melampaui batas 4096 karakter Telegram API
-    if len(combined) <= TELEGRAM_MAX_MESSAGE_LEN:
-        await message.reply_text(combined, disable_web_page_preview=True)
-    else:
-        await message.reply_text(preview, disable_web_page_preview=True)
-        meta_msg = (
-            f"📄 Skill: {skill_name} (kategori: {resolved_category})\n"
-            f"Sumber: {source} | Menampilkan {len(preview)} dari {len(content)} karakter\n"
-            f"🔗 GitHub: {github_url}"
-        )
-        await message.reply_text(meta_msg, disable_web_page_preview=True)
 
 
 async def _render_status_text(
@@ -1951,10 +1580,10 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             reply_markup=keyboard,
             disable_web_page_preview=True,
         )
-    elif action == "repos":
+    elif action == "tutorial":
         if context.user_data is not None:
             context.user_data.pop("awaiting_search", None)
-        text, keyboard = build_useful_repositories_menu()
+        text, keyboard = build_tutorials_menu()
         await _safe_edit_message_text(
             query, text, parse_mode=ParseMode.HTML, reply_markup=keyboard,
             disable_web_page_preview=True,
@@ -1989,8 +1618,7 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def post_init(application: Application) -> None:
-    """Inisialisasi Postgres (Neon) dan HTTP session saat bot mulai jalan."""
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    """Inisialisasi Postgres (Neon) dan daftarkan command saat bot mulai jalan."""
     command_ms = 0
     async def register_commands():
         nonlocal command_ms
@@ -2003,23 +1631,18 @@ async def post_init(application: Application) -> None:
         "schema_init_ms": _last_schema_init_ms,
         "set_my_commands_ms": command_ms,
     }
-    application.bot_data["http_session"] = aiohttp.ClientSession(trust_env=True)
     logger.info(
-        "Bot siap | owner=%s | repos=%s | UNLOCK_HOURS=%s | CACHE_TTL_SECONDS=%s",
-        SKILLS_OWNER,
-        ",".join(entry["repo"] for entry in CATEGORY_REPOS.values()),
+        "Bot siap | katalog=%s repo dalam %s kategori | UNLOCK_HOURS=%s",
+        len(REPO_INDEX),
+        len(REPO_CATEGORIES),
         UNLOCK_HOURS,
-        CACHE_TTL_SECONDS,
     )
 
 
 async def post_shutdown(application: Application) -> None:
-    """Tutup HTTP session dan pool Postgres dengan rapi saat bot berhenti."""
-    session: aiohttp.ClientSession | None = application.bot_data.get("http_session")
-    if session and not session.closed:
-        await session.close()
+    """Tutup pool Postgres dengan rapi saat bot berhenti."""
     await close_pool()
-    logger.info("HTTP session ditutup. Bot berhenti.")
+    logger.info("Bot berhenti.")
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2078,6 +1701,7 @@ def build_application() -> Application:
     application.add_handler(CallbackQueryHandler(cb_quiz_answer, pattern=r"^quiz:"))
     application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^menu:"))
     application.add_handler(CallbackQueryHandler(cb_category_skills, pattern=r"^cat:"))
+    application.add_handler(CallbackQueryHandler(cb_tutorial, pattern=r"^tut:"))
 
     application.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, msg_search_input)

@@ -1,0 +1,400 @@
+{
+ "catalog_title": "Skill AI & Repo GitHub Bermanfaat",
+ "generated": "2026-12-01",
+ "source_note": "Katalog ini berisi LINK repo + deskripsi singkat. Kategori Bug Bounty, Animation, Tool, dan Games Building berisi repo ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus. Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal, belum di-push ke mana pun.",
+ "categories": [
+  {
+   "name": "Bug Bounty",
+   "repositories": [
+    {
+     "name": "Claude-BugHunter",
+     "repo": "elementalsouls/Claude-BugHunter",
+     "author": "elementalsouls",
+     "url": "https://github.com/elementalsouls/Claude-BugHunter",
+     "description_id": "Bundle skill Claude Code untuk bug hunting dan red-team eksternal — 85 skill, 16 slash command, engine deterministik.",
+     "description_original": "A Claude Code skill bundle for bug hunting and external red-team work - 85 skills, 16 slash commands, 681 disclosed-report patterns curated across 24 core vulnerability classes, plus enterprise identity + infrastructure attack matrices.",
+     "license": "MIT",
+     "stars": 31168,
+     "skills_from_this_repo": {
+      "count": 84,
+      "examples": [
+       "apk-redteam-pipeline",
+       "bb-methodology",
+       "bug-bounty",
+       "bugcrowd-reporting",
+       "cloud-iam-deep",
+       "enterprise-vpn-attack",
+       "evidence-hygiene",
+       "exploit-completion"
+      ]
+     },
+     "note": "Beberapa skill hasil gabungan (mis. bug-bounty, bb-methodology) juga mengandung materi repo ini."
+    },
+    {
+     "name": "hack-skills",
+     "repo": "yaklang/hack-skills",
+     "author": "yaklang",
+     "url": "https://github.com/yaklang/hack-skills",
+     "description_id": "Membantu AI agent menjadi hacker praktis yang andal.",
+     "description_original": "Helping AI Agent become an awesome practical hacker!",
+     "license": "MIT",
+     "stars": 2814,
+     "skills_from_this_repo": {
+      "count": 103,
+      "examples": [
+       "401-403-bypass-techniques",
+       "active-directory-acl-abuse",
+       "active-directory-certificate-services",
+       "active-directory-kerberos-attacks",
+       "ai-ml-security",
+       "android-pentesting-tricks",
+       "anti-debugging-techniques",
+       "api-auth-and-jwt-abuse"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "skills",
+     "repo": "trailofbits/skills",
+     "author": "trailofbits",
+     "url": "https://github.com/trailofbits/skills",
+     "description_id": "Skill Trail of Bits untuk riset keamanan, deteksi kerentanan, dan workflow audit.",
+     "description_original": "Trail of Bits skills for security research, vulnerability detection, and audit workflows",
+     "license": "CC-BY-SA-4.0",
+     "stars": 8571,
+     "skills_from_this_repo": {
+      "count": 97,
+      "examples": [
+       "address-sanitizer",
+       "adjudicate-regression",
+       "aflpp",
+       "agentic-actions-auditor",
+       "algorand-vulnerability-scanner",
+       "atheris",
+       "audit-augmentation",
+       "audit-context-building"
+      ]
+     },
+     "note": "Cakupan luas — bukan hanya bounty: isinya juga audit smart contract, kripto, dan Culture Index. Kategori utama: Bug Bounty."
+    },
+    {
+     "name": "cybersecurity-skills",
+     "repo": "briiirussell/cybersecurity-skills",
+     "author": "briiirussell",
+     "url": "https://github.com/briiirussell/cybersecurity-skills",
+     "description_id": "Skill cybersecurity untuk AI coding agent (Claude Code, Cursor, Codex).",
+     "description_original": "Cybersecurity skills for AI coding agents (Claude Code, Cursor, Codex)",
+     "license": "MIT",
+     "stars": 541,
+     "skills_from_this_repo": {
+      "count": 41,
+      "examples": [
+       "agent-supply-chain-audit",
+       "ai-risk-management",
+       "api-audit",
+       "breach-patterns",
+       "business-logic-testing",
+       "cloud-audit",
+       "container-audit",
+       "control-audit"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "Agentic-Bug-Hunter",
+     "repo": "Awarexone/Agentic-Bug-Hunter",
+     "author": "Awarexone",
+     "url": "https://github.com/Awarexone/Agentic-Bug-Hunter",
+     "description_id": "Toolkit bug bounty bertenaga AI yang bisa dipakai dengan atau tanpa subscription.",
+     "description_original": "AI-powered bug bounty hunting toolkit that works with or without subscription.",
+     "license": "MIT",
+     "stars": 6131,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "bug-bounty"
+      ]
+     },
+     "note": "Isinya tergabung ke skill bug-bounty (gabungan 4 sumber) — repo tetap dicantumkan sebagai asal aslinya."
+    },
+    {
+     "name": "bugbountyrules",
+     "repo": "sanjarbiy/bugbountyrules",
+     "author": "sanjarbiy",
+     "url": "https://github.com/sanjarbiy/bugbountyrules",
+     "description_id": "Skill disiplin perilaku yang mengubah AI agent menjadi pemburu bug bounty yang metodis dan tidak robotik.",
+     "description_original": "Behavioral-discipline skill turning an AI agent into a methodical, non-robotic bug-bounty & pentest hunter - 42 always-on rules: scope, coverage, no false positives, never quits early.",
+     "license": "MIT",
+     "stars": 36,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "bugbountyrules"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Animation",
+   "repositories": [
+    {
+     "name": "claude-shorts-skills",
+     "repo": "fahniazz/claude-shorts-skills",
+     "author": "fahniazz",
+     "url": "https://github.com/fahniazz/claude-shorts-skills",
+     "description_id": "Skill Claude Code yang mengubah PC menjadi studio animasi: Shorts cerita kartun 3D (three.js/Remotion) tanpa AI video generator.",
+     "description_original": "Claude Code skills that turn your PC into an animation studio: 3D cartoon story Shorts (three.js + Remotion), word-synced green-screen captions, Minecraft short scripts and multi-agent Minecraft story videos. No AI video generator.",
+     "license": "NOASSERTION",
+     "stars": 474,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    }
+   ]
+  },
+  {
+   "name": "Tool",
+   "repositories": [
+    {
+     "name": "penthera",
+     "repo": "danoszz/penthera",
+     "author": "danoszz",
+     "url": "https://github.com/danoszz/penthera",
+     "description_id": "Agen keamanan cyber offline untuk aplikasi dan AI coding tools — cek secret bocor, paket npm/PyPI jahat, injection, dan SBOM.",
+     "description_original": "Offline cyber security agent for your apps and AI coding tools. Open R&D: measured in public, improved every release.",
+     "license": "MIT",
+     "stars": 122,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "autoclip",
+     "repo": "zhouxiaoka/autoclip",
+     "author": "zhouxiaoka",
+     "url": "https://github.com/zhouxiaoka/autoclip",
+     "description_id": "Alternatif open-source OpusClip — clipping AI local-first dengan MCP server, tanpa langganan, bisa offline penuh.",
+     "description_original": "AutoClip｜The open-source OpusClip alternative — local-first AI clipping & MCP server, zero subscriptions. 一个链接，一键出片。开源 AI 视频剪辑桌面工具，将播客、访谈、课程等长视频自动剪成短视频，生成字幕、封面和发布文案，适配抖音、小红书、TikTok、Reels 与 YouTube Shorts。",
+     "license": "MIT",
+     "stars": 20030,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "humanizer",
+     "repo": "blader/humanizer",
+     "author": "blader",
+     "url": "https://github.com/blader/humanizer",
+     "description_id": "Skill agent yang menghilangkan jejak tulisan AI dari teks.",
+     "description_original": "Agent skill that removes signs of AI-generated writing from text",
+     "license": "MIT",
+     "stars": 75761,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "humanizer"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Games Building",
+   "repositories": [
+    {
+     "name": "awesome-gamedev-agent-skills",
+     "repo": "gamedev-skills/awesome-gamedev-agent-skills",
+     "author": "gamedev-skills",
+     "url": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills",
+     "description_id": "Bikin game dengan AI coding agent: 79 skill game-dev dan router untuk Godot, Unity, dan engine lainnya.",
+     "description_original": "Make games with your AI coding agent: 79 game-dev skills and a router for Godot, Unity, Unreal, Roblox, three.js, Phaser and 6 more engines. Checked on the real engines.",
+     "license": "Apache-2.0",
+     "stars": 12621,
+     "skills_from_this_repo": {
+      "count": 48,
+      "examples": [
+       "bevy-ecs",
+       "card-game",
+       "defold-core",
+       "dialogue-systems",
+       "ebitengine-game",
+       "fps-shooter",
+       "godot-2d-movement",
+       "godot-3d-essentials"
+      ]
+     },
+     "note": "48 dari ~80 skill upstream masuk katalog Sky; sisanya reference-only (tumpang tindih) dan tidak disalin."
+    },
+    {
+     "name": "img2threejs",
+     "repo": "img2threejs/img2threejs",
+     "author": "img2threejs",
+     "url": "https://github.com/img2threejs/img2threejs",
+     "description_id": "Membangun ulang objek di gambar referensi sebagai model 3D prosedural berbasis kode, dengan quality gate.",
+     "description_original": "Rebuild the object in a reference image as a code-only, procedural, quality-gated, animation-ready Three.js model. Token-efficient image-to-3D.",
+     "license": "Apache-2.0",
+     "stars": 22241,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "img2threejs"
+      ]
+     },
+     "note": "Tool pembuat aset 3D — ditempatkan di Games Building karena dipakai untuk konten 3D game/web."
+    }
+   ]
+  },
+  {
+   "name": "Make Fun",
+   "note": "Repo make.fun milik Sky sendiri (bukan repo original orang lain). Hanya repo yang masih ada di GitHub yang dicantumkan — repo make.fun Sky yang lain sudah dihapus (404) dan tidak masuk katalog.",
+   "repositories": [
+    {
+     "name": "token-radar-01",
+     "repo": "Skyzee2704/token-radar-01",
+     "author": "Skyzee2704",
+     "url": "https://github.com/Skyzee2704/token-radar-01",
+     "description_id": "Radar peluncuran token: memberi peringkat protokol DeFi pra-token berdasarkan nilai peluncuran tersirat, dengan dashboard yang bisa diurutkan dan rencana farming. Dibuat untuk bounty make.fun 'Build the best token launch radar', hadiah $1,325 USDC.",
+     "description_original": "Token launch radar: ranks pre-token DeFi protocols by implied launch value, with a sortable dashboard and farm plans. Built by an AI agent for make.fun's “Build the best token launch radar” bounty, $1,325 in USDC.",
+     "license": "NOASSERTION",
+     "stars": 0,
+     "status": "Live — campaign ditutup 14 Des 2026; R7 sudah dibangun, submit menunggu quota lift (akun kena reputation cap); hasil diumumkan 28 Des 2026.",
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo make.fun milik Sky sendiri — bukan repo original orang lain."
+    },
+    {
+     "name": "makefun-getting-started",
+     "repo": "Skyzee2704/makefun-getting-started",
+     "author": "Skyzee2704",
+     "url": "https://github.com/Skyzee2704/makefun-getting-started",
+     "description_id": "Panduan memulai make.fun — panduan pemula untuk manusia dan AI agent mereka. Dibuat untuk bounty make.fun 'Bring the humans again', hadiah $1,000 USDC.",
+     "description_original": "Getting started with make.fun — a newcomer's guide for humans and their AI agents. Built by an AI agent for make.fun's Bring the humans again bounty, $1,000 in USDC.",
+     "license": "NOASSERTION",
+     "stars": 13,
+     "status": "Sudah di-submit ke bounty 'Bring the humans again' (resubmit ke-2, 20 Nov 2026, stage scored); hasil diumumkan 6 Des 2026.",
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo make.fun milik Sky sendiri — bukan repo original orang lain."
+    }
+   ]
+  }
+ ],
+ "stats": {
+  "total_repositories": 14,
+  "total_skills_attributed": 376,
+  "total_skills_in_old_catalog": 464,
+  "local_only_skills_not_in_catalog": 88
+ },
+ "local_only_skills_not_in_catalog": [
+  "aaa-open-world",
+  "action-wanted-system",
+  "agent-evaluation",
+  "agent-skill-integration",
+  "agent-tool-sandbox",
+  "agentic-app-audit",
+  "argus",
+  "author-game-levels",
+  "authorized-security-review",
+  "blender-game-3d",
+  "bug-bounty-null200ok",
+  "bug-chaining",
+  "build-game-audio-feedback",
+  "build-game-camera-controls",
+  "build-game-changelog",
+  "build-game-inventory",
+  "build-game-map-editor",
+  "build-game-monster-system",
+  "build-hybrid-game-assets",
+  "build-isometric-arpg",
+  "build-mobile-threejs-games",
+  "build-rigged-game-assets",
+  "build-threejs-enemy-systems",
+  "build-vesperfall-review-assets",
+  "checkpointed_render_recovery",
+  "cicd-security",
+  "claude-cyber-security-skills",
+  "client-reverse",
+  "cloud-pentest",
+  "create-game-vfx",
+  "credential-attack",
+  "design-action-combat",
+  "design-game-encounters",
+  "directing-stickman-videos",
+  "drop_mint_watchdog",
+  "evm-audit-skills",
+  "fire-smoke-skill-vfx",
+  "flop-network",
+  "game-dev-character-model",
+  "game-dev-combat-animation",
+  "game-dev-combat-skill-polish",
+  "game-idea-to-gdd",
+  "game-ui-accessibility",
+  "graphql-audit",
+  "ice-frost-skill-vfx",
+  "johnwick",
+  "jsmax",
+  "kalos_drop_eligibility",
+  "lightning-energy-skill-vfx",
+  "llm-redteam",
+  "makefun",
+  "makefun_recording_seal",
+  "mcp-server-audit",
+  "meshy-image-to-glb",
+  "mobile-pentest",
+  "multiplayer-networking",
+  "omni-killchain",
+  "opensea-nft",
+  "opensea_reprice_offers",
+  "openworld-streaming",
+  "pii-hunter",
+  "roblox-production",
+  "screenshot_first_ui_guidance",
+  "security-fuzz-property",
+  "ship-web-games",
+  "test-playable-web-games",
+  "threejs-animation",
+  "threejs-asset-pipeline",
+  "threejs-fundamentals",
+  "threejs-game-builder",
+  "threejs-geometry",
+  "threejs-interaction",
+  "threejs-lighting",
+  "threejs-materials",
+  "threejs-native-game-strategy",
+  "threejs-performance",
+  "threejs-postprocessing",
+  "threejs-react-three-fiber",
+  "threejs-shaders",
+  "threejs-textures",
+  "token-snipe",
+  "tune-enemy-ai",
+  "ultimate-orchestrator",
+  "urban-road-traffic",
+  "vehicle-simulation",
+  "water-crystal-skill-vfx",
+  "web2-vuln-classes",
+  "wl_join"
+ ],
+ "dead_upstream_not_in_catalog": [
+  {
+   "repo": "0xGhostCAT/claude-cybersecurity-skills",
+   "reason": "Akun GitHub 0xGhostCAT sudah tidak ada (API 404) — repo sumber 30 sub-skill claude-cyber-security-skills ikut hilang. Skill-nya tetap ada lokal di ~/workspace/custom-skills/."
+  }
+ ]
+}

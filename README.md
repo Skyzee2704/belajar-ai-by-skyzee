@@ -1,9 +1,9 @@
 # Skill AI & Repo GitHub Bermanfaat — @BelajarAI_SkyBOT
 
-Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **464 skill AI + 3 repo GitHub bermanfaat** (11 repo GitHub per
-kategori, masing-masing dilengkapi `index.json`), dengan gating kuis 1 soal
-(tebak brand dari 4 link affiliate Shopee, rotasi) untuk unlock **1 jam**
-(`UNLOCK_HOURS`, default `1`).
+Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **14 repo
+GitHub dalam 5 kategori** (link + deskripsi saja, bukan isi repo), dengan
+gating kuis 1 soal (tebak brand dari 4 link affiliate Shopee, rotasi) untuk
+unlock **1 jam** (`UNLOCK_HOURS`, default `1`).
 
 **Arsitektur produksi: Vercel serverless (webhook) + Neon Postgres** — sama
 seperti SkyBOT Mint. Tidak ada versi web / Mini App di repo ini (baru nanti
@@ -13,49 +13,76 @@ kalau sudah rame).
 Telegram --webhook--> Vercel api/index.py --asyncpg--> Neon Postgres
    (POST /api/telegram/webhook,        (pool per instance,
     secret header)                      statement_cache_size=0)
-                                       |
-                                  GitHub raw (SKILL.md,
-                                   index.json per repo)
 ```
+
+Katalog repo dimuat lokal dari `original-repos-catalog.json` (ikut di-push ke
+repo ini). Bot **tidak mengambil konten repo dari GitHub** — 11 repo skill
+lama sudah dihapus dari GitHub, jadi tidak ada lagi `index.json` / `SKILL.md`
+yang di-fetch.
 
 Mode **polling lokal** tetap didukung (`python bot.py`) untuk development —
 DB-nya tetap Neon Postgres yang sama (bukan SQLite lagi).
+
+## Katalog — 5 kategori, 14 repo (link-only)
+
+| Kategori | Repo | Isi |
+|---|---|---|
+| Bug Bounty (6) | Claude-BugHunter, hack-skills, skills (Trail of Bits), cybersecurity-skills, Agentic-Bug-Hunter, bugbountyrules | Repo original skill bug bounty & security orang lain |
+| Animation (1) | claude-shorts-skills | Repo original skill animasi orang lain |
+| Tool (3) | penthera, autoclip, humanizer | Tool bermanfaat orang lain |
+| Games Building (2) | awesome-gamedev-agent-skills, img2threejs | Repo original skill game & aset 3D orang lain |
+| Make Fun (2) | token-radar-01, makefun-getting-started | Repo make.fun milik Sky sendiri yang masih ada |
+
+Semua repo di 4 kategori pertama adalah **karya orang lain — hanya tautan +
+deskripsi, isinya tidak disalin**. Daftar lengkap + deskripsi ada di
+`original-repos-catalog.json` (mesin) dan `ORIGINAL-REPOS-CATALOG.md`
+(manusia). Repo baru ditambahkan Sky dengan mengedit file katalog itu lalu
+push — bot langsung memakainya tanpa fetch.
 
 ## Fitur & Menu
 
 - **Menu Utama (inline button)** setelah unlock. **Semua menu dalam 1 bubble
   (1 pesan)**: navigasi dilakukan dengan EDIT pesan yang sama
   (`edit_message_text`), bukan kirim pesan baru tiap pindah menu. Tiap sub-menu
-  punya tombol **⬅️ Back**: dari daftar skill balik ke daftar kategori, dari
+  punya tombol **⬅️ Back**: dari daftar repo balik ke daftar kategori, dari
   daftar kategori / hasil cari balik ke menu utama.
-  - **Kategori** (`menu:kategori`, juga bisa via `/kategori`): menampilkan 11
-    tombol kategori (`cat:<id>:0`). Klik kategori -> daftar skill sebagai link
-    GitHub (`https://github.com/<owner>/<repo>/blob/main/<path>`), dipaginasi
-    20 skill per halaman (`Prev` / `Next` / `⬅️ Back` / `Menu Utama`).
-    Label kategori game adalah **🎮 Game Development** (repo tetap
-    `sky-game-dev-3d`); Skill Roblox terpadu (`roblox-production`) di-pin ke urutan teratas
-    halaman 1 kategori ini supaya kelihatan.
-  - **Cari Skill** (`menu:cari`): klik tombol -> pesan menu yang sama di-edit
+  - **Kategori** (`menu:kategori`, juga bisa via `/kategori`): menampilkan 5
+    tombol kategori (`cat:<id>:0`). Klik kategori -> daftar repo sebagai link
+    GitHub (nama + author + deskripsi singkat) + tombol **⬅️ Back** /
+    **Menu Utama**. Tidak ada paginasi (maks. 6 repo per kategori).
+  - **Cari Repo** (`menu:cari`): klik tombol -> pesan menu yang sama di-edit
     jadi prompt kata kunci. Ketik kata kunci (pesan teks biasa) -> hasil
     pencarian di-edit ke pesan prompt yang sama (tetap 1 bubble) sebagai link
     GitHub (maks. 25 hasil) + tombol **⬅️ Back** ke menu utama. Pesan teks
-    biasa tanpa mengklik tombol **Cari Skill** diabaikan diam-diam.
+    biasa tanpa mengklik tombol **Cari Repo** diabaikan diam-diam.
   - **Status Akses** (`menu:status`, juga via `/status`): cek status unlock dan
     sisa waktu (di-edit ke pesan yang sama).
+  - **Tutorial** (`menu:tutorial`): daftar tutorial inline di bot (bukan link
+    repo). Saat ini 2 tutorial: "Cara Membuat Akun Muse" (sudah terisi penuh
+    — langkah Windscribe VPN + kode referral) dan "Cara Mendapatkan 3B Token
+    Muse Gratis" (masih placeholder, rangkumannya belum dikirim Sky). Klik
+    tutorial -> isi tampil inline di pesan yang sama + tombol **⬅️ Back** ke
+    daftar tutorial. Versi file-nya ada di `tutorials/cara-membuat-akun-muse.md`.
 - `/start`: sambutan + menu utama (jika aktif) atau soal kuis Shopee (jika terkunci/expired).
-- `/skill <nama>`: tampilkan ringkasan `SKILL.md` (hingga 4000 karakter) + link GitHub.
-- Tidak ada `/tutorial` maupun `/cari` (tutorial akan ditambahkan nanti langsung inline di bot).
+- `/skill <kata kunci>`: cari repo di katalog. Kalau cocok persis 1 nama repo,
+  tampilkan kartu detail (author, kategori, lisensi, stars, deskripsi, jumlah
+  skill Sky yang berasal dari repo itu + link GitHub). Kalau cocok beberapa,
+  tampilkan daftar hasil sebagai link. Contoh: `/skill penthera`.
+- Tidak ada command `/tutorial` maupun `/cari` (tutorial diakses lewat tombol di menu utama).
 
 ## File
 
 | File | Isi |
 |---|---|
-| `bot.py` | Semua logika bot: handler, kuis Shopee, tombol Kategori (paginasi) & Cari Skill, fetch `index.json` & `SKILL.md` GitHub, DB layer Postgres (`init_db_pg`, `get_pool`) |
-| `api/index.py` | Vercel serverless function: verifikasi secret webhook + proses update via PTB (loop permanen per instance) |
+| `bot.py` | Semua logika bot: handler, kuis Shopee, tombol Kategori & Cari Repo, menu Tutorial, DB layer Postgres (`init_db_pg`, `get_pool`) |
+| `api/index.py` | Vercel serverless function: verifikasi secret webhook + proses update via PTB (loop permanen per instance); GET `/` = health (jumlah repo & kategori) |
+| `original-repos-catalog.json` | Katalog repo (mesin): 5 kategori, 14 repo — nama, author, URL, deskripsi, lisensi, stars |
+| `ORIGINAL-REPOS-CATALOG.md` | Katalog repo (manusia): daftar yang sama + deskripsi asli repo + skill Sky per repo |
+| `tutorials/cara-membuat-akun-muse.md` | Tutorial "Cara Membuat Akun Muse" (versi file; isi yang sama tampil inline di bot) |
 | `vercel.json` | `maxDuration: 30`, rewrite `/api/telegram/webhook` -> `/api/index.py` |
-| `requirements.txt` | `python-telegram-bot==21.11.1`, `aiohttp==3.14.5`, `asyncpg==0.30.0`, `python-dotenv==1.2.4` |
+| `requirements.txt` | `python-telegram-bot==21.11.1`, `asyncpg==0.30.0`, `python-dotenv==1.2.4` |
 | `test_db_pg.py` | Test DB Postgres: rotasi kuis, jawaban salah -> soal baru + link acak berbeda, unlock 1 jam, expired (~61 menit), tanpa lockout |
-| `test_webhook.py` | Test webhook lokal + alur tombol inline (Cari Skill, Kategori + paginasi Prev/Next, gate user terkunci, navigasi 1 bubble via edit, label Game Development + pin Roblox, helper `normalize_index` & batas 4096 char) |
+| `test_webhook.py` | Test webhook lokal + alur tombol inline (Cari Repo, Kategori 5 kategori, gate user terkunci, navigasi 1 bubble via edit, menu Tutorial, `/skill` cari repo, batas 4096 char) |
 | `neon.ts` / `package.json` / `.neon` | Scaffolding Neon CLI (`neon init`) |
 | `.env.example` | Template env var (tanpa nilai rahasia) |
 
@@ -67,9 +94,7 @@ DB-nya tetap Neon Postgres yang sama (bukan SQLite lagi).
 | `TELEGRAM_WEBHOOK_SECRET` | Secret header `X-Telegram-Bot-Api-Secret-Token` (`openssl rand -hex 24`) |
 | `DATABASE_URL` | Neon pooled connection string (`sslmode=require`) |
 | `SHOPEE_LINKS` | `Brand\|https://...,Brand\|https://...` (4 brand) |
-| `SKILLS_OWNER` | Owner repo skill GitHub (default `Skyzee2704`) |
 | `UNLOCK_HOURS` | Lama unlock per jawaban benar (default `1`) |
-| `CACHE_TTL_SECONDS` | TTL cache skill GitHub (default `3600`) |
 
 Lokal: salin `.env.example` ke `.env.local` dan isi. Di Vercel: isi di
 Project → Settings → Environment Variables. **Jangan pernah commit
@@ -123,15 +148,9 @@ memverifikasi klik** — yang diverifikasi adalah **jawaban kuis brand-nya**.
   Neon tidak bisa dites dari VM ini; verifikasi Neon dilakukan lewat
   SQL-over-HTTP API (`/sql`) + Postgres lokal untuk jalur asyncpg.
   Di Vercel, TCP langsung ke Neon jalan normal.
-- Cache skill di Vercel memakai `/tmp/bot-cache` (filesystem hanya `/tmp`
-  yang bisa ditulis); kalau cache gagal ditulis, fetch tetap jalan.
-
-### Repo Berguna
-
-Menu **📦 Repo Berguna** (`menu:repos`) menampilkan Penthera, Claude Shorts Skills, dan AutoClip, lengkap dengan deskripsi Indonesia, nama author, dan tautan GitHub. Semua repo bermanfaat adalah karya orang lain (bukan karya Sky) — hanya tautan + deskripsi, tidak ada isinya yang disalin. Rencana copy 4 skill video ke repo `sky-video-shorts` DIBATALKAN 1 Des 2026 atas perintah Sky. Gate kuis dan navigasi satu bubble dengan **⬅️ Back** tetap berlaku.
 
 ### Lifecycle dan performa katalog
 
-Webhook menjalankan `post_init` sekali setelah `initialize`, dengan lock untuk request cold start bersamaan. `post_init` mendaftarkan tepat empat command (`start`, `kategori`, `skill`, `status`) melalui `setMyCommands`. Pool asyncpg tetap satu per instance; cek akses menggunakan satu query untuk data user dan jumlah unlock. Snapshot `catalog.json` dibangun dari mapping dan 11 indeks yang sama: cold load langsung lokal, cache memori satu jam, lalu refresh remote paralel dengan fallback per kategori. `/start` dan tombol Kategori tidak mengambil indeks atau SKILL.md. `maxDuration` tetap 30 detik.
+Webhook menjalankan `post_init` sekali setelah `initialize`, dengan lock untuk request cold start bersamaan. `post_init` mendaftarkan tepat empat command (`start`, `kategori`, `skill`, `status`) melalui `setMyCommands`. Pool asyncpg tetap satu per instance; cek akses menggunakan satu query untuk data user dan jumlah unlock. Katalog dimuat lokal dari `original-repos-catalog.json` saat import — cold start langsung melayani tanpa fetch jaringan. `/start` dan tombol Kategori tidak mengambil apa pun dari jaringan. `maxDuration` tetap 30 detik.
 
-Diagnostik deploy: GET health menyertakan jumlah skill dan repo. POST autentik ke webhook dengan hanya `update_id` menjalankan no-op dan mengembalikan timing import Python, pembuatan Application, init Telegram, pool Neon, schema, dan `setMyCommands`. No-op ini tidak mengirim pesan Telegram dan tidak mengubah kuis atau akses user. Waktu boot infrastruktur Vercel di luar import Python tidak dapat dipisahkan dari jaringan hanya dengan pengukuran HTTP.
+Diagnostik deploy: GET health menyertakan jumlah repo dan kategori katalog. POST autentik ke webhook dengan hanya `update_id` menjalankan no-op dan mengembalikan timing import Python, pembuatan Application, init Telegram, pool Neon, schema, dan `setMyCommands`. No-op ini tidak mengirim pesan Telegram dan tidak mengubah kuis atau akses user. Waktu boot infrastruktur Vercel di luar import Python tidak dapat dipisahkan dari jaringan hanya dengan pengukuran HTTP.

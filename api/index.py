@@ -136,8 +136,8 @@ class handler(BaseHTTPRequestHandler):
         self._send_json(200, {
             "ok": True, "service": "belajar-ai-bot-webhook",
             "catalog_title": bot_module.CATALOG_TITLE,
-            "catalog_skills": bot_module.CATALOG_SNAPSHOT["count"],
-            "useful_repositories": len(bot_module.USEFUL_REPOSITORIES),
+            "catalog_repositories": len(bot_module.REPO_INDEX),
+            "catalog_categories": len(bot_module.REPO_CATEGORIES),
         })
 
     def do_POST(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler

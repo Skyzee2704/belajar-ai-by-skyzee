@@ -3,7 +3,7 @@
 Jalankan:  venv/bin/python test_webhook.py
 
 1) WebhookTest (6 test HTTP lokal):
-   - GET / -> 200 health
+   - GET / -> 200 health (catalog_repositories=14, catalog_categories=5)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
    - POST /start palsu + secret benar -> 200 DAN baris quiz_state tercatat
@@ -12,15 +12,19 @@ Jalankan:  venv/bin/python test_webhook.py
      loop permanen bertahan antar request)
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
-   - Unlocked user klik "Cari Skill" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
+   - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
    - User kirim teks kata kunci -> HASIL di-EDIT ke pesan prompt yang sama (1 bubble); teks biasa tanpa flag diabaikan
-   - Klik "Kategori" & /kategori -> 11 tombol kategori + tombol Back ke Menu Utama
-   - Klik kategori -> halaman 1 (20 link GitHub + tombol Next + Back)
-   - Klik Next -> halaman 2 (skill berbeda + tombol Prev)
+   - Klik "Kategori" & /kategori -> 5 tombol kategori + tombol Back ke Menu Utama
+   - Klik kategori -> halaman daftar repo kategori itu (tanpa paginasi)
    - Locked user klik menu / kategori -> dapat prompt kuis Shopee (di-EDIT, bukan pesan baru)
    - Navigasi 1 bubble: semua perpindahan menu memakai edit_message_text, bukan reply_text baru
-   - Label kategori game "Game Development" + 5 skill Roblox di-pin teratas halaman 1
-   - Pure helpers: normalize_index (path), batas 4096 char, penghapusan /tutorial & /cari
+   - Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah gabung
+     ke katalog baru — tidak ada lagi menu:repos
+   - Pure helpers: index repo lokal (14 repo / 5 kategori), batas 4096 char,
+     menu utama 2 baris (termasuk tombol Tutorial) & command tanpa /tutorial & /cari
+   - Menu Tutorial inline: gate kuis saat terkunci, daftar 2 tutorial,
+     detail terisi (Muse) + placeholder (3B token) + Back (1 bubble)
+   - /skill <kata kunci>: cari repo -> kartu detail / daftar / tidak ditemukan
 
 DATABASE_URL default ke Postgres lokal (127.0.0.1:5433). Token & secret
 dibaca dari .env.local (tidak pernah di-print).
@@ -39,6 +43,7 @@ import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 ROOT = Path(__file__).resolve().parent
@@ -80,33 +85,42 @@ async def _cleanup_user(user_id: int) -> None:
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
 
 
-def _make_sample_skills() -> list[dict[str, str]]:
-    """25 skill di bug-bounty + beberapa skill di kategori lain untuk uji paginasi & pencarian."""
-    items: list[dict[str, str]] = []
-    for idx in range(1, 26):
-        name = f"bb-skill-{idx:02d}"
+def _make_sample_repos() -> list[dict[str, Any]]:
+    """6 repo bug-bounty + 1 tool + 1 games-building untuk uji cari & kategori."""
+    items: list[dict[str, Any]] = []
+    for idx in range(1, 7):
+        name = f"bb-repo-{idx:02d}"
         items.append(
             {
                 "name": name,
+                "repo": f"author-{idx:02d}/{name}",
+                "author": f"author-{idx:02d}",
+                "url": f"https://github.com/author-{idx:02d}/{name}",
                 "category": "bug-bounty",
-                "path": f"{name}/SKILL.md",
+                "category_name": "Bug Bounty",
                 "description": f"Deskripsi bug bounty nomor {idx} untuk recon dan validasi.",
             }
         )
     items.append(
         {
-            "name": "blender-pro-3d",
-            "category": "game-dev-3d",
-            "path": "custom/blender-pro-3d/SKILL.md",
-            "description": "Asset modeling 3D dengan Blender.",
+            "name": "penthera",
+            "repo": "danoszz/penthera",
+            "author": "danoszz",
+            "url": "https://github.com/danoszz/penthera",
+            "category": "tool",
+            "category_name": "Tool",
+            "description": "Agen keamanan cyber offline untuk aplikasi dan AI coding tools.",
         }
     )
     items.append(
         {
-            "name": "interpreting-culture-index",
-            "category": "culture-index",
-            "path": "interpreting-culture-index/SKILL.md",
-            "description": "Interpretasi survei Culture Index.",
+            "name": "img2threejs",
+            "repo": "img2threejs/img2threejs",
+            "author": "img2threejs",
+            "url": "https://github.com/img2threejs/img2threejs",
+            "category": "games-building",
+            "category_name": "Games Building",
+            "description": "Rebuild objek di gambar referensi sebagai model 3D prosedural Three.js.",
         }
     )
     return items
@@ -213,6 +227,10 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
+        # Katalog baru: 14 repo dalam 5 kategori (bukan 464 skill lama).
+        self.assertEqual(data.get("catalog_repositories"), 14)
+        self.assertEqual(data.get("catalog_categories"), 5)
+        self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
     def test_post_no_secret_forbidden(self):
         status, _ = self._req("POST", "/", FAKE_UPDATE)
@@ -271,19 +289,19 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         await bot.init_db_pg()
         await _cleanup_user(BUTTON_USER)
-        self.sample_skills = _make_sample_skills()
+        self.sample_repos = _make_sample_repos()
 
     async def asyncTearDown(self):
         await _cleanup_user(BUTTON_USER)
         await bot.close_pool()
 
     async def test_unlocked_cari_skill_button_and_keyword_search_flow(self):
-        """(a) Unlocked user klik Cari Skill -> EDIT pesan jadi prompt keyword;
+        """(a) Unlocked user klik Cari Repo -> EDIT pesan jadi prompt keyword;
         (b) kirim teks -> hasil di-EDIT ke pesan prompt yang sama (1 bubble); teks biasa diabaikan."""
         await bot.record_unlock_click(BUTTON_USER, "tester")
         ctx = _make_context()
 
-        # (a) Klik tombol "Cari Skill" (menu:cari) — EDIT, bukan pesan baru
+        # (a) Klik tombol "Cari Repo" (menu:cari) — EDIT, bukan pesan baru
         upd_click = _make_callback_update(BUTTON_USER, "menu:cari")
         await bot.cb_menu_router(upd_click, ctx)
         upd_click.callback_query.answer.assert_awaited_once()
@@ -297,11 +315,11 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         prompt_kb = upd_click.callback_query.edit_message_text.call_args.kwargs["reply_markup"]
         self.assertIn("menu:main", _collect_callbacks(prompt_kb))
 
-        # (b) User kirim kata kunci "blender" -> hasil di-EDIT ke pesan prompt
-        # yang sama (id 777), berisi link GitHub (pakai custom path!)
-        upd_msg = _make_message_update(BUTTON_USER, "blender")
+        # (b) User kirim kata kunci "penthera" -> hasil di-EDIT ke pesan prompt
+        # yang sama (id 777), berisi link GitHub repo langsung
+        upd_msg = _make_message_update(BUTTON_USER, "penthera")
         with patch.object(
-            bot, "load_skill_index", new=AsyncMock(return_value=(self.sample_skills, False))
+            bot, "load_skill_index", new=AsyncMock(return_value=(self.sample_repos, False))
         ):
             await bot.msg_search_input(upd_msg, ctx)
 
@@ -312,12 +330,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(edit_kwargs["chat_id"], BUTTON_USER)
         self.assertEqual(edit_kwargs["message_id"], 777)
         reply_text = edit_kwargs["text"]
-        expected_url = (
-            f"https://github.com/{bot.SKILLS_OWNER}/sky-game-dev-3d/"
-            "blob/main/custom/blender-pro-3d/SKILL.md"
-        )
-        self.assertIn(expected_url, reply_text)
-        self.assertIn("blender-pro-3d", reply_text)
+        self.assertIn("https://github.com/danoszz/penthera", reply_text)
+        self.assertIn("penthera", reply_text)
         self.assertIn("/skill", reply_text)
         self.assertLessEqual(len(reply_text), bot.TELEGRAM_MAX_MESSAGE_LEN)
         results_kb = edit_kwargs["reply_markup"]
@@ -329,8 +343,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         upd_plain.effective_message.reply_text.assert_not_awaited()
         ctx.bot.edit_message_text.assert_awaited_once()  # tetap 1 panggilan dari (b)
 
-    async def test_unlocked_kategori_button_and_command_list_all_11_categories(self):
-        """(c) Klik Kategori & /kategori -> tampilkan 11 tombol kategori + tombol Menu Utama."""
+    async def test_unlocked_kategori_button_and_command_list_all_5_categories(self):
+        """(c) Klik Kategori & /kategori -> tampilkan 5 tombol kategori + tombol Menu Utama."""
         await bot.record_unlock_click(BUTTON_USER, "tester")
         ctx = _make_context()
 
@@ -343,7 +357,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         for cat_id in bot.CATEGORY_REPOS:
             self.assertIn(f"cat:{cat_id}:0", callbacks)
         self.assertIn("menu:main", callbacks)
-        self.assertEqual(len(bot.CATEGORY_REPOS), 11)
+        self.assertEqual(len(bot.CATEGORY_REPOS), 5)
 
         # /kategori juga menampilkan inline button yang sama
         upd_cmd = _make_message_update(BUTTON_USER, "/kategori")
@@ -352,54 +366,41 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         cmd_markup = upd_cmd.effective_message.reply_text.call_args.kwargs["reply_markup"]
         self.assertEqual(_collect_callbacks(cmd_markup), callbacks)
 
-    async def test_category_pagination_page_1_and_next_page_2(self):
-        """(d) Klik kategori -> halaman 1 (20 link + Next); (e) klik Next -> halaman 2 (5 link berbeda + Prev)."""
+    async def test_category_page_lists_all_repos_no_pagination(self):
+        """(d) Klik kategori -> halaman daftar repo kategori itu (semua repo,
+        tanpa Prev/Next); (e) kategori tak dikenal -> kembali ke daftar kategori."""
         await bot.record_unlock_click(BUTTON_USER, "tester")
         ctx = _make_context()
 
-        with patch.object(
-            bot, "load_skill_index", new=AsyncMock(return_value=(self.sample_skills, False))
+        # (d) Bug Bounty: 6 repo dari katalog asli (tanpa patch)
+        upd = _make_callback_update(BUTTON_USER, "cat:bug-bounty:0")
+        await bot.cb_category_skills(upd, ctx)
+        upd.callback_query.answer.assert_awaited_once()
+        upd.callback_query.edit_message_text.assert_awaited_once()
+        text = upd.callback_query.edit_message_text.call_args.args[0]
+        kb = upd.callback_query.edit_message_text.call_args.kwargs["reply_markup"]
+        cb = _collect_callbacks(kb)
+        for name in (
+            "Claude-BugHunter",
+            "hack-skills",
+            "skills",
+            "cybersecurity-skills",
+            "Agentic-Bug-Hunter",
+            "bugbountyrules",
         ):
-            # (d) Halaman 1 (page=0)
-            upd_p1 = _make_callback_update(BUTTON_USER, "cat:bug-bounty:0")
-            await bot.cb_category_skills(upd_p1, ctx)
-            upd_p1.callback_query.answer.assert_awaited_once()
-            upd_p1.callback_query.edit_message_text.assert_awaited_once()
-            text_p1 = upd_p1.callback_query.edit_message_text.call_args.args[0]
-            kb_p1 = upd_p1.callback_query.edit_message_text.call_args.kwargs["reply_markup"]
-            cb_p1 = _collect_callbacks(kb_p1)
+            self.assertIn(name, text)
+        self.assertIn("https://github.com/elementalsouls/Claude-BugHunter", text)
+        self.assertLessEqual(len(text), bot.TELEGRAM_MAX_MESSAGE_LEN)
+        self.assertNotIn("cat:bug-bounty:1", cb)
+        self.assertNotIn("cat:bug-bounty:-1", cb)
+        self.assertIn("menu:kategori", cb)
+        self.assertIn("menu:main", cb)
 
-            self.assertIn("Halaman 1 dari 2", text_p1)
-            self.assertIn(
-                f"https://github.com/{bot.SKILLS_OWNER}/sky-bug-bounty/blob/main/bb-skill-01/SKILL.md",
-                text_p1,
-            )
-            self.assertIn("bb-skill-20", text_p1)
-            self.assertNotIn("bb-skill-21", text_p1)
-            self.assertLessEqual(len(text_p1), bot.TELEGRAM_MAX_MESSAGE_LEN)
-            self.assertIn("cat:bug-bounty:1", cb_p1)
-            self.assertNotIn("cat:bug-bounty:-1", cb_p1)
-            self.assertIn("menu:kategori", cb_p1)
-            self.assertIn("menu:main", cb_p1)
-
-            # (e) Klik Next -> Halaman 2 (page=1)
-            upd_p2 = _make_callback_update(BUTTON_USER, "cat:bug-bounty:1")
-            await bot.cb_category_skills(upd_p2, ctx)
-            upd_p2.callback_query.edit_message_text.assert_awaited_once()
-            text_p2 = upd_p2.callback_query.edit_message_text.call_args.args[0]
-            kb_p2 = upd_p2.callback_query.edit_message_text.call_args.kwargs["reply_markup"]
-            cb_p2 = _collect_callbacks(kb_p2)
-
-            self.assertIn("Halaman 2 dari 2", text_p2)
-            self.assertIn("bb-skill-21", text_p2)
-            self.assertIn("bb-skill-25", text_p2)
-            self.assertNotIn("bb-skill-01", text_p2)
-            self.assertNotIn("bb-skill-20", text_p2)
-            self.assertLessEqual(len(text_p2), bot.TELEGRAM_MAX_MESSAGE_LEN)
-            self.assertIn("cat:bug-bounty:0", cb_p2)
-            self.assertNotIn("cat:bug-bounty:2", cb_p2)
-            self.assertIn("menu:kategori", cb_p2)
-            self.assertIn("menu:main", cb_p2)
+        # (e) Kategori tak dikenal -> daftar kategori lagi
+        upd_unknown = _make_callback_update(BUTTON_USER, "cat:tidak-ada:0")
+        await bot.cb_category_skills(upd_unknown, ctx)
+        unknown_text = upd_unknown.callback_query.edit_message_text.call_args.args[0]
+        self.assertIn("Daftar Kategori", unknown_text)
 
     async def test_locked_user_clicking_menu_and_category_gets_quiz_prompt(self):
         """(f) User terkunci yang klik menu:kategori, menu:cari, atau cat:*
@@ -422,24 +423,25 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         sent_cat = upd_cat.callback_query.edit_message_text.call_args.args[0]
         self.assertIn("Nama brand di link Shopee ini apa?", sent_cat)
 
-    async def test_one_bubble_navigation_and_game_development_label(self):
-        """1 bubble: status & Back pakai edit; label game 'Game Development';
-        5 skill Roblox di-pin teratas halaman 1 kategori game."""
+    async def test_one_bubble_navigation_and_category_labels(self):
+        """1 bubble: status & Back pakai edit; daftar kategori berisi 5 kategori
+        baru (Games Building + Make Fun); halaman Games Building urut alfabetis."""
         await bot.record_unlock_click(BUTTON_USER, "tester")
         ctx = _make_context()
 
-        # Label kategori game harus "Game Development" di daftar kategori
+        # Daftar kategori: 5 kategori baru, tanpa label lama "Game Development"
         text, markup = bot.build_categories_menu()
         labels = [
             btn.text
             for row in markup.inline_keyboard
             for btn in row
         ]
-        self.assertTrue(
-            any("Game Development" in label for label in labels),
-            f"label Game Development tidak ada: {labels}",
-        )
-        self.assertFalse(any("Game Dev & 3D" in label for label in labels))
+        for expected in ("Bug Bounty", "Animation", "Tool", "Games Building", "Make Fun"):
+            self.assertTrue(
+                any(expected in label for label in labels),
+                f"label {expected} tidak ada: {labels}",
+            )
+        self.assertFalse(any("Game Development" in label for label in labels))
         self.assertIn("⬅️ Back", labels)
         self.assertIn("menu:main", _collect_callbacks(markup))
 
@@ -458,49 +460,18 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         main_text = upd_main.callback_query.edit_message_text.call_args.args[0]
         self.assertIn("Menu Utama", main_text)
 
-        # Halaman 1 Game Development: 5 skill Roblox ada di urutan teratas
-        game_skills: list[dict[str, str]] = []
-        for name in (
-            "aaa-first-skill",
-            "blender-game-3d",
-            "roblox-data-economy",
-            "roblox-production",
-            "roblox-server-security",
-            "roblox-toolchain",
-            "roblox-world-ui",
-            "zzz-last-skill",
-        ):
-            game_skills.append(
-                {
-                    "name": name,
-                    "category": "game-dev-3d",
-                    "path": f"{name}/SKILL.md",
-                    "description": f"Deskripsi {name}.",
-                }
-            )
+        # Halaman Games Building: 2 repo, urut alfabetis
         page_text, page_kb = bot.build_category_skills_page(
-            "game-dev-3d", game_skills, 0
+            "games-building", bot.REPO_INDEX, 0
         )
-        self.assertIn("Game Development", page_text)
-        self.assertIn("Roblox", page_text)
-        for roblox_name in (
-            "roblox-data-economy",
-            "roblox-production",
-            "roblox-server-security",
-            "roblox-toolchain",
-            "roblox-world-ui",
-        ):
-            self.assertIn(roblox_name, page_text)
-        # Roblox muncul SEBELUM skill non-Roblox di halaman 1
+        self.assertIn("Games Building", page_text)
+        self.assertIn("awesome-gamedev-agent-skills", page_text)
+        self.assertIn("img2threejs", page_text)
         self.assertLess(
-            page_text.index("roblox-data-economy"),
-            page_text.index("aaa-first-skill"),
+            page_text.index("awesome-gamedev-agent-skills"),
+            page_text.index("img2threejs"),
         )
-        self.assertLess(
-            page_text.index("roblox-world-ui"),
-            page_text.index("zzz-last-skill"),
-        )
-        # Tombol Back di halaman skill -> daftar kategori
+        # Tombol Back di halaman repo -> daftar kategori
         page_callbacks = _collect_callbacks(page_kb)
         self.assertIn("menu:kategori", page_callbacks)
         self.assertIn("menu:main", page_callbacks)
@@ -517,38 +488,38 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             [btn.text for row in results_kb.inline_keyboard for btn in row],
         )
 
-    def test_helpers_normalize_index_limit_and_removed_commands(self):
-        """Pure helpers: path di normalize_index, batas 4096 char, menu & command tanpa tutorial/cari."""
-        parsed = bot.normalize_index(
-            {
-                "category": "bug-bounty",
-                "skills": [
-                    {"name": "s1", "path": "nested/s1/SKILL.md", "description": "d1"},
-                    {"name": "s2", "description": "d2"},
-                ],
-            }
-        )
-        self.assertEqual(parsed[0]["path"], "nested/s1/SKILL.md")
-        self.assertEqual(parsed[0]["category"], "bug-bounty")
-        self.assertEqual(parsed[1]["path"], "s2/SKILL.md")
-
-        for item in bot.FALLBACK_INDEX:
-            self.assertEqual(item["path"], f"{item['name']}/SKILL.md")
+    def test_helpers_repo_index_limit_and_removed_commands(self):
+        """Pure helpers: index repo lokal 14/5, tiap repo tepat 1x (gabung,
+        jangan dobel), batas 4096 char, menu utama 2 baris (termasuk tombol
+        Tutorial) & command tanpa /tutorial & /cari."""
+        # Index repo: 14 repo, 5 kategori, jumlah per kategori cocok
+        self.assertEqual(len(bot.REPO_INDEX), 14)
+        self.assertEqual(len(bot.REPO_CATEGORIES), 5)
+        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 14)
+        names = [r["name"] for r in bot.REPO_INDEX]
+        self.assertEqual(len(names), len(set(names)))
+        # Repo Berguna lama sudah gabung ke katalog — tepat 1x, bukan dobel
+        for merged in ("penthera", "autoclip", "claude-shorts-skills"):
+            self.assertEqual(names.count(merged), 1, f"{merged} harus tepat 1x")
 
         # Uji proteksi batas 4096 karakter dengan deskripsi sangat panjang
-        long_skills = [
+        long_repos = [
             {
-                "name": f"very-long-skill-name-for-testing-telegram-limit-{i:02d}",
+                "name": f"very-long-repo-name-for-testing-telegram-limit-{i:02d}",
+                "repo": f"author/very-long-repo-name-for-testing-telegram-limit-{i:02d}",
+                "author": "author",
+                "url": f"https://github.com/author/very-long-repo-name-for-testing-telegram-limit-{i:02d}",
                 "category": "bug-bounty",
-                "path": f"very-long-skill-name-for-testing-telegram-limit-{i:02d}/SKILL.md",
+                "category_name": "Bug Bounty",
                 "description": "X" * 300,
             }
-            for i in range(20)
+            for i in range(6)
         ]
-        page_text, _ = bot.build_category_skills_page("bug-bounty", long_skills, 0)
+        page_text, _ = bot.build_category_skills_page("bug-bounty", long_repos, 0)
         self.assertLessEqual(len(page_text), bot.TELEGRAM_MAX_MESSAGE_LEN)
 
-        # Menu utama: row 1 Kategori + Cari Skill, row 2 Status Akses (tanpa Tutorial)
+        # Menu utama: row 1 Kategori + Cari Repo, row 2 Tutorial + Status
+        # (tombol menu, BUKAN command /tutorial). Tanpa tombol Repo Berguna.
         menu_kb = bot.build_main_menu_keyboard()
         self.assertEqual(len(menu_kb.inline_keyboard), 2)
         self.assertEqual(
@@ -557,11 +528,16 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [b.callback_data for b in menu_kb.inline_keyboard[1]],
-            ["menu:repos", "menu:status"],
+            ["menu:tutorial", "menu:status"],
+        )
+        self.assertNotIn(
+            "menu:repos",
+            [b.callback_data for row in menu_kb.inline_keyboard for b in row],
         )
         menu_text = bot.build_main_menu_text()
         self.assertIn(html.escape(bot.CATALOG_TITLE), menu_text)
-        self.assertNotIn("Tutorial", menu_text)
+        self.assertIn("Tutorial", menu_text)
+        self.assertNotIn("Repo Berguna", menu_text)
         self.assertNotIn("/tutorial", menu_text)
         self.assertNotIn("/cari", menu_text)
 
@@ -576,27 +552,130 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("tutorial", registered_cmds)
         self.assertNotIn("cari", registered_cmds)
 
-    async def test_useful_repositories_menu_gate_and_back(self):
+    async def test_useful_repos_merged_into_categories_no_repos_menu(self):
+        """Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah
+        gabung ke katalog baru — tidak ada lagi menu:repos; ketiganya tampil
+        lewat Kategori (Tool / Animation)."""
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+        ctx = _make_context()
+        menu_kb = bot.build_main_menu_keyboard()
+        self.assertNotIn(
+            "menu:repos",
+            [b.callback_data for row in menu_kb.inline_keyboard for b in row],
+        )
+        tool_text, _ = bot.build_category_skills_page("tool", bot.REPO_INDEX, 0)
+        self.assertIn("penthera", tool_text)
+        self.assertIn("https://github.com/danoszz/penthera", tool_text)
+        self.assertIn("autoclip", tool_text)
+        self.assertIn("https://github.com/zhouxiaoka/autoclip", tool_text)
+        anim_text, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
+        self.assertIn("claude-shorts-skills", anim_text)
+        self.assertIn("https://github.com/fahniazz/claude-shorts-skills", anim_text)
+
+    async def test_tutorials_menu_gate_list_detail_and_back(self):
+        """Menu Tutorial: user terkunci -> kuis; unlock -> daftar 2 tutorial
+        inline (placeholder, tanpa langkah karangan) + Back; klik tutorial ->
+        detail inline + Back ke daftar; id tak dikenal -> daftar lagi."""
         ctx = _make_context({"awaiting_search": True})
-        locked = _make_callback_update(BUTTON_USER, "menu:repos")
+        locked = _make_callback_update(BUTTON_USER, "menu:tutorial")
         await bot.cb_menu_router(locked, ctx)
         self.assertIn("Shopee", locked.callback_query.edit_message_text.call_args.args[0])
         await bot.record_unlock_click(BUTTON_USER, "tester")
-        unlocked = _make_callback_update(BUTTON_USER, "menu:repos")
+        unlocked = _make_callback_update(BUTTON_USER, "menu:tutorial")
         await bot.cb_menu_router(unlocked, ctx)
         unlocked.callback_query.answer.assert_awaited_once()
         unlocked.callback_query.message.reply_text.assert_not_awaited()
         rendered = unlocked.callback_query.edit_message_text.call_args
-        for value in ["Penthera", "Claude Shorts Skills", "AutoClip",
-                      "https://github.com/danoszz/penthera", "https://github.com/fahniazz/claude-shorts-skills",
-                      "https://github.com/zhouxiaoka/autoclip",
-                      "danoszz", "fahniazz", "zhouxiaoka",
-                      "karya orang lain"]:
-            self.assertIn(value, rendered.args[0])
-        self.assertEqual(len(bot.USEFUL_REPOSITORIES), 3)
-        self.assertLessEqual(len(rendered.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
-        self.assertIn("menu:main", _collect_callbacks(rendered.kwargs["reply_markup"]))
+        self.assertIn("Tutorial", rendered.args[0])
+        button_texts = " ".join(
+            btn.text
+            for row in rendered.kwargs["reply_markup"].inline_keyboard
+            for btn in row
+        )
+        for value in ["Cara Membuat Akun Muse",
+                      "Cara Mendapatkan 3B Token Muse Gratis"]:
+            self.assertIn(value, button_texts)
+        callbacks = _collect_callbacks(rendered.kwargs["reply_markup"])
+        self.assertIn("tut:muse-account", callbacks)
+        self.assertIn("tut:muse-free-3b-tokens", callbacks)
+        self.assertIn("menu:main", callbacks)
         self.assertFalse(ctx.user_data.get("awaiting_search"))
+
+        detail = _make_callback_update(BUTTON_USER, "tut:muse-account")
+        await bot.cb_tutorial(detail, _make_context())
+        detail.callback_query.answer.assert_awaited_once()
+        detail.callback_query.message.reply_text.assert_not_awaited()
+        rendered_d = detail.callback_query.edit_message_text.call_args
+        self.assertIn("Cara Membuat Akun Muse", rendered_d.args[0])
+        # Isi asli tutorial Muse (bukan placeholder): kode referral + server + link download.
+        for value in ["2LEUGW", "Los Angeles", "windscribe.com/download", "muse.ai"]:
+            self.assertIn(value, rendered_d.args[0])
+        self.assertNotIn("Segera hadir", rendered_d.args[0])
+        self.assertLessEqual(len(rendered_d.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
+        self.assertIn(
+            "menu:tutorial", _collect_callbacks(rendered_d.kwargs["reply_markup"])
+        )
+
+        detail2 = _make_callback_update(BUTTON_USER, "tut:muse-free-3b-tokens")
+        await bot.cb_tutorial(detail2, _make_context())
+        self.assertIn(
+            "Cara Mendapatkan 3B Token Muse Gratis",
+            detail2.callback_query.edit_message_text.call_args.args[0],
+        )
+        # Tutorial kedua masih placeholder — rangkumannya belum dikirim Sky.
+        self.assertIn(
+            "Segera hadir",
+            detail2.callback_query.edit_message_text.call_args.args[0],
+        )
+
+        unknown = _make_callback_update(BUTTON_USER, "tut:tidak-ada")
+        await bot.cb_tutorial(unknown, _make_context())
+        self.assertIn(
+            "Tutorial", unknown.callback_query.edit_message_text.call_args.args[0]
+        )
+
+    async def test_skill_command_searches_repos(self):
+        """/skill <kata kunci>: tanpa argumen -> format; cocok persis 1 nama
+        repo -> kartu detail; beberapa cocok -> daftar; tidak cocok -> pesan
+        tidak ditemukan."""
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+
+        # Tanpa argumen -> format pemakaian
+        ctx0 = _make_context()
+        upd0 = _make_message_update(BUTTON_USER, "/skill")
+        await bot.cmd_skill(upd0, ctx0)
+        upd0.effective_message.reply_text.assert_awaited_once()
+        self.assertIn("/skill", upd0.effective_message.reply_text.call_args.args[0])
+
+        # Cocok persis 1 -> kartu detail repo
+        ctx1 = _make_context()
+        ctx1.args = ["penthera"]
+        upd1 = _make_message_update(BUTTON_USER, "/skill penthera")
+        await bot.cmd_skill(upd1, ctx1)
+        upd1.effective_message.reply_text.assert_awaited_once()
+        detail = upd1.effective_message.reply_text.call_args.args[0]
+        for value in ("penthera", "danoszz", "Tool", "https://github.com/danoszz/penthera"):
+            self.assertIn(value, detail)
+
+        # Beberapa cocok -> daftar hasil sebagai link
+        ctx2 = _make_context()
+        ctx2.args = ["bounty"]
+        upd2 = _make_message_update(BUTTON_USER, "/skill bounty")
+        await bot.cmd_skill(upd2, ctx2)
+        multi = upd2.effective_message.reply_text.call_args.args[0]
+        self.assertIn("Claude-BugHunter", multi)
+        self.assertIn("https://github.com/elementalsouls/Claude-BugHunter", multi)
+        self.assertLessEqual(len(multi), bot.TELEGRAM_MAX_MESSAGE_LEN)
+
+        # Tidak cocok -> pesan tidak ditemukan
+        ctx3 = _make_context()
+        ctx3.args = ["tidak-ada-repo-xyz"]
+        upd3 = _make_message_update(BUTTON_USER, "/skill tidak-ada-repo-xyz")
+        await bot.cmd_skill(upd3, ctx3)
+        self.assertIn(
+            "Tidak ditemukan",
+            upd3.effective_message.reply_text.call_args.args[0],
+        )
 
 
 class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
@@ -608,7 +687,8 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
         application.bot.set_my_commands.assert_awaited_once_with(bot.BOT_COMMANDS)
         self.assertEqual([x.command for x in bot.BOT_COMMANDS], ["start", "kategori", "skill", "status"])
         self.assertTrue(all(1 <= len(x.description) <= 256 for x in bot.BOT_COMMANDS))
-        await application.bot_data["http_session"].close()
+        skill_cmd = next(x for x in bot.BOT_COMMANDS if x.command == "skill")
+        self.assertIn("penthera", skill_cmd.description)
 
     async def test_concurrent_cold_start_calls_post_init_once(self):
         app = SimpleNamespace(initialize=AsyncMock(), post_init=AsyncMock(), shutdown=AsyncMock(), bot_data={})
@@ -627,21 +707,24 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(webhook._application)
         app.shutdown.assert_awaited_once()
 
-    async def test_snapshot_cold_read_and_refresh_preserve_all_categories(self):
-        import aiohttp
-        with patch.object(bot, "_index_cache", None), patch.object(bot, "_index_cached_at", 0), patch.object(bot, "fetch_json_cached", AsyncMock(return_value=(None, "error"))) as fetch:
-            first, fallback = await bot.load_skill_index(None)
-            self.assertEqual(len(first), 464)
-            self.assertFalse(fallback)
-            fetch.assert_not_awaited()
-            self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), len(first))
-            page, _ = bot.build_category_skills_page("game-dev-3d", first, 0)
-            self.assertLess(page.index("roblox-production"), page.index("aaa-open-world"))
-            self.assertEqual(sum(i["name"].startswith("roblox-") for i in first), 1)
-            with patch.object(bot, "_index_cached_at", -10**10):
-                refreshed, _ = await bot.load_skill_index(None)
-            self.assertEqual(len(refreshed), 464)
-            self.assertEqual(fetch.await_count, 11)
+    async def test_catalog_loads_14_repos_5_categories_locally(self):
+        """Katalog baru dimuat lokal (tanpa fetch): 14 repo, 5 kategori, jumlah cocok."""
+        repos, is_fallback = await bot.load_skill_index()
+        self.assertEqual(len(repos), 14)
+        self.assertFalse(is_fallback)
+        categories, _ = await bot.load_categories()
+        self.assertEqual(len(categories), 5)
+        self.assertEqual(sum(c["count"] for c in categories), 14)
+        page, _ = bot.build_category_skills_page("bug-bounty", repos, 0)
+        for name in (
+            "Claude-BugHunter",
+            "hack-skills",
+            "skills",
+            "cybersecurity-skills",
+            "Agentic-Bug-Hunter",
+            "bugbountyrules",
+        ):
+            self.assertIn(name, page)
 
     async def test_callback_ack_precedes_db_and_start_categories_never_fetch_index(self):
         events = []
@@ -653,7 +736,7 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
         upd = _make_callback_update(BUTTON_USER, "menu:kategori")
         async def ack(): events.append("ack")
         upd.callback_query.answer.side_effect = ack
-        with patch.object(bot, "get_unlock_status", status), patch.object(bot, "load_skill_index", AsyncMock(side_effect=AssertionError("unexpected index fetch"))), patch.object(bot, "fetch_text_cached", AsyncMock(side_effect=AssertionError("unexpected SKILL fetch"))):
+        with patch.object(bot, "get_unlock_status", status), patch.object(bot, "load_skill_index", AsyncMock(side_effect=AssertionError("unexpected index fetch"))):
             t = time.perf_counter()
             await bot.cb_menu_router(upd, ctx)
             category_ms = (time.perf_counter() - t) * 1000

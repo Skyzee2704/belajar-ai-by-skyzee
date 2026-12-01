@@ -1,6 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 14 repo GitHub (5 kategori, link +
+Bot ini menyediakan akses ke katalog 57 repo GitHub (9 kategori, link +
 deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
 GATING SHOPEE:
@@ -71,7 +71,7 @@ SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-# Katalog repo (link-only): original-repos-catalog.json — 5 kategori, 14 repo.
+# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 57 repo.
 # File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
 # dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
 REPOS_CATALOG = json.loads(
@@ -156,14 +156,19 @@ if not SHOPEE_LINKS:
 
 # ---------------------------------------------------------------------------
 # Katalog repo (link-only) — sumber: original-repos-catalog.json.
-# 5 kategori, 14 repo. Kategori Bug Bounty / Animation / Tool / Games Building
-# berisi repo ORIGINAL orang lain (bukan repo Sky); kategori Make Fun berisi
-# repo make.fun milik Sky sendiri yang masih ada. Bot TIDAK mengambil isi
-# repo — hanya menampilkan nama, author, deskripsi, dan tautan GitHub.
+# 9 kategori, 57 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
+# Design / Dokumen / Marketing / Development berisi repo/skill ORIGINAL orang
+# lain (bukan repo Sky); kategori Make Fun berisi repo make.fun milik Sky
+# sendiri yang masih ada. Bot TIDAK mengambil isi repo — hanya menampilkan
+# nama, author, deskripsi, dan tautan GitHub.
 # ---------------------------------------------------------------------------
 CATEGORY_DESCRIPTIONS: dict[str, str] = {
     "bug-bounty": "Repo original skill bug bounty & security: hunting, audit, triage, dan report.",
     "animation": "Repo original skill animasi: Shorts cerita kartun 3D dan video Minecraft.",
+    "design": "Skill desain visual & tema: UI, seni generatif, dan styling artefak.",
+    "dokumen": "Skill olah dokumen: Word, PowerPoint, spreadsheet, PDF, dan penulisan dokumen.",
+    "marketing": "Skill marketing: copywriting, SEO, CRO, email, dan konten sosial.",
+    "development": "Skill pengembangan software: rencana, TDD, debugging, review, dan MCP.",
     "tool": "Tool bermanfaat: security agent offline, auto-clipping video, dan humanizer teks.",
     "games-building": "Repo original skill bikin game & aset 3D: game-dev dan image-to-3D.",
     "make-fun": "Repo make.fun milik Sky yang masih ada.",
@@ -175,7 +180,7 @@ def _category_slug(name: str) -> str:
 
 
 def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Bangun mapping kategori + index datar 14 repo dari REPOS_CATALOG."""
+    """Bangun mapping kategori + index datar 57 repo dari REPOS_CATALOG."""
     categories: dict[str, dict[str, Any]] = {}
     flat: list[dict[str, Any]] = []
     for cat in REPOS_CATALOG.get("categories", []):
@@ -233,6 +238,7 @@ DB_PATH = BASE_DIR / "unlocked.db"  # legacy: tidak dipakai lagi (Postgres), dip
 
 TELEGRAM_MAX_MESSAGE_LEN = 4096
 MAX_SEARCH_RESULTS = 25
+CATEGORY_PAGE_SIZE = 6
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -949,12 +955,12 @@ async def answer_quiz(
 
 
 async def load_categories() -> tuple[list[dict[str, Any]], bool]:
-    """Kategori = 5 kategori dari original-repos-catalog.json (sumber kebenaran lokal)."""
+    """Kategori = 9 kategori dari original-repos-catalog.json (sumber kebenaran lokal)."""
     return FALLBACK_CATEGORIES, False
 
 
 async def load_skill_index() -> tuple[list[dict[str, Any]], bool]:
-    """Index repo = 14 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
+    """Index repo = 57 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
     return REPO_INDEX, False
 
 
@@ -1101,7 +1107,7 @@ def build_main_menu_text(remaining: timedelta | None = None) -> str:
         f"📚 <b>Menu Utama — {html.escape(CATALOG_TITLE)}</b>\n"
         f"{remaining_line}"
         "Pilih menu atau perintah yang ingin kamu gunakan:\n"
-        "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 5 kategori repo\n"
+        "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 9 kategori repo\n"
         "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
         "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
         "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
@@ -1240,7 +1246,7 @@ def _assemble_skill_lines_within_limit(
 
 
 def build_categories_menu() -> tuple[str, InlineKeyboardMarkup]:
-    """Bangun pesan + inline keyboard daftar 5 kategori repo + tombol Menu Utama."""
+    """Bangun pesan + inline keyboard daftar 9 kategori repo + tombol Menu Utama."""
     text = (
         "📂 <b>Daftar Kategori Repo</b>\n\n"
         "Pilih kategori di bawah untuk melihat daftar repo sebagai link GitHub:"
@@ -1261,7 +1267,12 @@ def build_category_skills_page(
     *,
     is_fallback: bool = False,
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """Bangun halaman daftar repo untuk satu kategori (tanpa paginasi — maks. 6 repo)."""
+    """Bangun halaman daftar repo untuk satu kategori (paginasi, 6 repo/halaman).
+
+    Halaman di luar jangkauan dijepit ke halaman valid terdekat. Header
+    menampilkan "Halaman X dari Y" kalau kategori punya >1 halaman; baris
+    navigasi ⬅️/➡️ muncul hanya kalau ada halaman sebelum/berikutnya.
+    """
     cat_meta = CATEGORY_REPOS.get(cat_id)
     cat_name = cat_meta["name"] if cat_meta else cat_id
     cat_repos = sorted(
@@ -1269,7 +1280,14 @@ def build_category_skills_page(
         key=lambda item: item["name"].lower(),
     )
 
-    header = f"📂 <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo\n"
+    total_pages = max(1, (len(cat_repos) + CATEGORY_PAGE_SIZE - 1) // CATEGORY_PAGE_SIZE)
+    page = max(0, min(int(page), total_pages - 1))
+    page_repos = cat_repos[page * CATEGORY_PAGE_SIZE:(page + 1) * CATEGORY_PAGE_SIZE]
+
+    header = f"📂 <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo"
+    if total_pages > 1:
+        header += f" — Halaman {page + 1} dari {total_pages}"
+    header += "\n"
     footer = "\n💡 Detail repo: <code>/skill &lt;nama repo&gt;</code>"
 
     if not cat_repos:
@@ -1277,18 +1295,26 @@ def build_category_skills_page(
     else:
         text = _assemble_skill_lines_within_limit(
             header,
-            cat_repos,
+            page_repos,
             footer,
             include_category=False,
             desc_limits=(1000, 120, 60),
         )
 
-    rows: list[list[InlineKeyboardButton]] = [
+    rows: list[list[InlineKeyboardButton]] = []
+    nav: list[InlineKeyboardButton] = []
+    if page > 0:
+        nav.append(InlineKeyboardButton("⬅️", callback_data=f"cat:{cat_id}:{page - 1}"))
+    if page < total_pages - 1:
+        nav.append(InlineKeyboardButton("➡️", callback_data=f"cat:{cat_id}:{page + 1}"))
+    if nav:
+        rows.append(nav)
+    rows.append(
         [
             InlineKeyboardButton("⬅️ Back", callback_data="menu:kategori"),
             InlineKeyboardButton("🏠 Menu Utama", callback_data="menu:main"),
         ]
-    ]
+    )
     return text, InlineKeyboardMarkup(rows)
 
 

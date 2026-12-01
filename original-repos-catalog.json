@@ -1,7 +1,7 @@
 {
  "catalog_title": "Skill AI & Repo GitHub Bermanfaat",
- "generated": "2026-12-01",
- "source_note": "Katalog ini berisi LINK repo + deskripsi singkat. Kategori Bug Bounty, Animation, Tool, dan Games Building berisi repo ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus. Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal, belum di-push ke mana pun.",
+ "generated": "2026-12-02",
+ "source_note": "Katalog ini berisi LINK repo + deskripsi singkat. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus. Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal, belum di-push ke mana pun. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse) + paginasi kategori di bot.",
  "categories": [
   {
    "name": "Bug Bounty",
@@ -155,6 +155,670 @@
       "examples": []
      },
      "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "remotion-skills",
+     "repo": "remotion-dev/skills",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/skills",
+     "description_id": "Kumpulan skill agent untuk video Remotion — 14 skill, dari membuat video baru sampai render, caption, dan elemen interaktif.",
+     "description_original": "Agent Skills",
+     "license": "NOASSERTION",
+     "stars": 8555,
+     "skills_from_this_repo": {
+      "count": 14,
+      "examples": [
+       "remotion-best-practices",
+       "remotion-captions",
+       "remotion-create",
+       "remotion-docs",
+       "remotion-elements",
+       "remotion-interactivity",
+       "remotion-license",
+       "remotion-maps"
+      ]
+     },
+     "note": "Repo skill Remotion (14 skill) — link-only; skill remotion-create juga dicantumkan sebagai entri sendiri di kategori ini."
+    },
+    {
+     "name": "motion-canvas",
+     "repo": "motion-canvas/motion-canvas",
+     "author": "motion-canvas",
+     "url": "https://github.com/motion-canvas/motion-canvas",
+     "description_id": "Visualisasikan idemu dengan kode — framework animasi 2D berbasis TypeScript/Canvas.",
+     "description_original": "Visualize Your Ideas With Code",
+     "license": "MIT",
+     "stars": 20647,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "motion",
+     "repo": "motiondivision/motion",
+     "author": "motiondivision",
+     "url": "https://github.com/motiondivision/motion",
+     "description_id": "Library animasi modern untuk React dan JavaScript.",
+     "description_original": "A modern animation library for React and JavaScript",
+     "license": "MIT",
+     "stars": 35962,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "ola",
+     "repo": "franciscop/ola",
+     "author": "franciscop",
+     "url": "https://github.com/franciscop/ola",
+     "description_id": "Library animasi halus untuk interpolasi angka.",
+     "description_original": "🌊 Smooth animation library for interpolating numbers",
+     "license": "MIT",
+     "stars": 1952,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "anime",
+     "repo": "juliangarnier/anime",
+     "author": "juliangarnier",
+     "url": "https://github.com/juliangarnier/anime",
+     "description_id": "Engine animasi JavaScript.",
+     "description_original": "JavaScript animation engine",
+     "license": "MIT",
+     "stars": 75340,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "manim",
+     "repo": "ManimCommunity/manim",
+     "author": "ManimCommunity",
+     "url": "https://github.com/ManimCommunity/manim",
+     "description_id": "Framework Python berbasis komunitas untuk membuat animasi matematika.",
+     "description_original": "A community-maintained Python framework for creating mathematical animations. ",
+     "license": "MIT",
+     "stars": 43198,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "shifty",
+     "repo": "jeremyckahn/shifty",
+     "author": "jeremyckahn",
+     "url": "https://github.com/jeremyckahn/shifty",
+     "description_id": "Engine animasi TypeScript tercepat di web.",
+     "description_original": "The fastest TypeScript animation engine on the web",
+     "license": "MIT",
+     "stars": 1667,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "two.js",
+     "repo": "jonobr1/two.js",
+     "author": "jonobr1",
+     "url": "https://github.com/jonobr1/two.js",
+     "description_id": "API gambar dua dimensi untuk web yang tidak bergantung pada renderer tertentu.",
+     "description_original": "A renderer agnostic two-dimensional drawing api for the web",
+     "license": "MIT",
+     "stars": 8833,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "lottie-web",
+     "repo": "airbnb/lottie-web",
+     "author": "airbnb",
+     "url": "https://github.com/airbnb/lottie-web",
+     "description_id": "Render animasi After Effects secara native di Web, Android, iOS, dan React Native.",
+     "description_original": "Render After Effects animations natively on Web, Android and iOS, and React Native. http://airbnb.io/lottie/",
+     "license": "MIT",
+     "stars": 32752,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "TweenJS",
+     "repo": "CreateJS/TweenJS",
+     "author": "CreateJS",
+     "url": "https://github.com/CreateJS/TweenJS",
+     "description_id": "Library tweening sederhana tapi kuat untuk JavaScript, bagian dari suite CreateJS.",
+     "description_original": "A simple but powerful tweening / animation library for Javascript. Part of the CreateJS suite of libraries.",
+     "license": "MIT",
+     "stars": 3631,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "lume",
+     "repo": "lume/lume",
+     "author": "lume",
+     "url": "https://github.com/lume/lume",
+     "description_id": "HTML 3D bertenaga GPU.",
+     "description_original": "GPU-powered 3D HTML. ✨🧊 <lume-box size=\"1 2 3\">",
+     "license": "MIT",
+     "stars": 1632,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "gifenc",
+     "repo": "mattdesl/gifenc",
+     "author": "mattdesl",
+     "url": "https://github.com/mattdesl/gifenc",
+     "description_id": "Encoding GIF yang cepat.",
+     "description_original": "fast GIF encoding",
+     "license": "MIT",
+     "stars": 434,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "konva",
+     "repo": "konvajs/konva",
+     "author": "konvajs",
+     "url": "https://github.com/konvajs/konva",
+     "description_id": "Framework JavaScript Canvas HTML5 untuk grafis interaktif, editor desain, whiteboard, dan diagram.",
+     "description_original": "Konva.js is an HTML5 Canvas JavaScript framework for interactive graphics, design editors, whiteboards, and diagrams. Scene graph with events, drag and drop, transforms, animations, and export.",
+     "license": "NOASSERTION",
+     "stars": 15083,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "Proton",
+     "repo": "drawcall/Proton",
+     "author": "drawcall",
+     "url": "https://github.com/drawcall/Proton",
+     "description_id": "Library animasi partikel JavaScript.",
+     "description_original": "Javascript particle animation library",
+     "license": "MIT",
+     "stars": 2596,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "remotion-create",
+     "repo": "remotion-dev/skills",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/skills/tree/main/skills/remotion-create",
+     "description_id": "Membuat video Remotion baru.",
+     "description_original": "Create a new Remotion video",
+     "license": "NOASSERTION",
+     "stars": 8555,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "remotion-create"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Design",
+   "repositories": [
+    {
+     "name": "algorithmic-art",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/algorithmic-art",
+     "description_id": "Membuat seni algoritmik dengan p5.js — randomness dengan seed dan eksplorasi parameter interaktif, seperti flow field dan particle system.",
+     "description_original": "Creating algorithmic art using p5.js with seeded randomness and interactive parameter exploration. Use this when users request creating art using code, generative art, algorithmic art, flow fields, or particle systems. Create original algorithmic art rather than copying existing artists' work to avoid copyright violations.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "algorithmic-art"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "canvas-design",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/canvas-design",
+     "description_id": "Membuat karya seni visual yang indah dalam dokumen .png dan .pdf dengan filosofi desain — poster, karya seni, atau desain statis lainnya.",
+     "description_original": "Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work to avoid copyright violations.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "canvas-design"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "frontend-design",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/frontend-design",
+     "description_id": "Panduan desain visual yang khas dan disengaja saat membangun UI baru atau merombak UI lama — arah estetika, tipografi, dan pilihan yang tidak terasa seperti template.",
+     "description_original": "Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "frontend-design"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "theme-factory",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/theme-factory",
+     "description_id": "Toolkit memberi tema pada artefak — slide, dokumen, laporan, landing page HTML — dengan 10 tema siap pakai, atau tema baru yang dibuat langsung.",
+     "description_original": "Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fly.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "theme-factory"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Dokumen",
+   "repositories": [
+    {
+     "name": "doc-coauthoring",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/doc-coauthoring",
+     "description_id": "Alur kerja terstruktur untuk menulis dokumentasi bersama — proposal, spesifikasi teknis, dan decision doc — dengan iterasi dan verifikasi.",
+     "description_original": "Guide users through a structured workflow for co-authoring documentation. Use when user wants to write documentation, proposals, technical specs, decision docs, or similar structured content. This workflow helps users efficiently transfer context, refine content through iteration, and verify the doc works for readers. Trigger when user mentions writing docs, creating proposals, drafting specs, or similar documentation tasks.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "doc-coauthoring"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "docx",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/docx",
+     "description_id": "Membuat, membaca, mengedit, dan memanipulasi dokumen Word (.docx) dan template (.dotx) — termasuk tabel isi, heading, dan penomoran halaman.",
+     "description_original": "Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting like tables of contents, headings, page numbers, or letterheads. Also use when extracting or reorganizing content from .docx or .dotx files, inserting or replacing images in documents, performing find-and-replace in Word files, working with tracked changes or comments, or converting content into a polished Word document. If the user asks for a 'report', 'memo', 'letter', 'template', or similar deliverable as a Word or .docx file, use this skill. Do NOT use for PDFs, spreadsheets, Google Docs, or general coding tasks unrelated to document generation.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "docx"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "pdf",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/pdf",
+     "description_id": "Segala hal tentang file PDF — membaca/mengekstrak teks dan tabel, menggabungkan, memisah, memutar halaman, watermark, mengisi form, dan OCR.",
+     "description_original": "Use this skill whenever the user wants to do anything with PDF files. This includes reading or extracting text/tables from PDFs, combining or merging multiple PDFs into one, splitting PDFs apart, rotating pages, adding watermarks, creating new PDFs, filling PDF forms, encrypting/decrypting PDFs, extracting images, and OCR on scanned PDFs to make them searchable. If the user mentions a .pdf file or asks to produce one, use this skill.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "pdf"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "pptx",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/pptx",
+     "description_id": "Membuat, membaca, dan mengedit file presentasi .pptx/.potx — deck, slide, template, speaker notes, dan komentar.",
+     "description_original": "Use this skill any time a .pptx or .potx file is involved in any way — as input, output, or both. This includes: creating slide decks, pitch decks, or presentations; reading, parsing, or extracting text from any .pptx or .potx file (even if the extracted content will be used elsewhere, like in an email or summary); editing, modifying, or updating existing presentations; combining or splitting slide files; working with templates (.potx), layouts, speaker notes, or comments. Trigger whenever the user mentions \\\"deck,\\\" \\\"slides,\\\" \\\"presentation,\\\" or references a .pptx or .potx filename, regardless of what they plan to do with the content afterward. If a .pptx or .potx file needs to be opened, created, or touched, use this skill.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "pptx"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "xlsx",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/xlsx",
+     "description_id": "Membuka, membaca, mengedit, dan membuat spreadsheet (.xlsx, .csv, .tsv) — rumus, format, grafik, dan pembersihan data.",
+     "description_original": "Use this skill any time a spreadsheet file is the primary input or output. This means any task where the user wants to: open, read, edit, or fix an existing .xlsx, .xlsm, .xltx, .csv, or .tsv file (e.g., adding columns, computing formulas, formatting, charting, cleaning messy data); create a new spreadsheet from scratch or from other data sources; or convert between tabular file formats. Trigger especially when the user references a spreadsheet file by name or path — even casually (like \\\"the xlsx in my downloads\\\") — and wants something done to it or produced from it. Also trigger for cleaning or restructuring messy tabular data files (malformed rows, misplaced headers, junk data) into proper spreadsheets. The deliverable must be a spreadsheet file. Do NOT trigger when the primary deliverable is a Word document, HTML report, standalone Python script, database pipeline, or Google Sheets API integration, even if tabular data is involved.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "xlsx"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Marketing",
+   "repositories": [
+    {
+     "name": "copywriting",
+     "repo": "coreyhaines31/marketingskills",
+     "author": "coreyhaines31",
+     "url": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/copywriting",
+     "description_id": "Menulis atau menulis ulang copy halaman (homepage, landing, pricing, fitur) — mendiagnosis input dulu dan hanya mengubah yang diperlukan, dengan klaim yang bisa didukung bukti.",
+     "description_original": "When the user wants to write or rewrite page copy (homepage, landing, pricing, feature), or asks which headline, promise, or message to lead with. Diagnoses the input first (blank brief, real voice, or point edit) and changes only what it calls for. Claims must be supportable; a declined claim names the evidence that would unlock it. No AI tells like 'it's not X, it's Y' or 'no X, no Y, no Z'. For editing, see copy-editing. For emails, see emails. For the offer, see offers.",
+     "license": "MIT",
+     "stars": 63797,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "copywriting"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "cro",
+     "repo": "coreyhaines31/marketingskills",
+     "author": "coreyhaines31",
+     "url": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/cro",
+     "description_id": "Meningkatkan konversi halaman atau form — landing dan pricing page, form, atau URL yang dibagikan untuk feedback.",
+     "description_original": "When the user wants more conversions from a page or form, or asks why a page isn't converting, what to change first, or whether to add or remove a field or element: landing and pricing pages, lead forms, or a URL shared for feedback. For signup flows, see signup. For activation, see onboarding. For popups, see popups. For running the test, see ab-testing.",
+     "license": "MIT",
+     "stars": 63797,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "cro"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "emails",
+     "repo": "coreyhaines31/marketingskills",
+     "author": "coreyhaines31",
+     "url": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/emails",
+     "description_id": "Membuat atau memperbaiki rangkaian email otomatis — welcome, onboarding, nurture, dan win-back.",
+     "description_original": "When the user wants to create or improve automated email sequences, or asks what to send, when, or whether an email or flow is working: welcome, onboarding, nurture, and win-back flows. No AI tells like 'it's not X, it's Y', 'no X, no Y, no Z' lists, or fake 'Re:' subject lines. For cold outreach, see cold-email. For in-app onboarding, see onboarding. For texts, see sms.",
+     "license": "MIT",
+     "stars": 63797,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "emails"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "seo-audit",
+     "repo": "coreyhaines31/marketingskills",
+     "author": "coreyhaines31",
+     "url": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/seo-audit",
+     "description_id": "Meng-audit dan mendiagnosis SEO — kenapa traffic turun, halaman tidak ranking, canonical, hreflang, redirect, dan Core Web Vitals.",
+     "description_original": "When the user wants to audit or diagnose SEO, or asks why traffic dropped, a page won't rank, or whether a setup like canonicals, hreflang, or redirects is right: technical SEO, indexing, Google updates, on-page and titles, Core Web Vitals, local SEO. Start here when someone just says their SEO is bad. For pages at scale, see programmatic-seo. For structured data, see schema. For AI search, see ai-seo.",
+     "license": "MIT",
+     "stars": 63797,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "seo-audit"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "social",
+     "repo": "coreyhaines31/marketingskills",
+     "author": "coreyhaines31",
+     "url": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/social",
+     "description_id": "Konten sosial organik untuk LinkedIn, X, Instagram, TikTok, atau Facebook — post, thread, carousel, skrip video pendek, dan kalender konten.",
+     "description_original": "When the user wants organic social content for LinkedIn, X, Instagram, TikTok, or Facebook, or asks what to post, which format to favor, or from which account: posts, threads, carousels, short-form video scripts, calendars, build-in-public posts from commits, listening. No AI tells like 'it's not X, it's Y' or broetry. For content strategy, see content-strategy. For paid ads, see ad-creative. For press, see public-relations.",
+     "license": "MIT",
+     "stars": 63797,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "social"
+      ]
+     },
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "Development",
+   "repositories": [
+    {
+     "name": "mcp-builder",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder",
+     "description_id": "Panduan membuat MCP server berkualitas tinggi agar LLM bisa berinteraksi dengan layanan eksternal lewat tools yang dirancang baik.",
+     "description_original": "Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. Use when building MCP servers to integrate external APIs or services, whether in Python (FastMCP) or Node/TypeScript (MCP SDK).",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "mcp-builder"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "requesting-code-review",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/requesting-code-review",
+     "description_id": "Meminta code review saat menyelesaikan tugas atau fitur besar, atau sebelum merge — memastikan pekerjaan memenuhi kebutuhan.",
+     "description_original": "Use when completing tasks, implementing major features, or before merging to verify work meets requirements",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "requesting-code-review"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "skill-creator",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
+     "description_id": "Membuat skill baru, mengubah dan meningkatkan skill yang ada, serta mengukur performa skill.",
+     "description_original": "Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or optimize a skill's description for better triggering accuracy.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "skill-creator"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "subagent-driven-development",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/subagent-driven-development",
+     "description_id": "Menjalankan rencana implementasi dengan tugas-tugas independen lewat subagent di sesi yang sama.",
+     "description_original": "Use when executing implementation plans with independent tasks in the current session",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "subagent-driven-development"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "systematic-debugging",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/systematic-debugging",
+     "description_id": "Debugging sistematis saat menemui bug, test gagal, atau perilaku tak terduga — sebelum mengusulkan perbaikan.",
+     "description_original": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "systematic-debugging"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "test-driven-development",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/test-driven-development",
+     "description_id": "Menulis test dulu sebelum kode implementasi saat mengerjakan fitur atau bugfix.",
+     "description_original": "Use when implementing any feature or bugfix, before writing implementation code",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "test-driven-development"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "using-git-worktrees",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/using-git-worktrees",
+     "description_id": "Memulai pekerjaan fitur yang butuh isolasi dari workspace saat ini — memastikan ada workspace terisolasi via git worktree.",
+     "description_original": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "using-git-worktrees"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "verification-before-completion",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/verification-before-completion",
+     "description_id": "Memverifikasi pekerjaan sebelum mengklaim selesai, diperbaiki, atau lolos — menjalankan perintah verifikasi dan mengonfirmasi outputnya dulu.",
+     "description_original": "Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "verification-before-completion"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "webapp-testing",
+     "repo": "anthropics/skills",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/webapp-testing",
+     "description_id": "Toolkit berinteraksi dengan dan menguji aplikasi web lokal memakai Playwright — verifikasi fungsi frontend, debug UI, screenshot, dan log browser.",
+     "description_original": "Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "webapp-testing"
+      ]
+     },
+     "note": ""
+    },
+    {
+     "name": "writing-plans",
+     "repo": "obra/superpowers",
+     "author": "obra",
+     "url": "https://github.com/obra/superpowers/tree/main/skills/writing-plans",
+     "description_id": "Menulis rencana implementasi dari spesifikasi atau kebutuhan tugas multi-langkah, sebelum menyentuh kode.",
+     "description_original": "Use when you have a spec or requirements for a multi-step task, before touching code",
+     "license": "MIT",
+     "stars": 330506,
+     "skills_from_this_repo": {
+      "count": 1,
+      "examples": [
+       "writing-plans"
+      ]
+     },
+     "note": ""
     }
    ]
   },
@@ -253,6 +917,66 @@
       ]
      },
      "note": "Tool pembuat aset 3D — ditempatkan di Games Building karena dipakai untuk konten 3D game/web."
+    },
+    {
+     "name": "three.js",
+     "repo": "mrdoob/three.js",
+     "author": "mrdoob",
+     "url": "https://github.com/mrdoob/three.js",
+     "description_id": "Library 3D JavaScript.",
+     "description_original": "JavaScript 3D Library.",
+     "license": "MIT",
+     "stars": 119999,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "godot",
+     "repo": "godotengine/godot",
+     "author": "godotengine",
+     "url": "https://github.com/godotengine/godot",
+     "description_id": "Game engine 2D dan 3D multi-platform.",
+     "description_original": "Godot Engine – Multi-platform 2D and 3D game engine",
+     "license": "MIT",
+     "stars": 121290,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "Babylon.js",
+     "repo": "BabylonJS/Babylon.js",
+     "author": "BabylonJS",
+     "url": "https://github.com/BabylonJS/Babylon.js",
+     "description_id": "Game dan rendering engine yang kuat, indah, dan sederhana dalam framework JavaScript.",
+     "description_original": "Babylon.js is a powerful, beautiful, simple, and open game and rendering engine packed into a friendly JavaScript framework.",
+     "license": "Apache-2.0",
+     "stars": 26561,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
+     "name": "blender",
+     "repo": "blender/blender",
+     "author": "blender",
+     "url": "https://github.com/blender/blender",
+     "description_id": "Mirror resmi Blender — software 3D open-source.",
+     "description_original": "Official mirror of Blender",
+     "license": "NOASSERTION",
+     "stars": 22884,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
     }
    ]
   },
@@ -296,8 +1020,8 @@
   }
  ],
  "stats": {
-  "total_repositories": 14,
-  "total_skills_attributed": 376,
+  "total_repositories": 57,
+  "total_skills_attributed": 415,
   "total_skills_in_old_catalog": 464,
   "local_only_skills_not_in_catalog": 88
  },

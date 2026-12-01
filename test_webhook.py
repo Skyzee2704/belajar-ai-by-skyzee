@@ -587,8 +587,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         unlocked.callback_query.answer.assert_awaited_once()
         unlocked.callback_query.message.reply_text.assert_not_awaited()
         rendered = unlocked.callback_query.edit_message_text.call_args
-        for value in ["Penthera", "Claude Shorts Skills", "https://github.com/danoszz/penthera", "https://github.com/fahniazz/claude-shorts-skills"]:
+        for value in ["Penthera", "Claude Shorts Skills", "AutoClip",
+                      "https://github.com/danoszz/penthera", "https://github.com/fahniazz/claude-shorts-skills",
+                      "https://github.com/zhouxiaoka/autoclip",
+                      "danoszz", "fahniazz", "zhouxiaoka",
+                      "karya orang lain"]:
             self.assertIn(value, rendered.args[0])
+        self.assertEqual(len(bot.USEFUL_REPOSITORIES), 3)
         self.assertLessEqual(len(rendered.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
         self.assertIn("menu:main", _collect_callbacks(rendered.kwargs["reply_markup"]))
         self.assertFalse(ctx.user_data.get("awaiting_search"))

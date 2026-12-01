@@ -1,6 +1,6 @@
 # Skill AI & Repo GitHub Bermanfaat — @BelajarAI_SkyBOT
 
-Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **465 skill AI + 2 repo GitHub bermanfaat** (11 repo GitHub per
+Bot Telegram (**Skill AI & Repo GitHub Bermanfaat**) untuk katalog **465 skill AI + 3 repo GitHub bermanfaat** (11 repo GitHub per
 kategori, masing-masing dilengkapi `index.json`), dengan gating kuis 1 soal
 (tebak brand dari 4 link affiliate Shopee, rotasi) untuk unlock **1 jam**
 (`UNLOCK_HOURS`, default `1`).
@@ -128,7 +128,7 @@ memverifikasi klik** — yang diverifikasi adalah **jawaban kuis brand-nya**.
 
 ### Repo Berguna
 
-Menu **📦 Repo Berguna** (`menu:repos`) menampilkan Penthera dan Claude Shorts Skills, lengkap dengan deskripsi Indonesia dan tautan GitHub. Gate kuis dan navigasi satu bubble dengan **⬅️ Back** tetap berlaku. Empat skill video belum disalin; rencana kategori `video-shorts` menunggu persetujuan Sky.
+Menu **📦 Repo Berguna** (`menu:repos`) menampilkan Penthera, Claude Shorts Skills, dan AutoClip, lengkap dengan deskripsi Indonesia, nama author, dan tautan GitHub. Semua repo bermanfaat adalah karya orang lain (bukan karya Sky) — hanya tautan + deskripsi, tidak ada isinya yang disalin. Rencana copy 4 skill video ke repo `sky-video-shorts` DIBATALKAN 1 Des 2026 atas perintah Sky. Gate kuis dan navigasi satu bubble dengan **⬅️ Back** tetap berlaku.
 
 ### Lifecycle dan performa katalog
 

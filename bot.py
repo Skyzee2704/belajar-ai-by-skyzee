@@ -1165,9 +1165,10 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
 
 
 def build_useful_repositories_menu() -> tuple[str, InlineKeyboardMarkup]:
-    text = "📦 <b>Repo Berguna</b>\n\n"
+    text = "📦 <b>Repo Berguna</b>\n"
+    text += "<i>Repo karya orang lain — hanya tautan + deskripsi, isinya tidak disalin.</i>\n\n"
     text += "\n\n".join(
-        f'<b>{html.escape(repo["name"])}</b>\n{html.escape(repo["description"])}\n'
+        f'<b>{html.escape(repo["name"])}</b> — oleh @{html.escape(repo["author"])}\n{html.escape(repo["description"])}\n'
         f'<a href="{html.escape(repo["url"])}">Buka GitHub</a>'
         for repo in USEFUL_REPOSITORIES
     )

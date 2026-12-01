@@ -2859,13 +2859,21 @@
   "useful_repositories": [
     {
       "name": "Penthera",
+      "author": "danoszz",
       "url": "https://github.com/danoszz/penthera",
       "description": "Agen keamanan sumber terbuka berbasis aturan untuk memeriksa secret bocor, dependensi npm/PyPI berbahaya, injection, SBOM, dan konfigurasi tooling AI. Menurut dokumentasi v2.5.0: 135 aturan terbaca, 6 tool MCP read-only, tanpa dependensi runtime atau telemetri; pemindaian lokal dapat berjalan offline. Lisensi MIT."
     },
     {
       "name": "Claude Shorts Skills",
+      "author": "fahniazz",
       "url": "https://github.com/fahniazz/claude-shorts-skills",
-      "description": "Empat skill produksi video vertikal: cerita kartun 3D, caption sinkron kata, skrip shorts Minecraft Inggris–Indonesia, dan cerita Minecraft berbasis kode dengan three.js di Remotion. Menyertakan engine voxel Minecraft; tanpa generator video AI. Lisensi MIT. Tautan upstream saja; empat skill belum disalin ke katalog."
+      "description": "Empat skill produksi video vertikal: cerita kartun 3D, caption sinkron kata, skrip shorts Minecraft Inggris–Indonesia, dan cerita Minecraft berbasis kode dengan three.js di Remotion. Menyertakan engine voxel Minecraft; tanpa generator video AI. Lisensi MIT. Tautan ke repo aslinya saja — tidak ada isinya yang disalin ke katalog."
+    },
+    {
+      "name": "AutoClip",
+      "author": "zhouxiaoka",
+      "url": "https://github.com/zhouxiaoka/autoclip",
+      "description": "Alternatif open-source OpusClip: ubah video panjang, link, atau replay live stream jadi klip pendek siap posting (TikTok, Shorts, Reels) — cari momen terbaik, reframing cerdas, caption, cover, dan judul otomatis. Local-first, tanpa langganan; bisa offline penuh dengan Ollama + Whisper; ada MCP untuk AI agent. Unduh dari halaman Releases GitHub. Lisensi MIT."
     }
   ],
   "aliases": {

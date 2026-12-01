@@ -1,0 +1,17 @@
+# Env vars untuk Vercel project sky-belajar-ai-bot
+# Copy semua baris ini ke Environment Variables di Vercel.
+# 3 nilai sensitif diisi sendiri (lihat catatan di bawah) — jangan share file ini.
+
+TELEGRAM_BOT_TOKEN=<isi token bot dari BotFather>
+SHOPEE_LINKS=Credifox|https://s.shopee.co.id/5fqkTUxbAQ,Tyeso|https://s.shopee.co.id/9fMtF3lmVj,Raingel|https://s.shopee.co.id/8fUM3GgXVy,Cuculemon|https://s.shopee.co.id/7VIOf9aTou
+SKILLS_OWNER=Skyzee2704
+UNLOCK_HOURS=24
+CACHE_TTL_SECONDS=3600
+TELEGRAM_WEBHOOK_SECRET=<hasil dari: openssl rand -hex 24>
+DATABASE_URL=<connection string Neon yang kamu kirim jam 19:10 tadi>
+
+# Catatan:
+# - TELEGRAM_BOT_TOKEN: token yang kamu kasih ke aku di awal (dari BotFather).
+# - DATABASE_URL: string postgresql://neondb_owner:... yang kamu kirim jam 19:10.
+# - TELEGRAM_WEBHOOK_SECRET: bikin baru pakai `openssl rand -hex 24`.
+#   Nilai yang sama dipakai di env Vercel DAN sebagai secret_token pas set webhook Telegram.

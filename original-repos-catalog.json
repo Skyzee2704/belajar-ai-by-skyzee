@@ -685,6 +685,21 @@
    "name": "Development",
    "repositories": [
     {
+     "name": "agent-sync",
+     "repo": "Kasakir-AI/agent-sync",
+     "author": "Kasakir-AI",
+     "url": "https://github.com/Kasakir-AI/agent-sync",
+     "description_id": "Menjaga agen coding AI tetap selaras (Claude Code, Codex, Cursor, Gemini CLI, Antigravity): skill, agen, peran model, server MCP, plugin, dan update CLI, sekali sehari.",
+     "description_original": "Keep AI coding agents in step (Claude Code, Codex, Cursor, Gemini CLI, Antigravity): skills, agents, model roles, MCP servers, plugins and CLI updates, once a day.",
+     "license": "MIT",
+     "stars": 28,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+    },
+    {
      "name": "mcp-builder",
      "repo": "anthropics/skills",
      "author": "anthropics",
@@ -1054,7 +1069,7 @@
   }
  ],
  "stats": {
-  "total_repositories": 59,
+  "total_repositories": 60,
   "total_skills_attributed": 417,
   "total_skills_in_old_catalog": 464,
   "local_only_skills_not_in_catalog": 88

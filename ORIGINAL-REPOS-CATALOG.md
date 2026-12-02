@@ -1,8 +1,8 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync).
 
-**Total: 57 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **39 skill** dari entri baru (25 skill Muse + 14 skill Remotion) — total **415 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 60 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) — total **417 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
 ## Bug Bounty — 6 repo, 327 skill terlacak
 
@@ -354,7 +354,17 @@ Konten sosial organik untuk LinkedIn, X, Instagram, TikTok, atau Facebook — po
 
 **Skill: 1** — `social` (dari repo induk coreyhaines31/marketingskills)
 
-## Development — 10 repo, 10 skill terlacak
+## Development — 11 repo, 10 skill terlacak
+
+### [agent-sync](https://github.com/Kasakir-AI/agent-sync) — oleh @Kasakir-AI (★28, MIT)
+
+Menjaga agen coding AI tetap selaras (Claude Code, Codex, Cursor, Gemini CLI, Antigravity): skill, agen, peran model, server MCP, plugin, dan update CLI, sekali sehari.
+
+*Deskripsi asli repo: "Keep AI coding agents in step (Claude Code, Codex, Cursor, Gemini CLI, Antigravity): skills, agents, model roles, MCP servers, plugins and CLI updates, once a day."*
+
+**Skill Sky yang berasal dari repo ini: 0** — repo bermanfaat (link-only), bukan sumber skill.
+
+Catatan: Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot.
 
 ### [mcp-builder](https://github.com/anthropics/skills/tree/main/skills/mcp-builder) — oleh @anthropics (★203,218, NOASSERTION)
 

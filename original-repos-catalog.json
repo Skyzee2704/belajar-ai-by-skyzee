@@ -920,6 +920,21 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "google-one-multiline",
+     "repo": "florianjsun/google-one-multiline",
+     "author": "florianjsun",
+     "url": "https://github.com/florianjsun/google-one-multiline",
+     "description_id": "Tool Python berbasis Google Play Billing 9.1.0 untuk mengelola langganan multi-line Google One (penyimpanan dasar + g1.ai.pro) lewat API penggantian item, dengan konfirmasi manual di setiap langkah.",
+     "description_original": "Google Play Billing 9.1.0 multi-line subscription tool",
+     "license": "NOASSERTION",
+     "stars": 120,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
     }
    ]
   },
@@ -1069,7 +1084,7 @@
   }
  ],
  "stats": {
-  "total_repositories": 60,
+  "total_repositories": 61,
   "total_skills_attributed": 417,
   "total_skills_in_old_catalog": 464,
   "local_only_skills_not_in_catalog": 88

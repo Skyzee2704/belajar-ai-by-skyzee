@@ -1,8 +1,8 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline).
 
-**Total: 60 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) — total **417 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 61 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) — total **417 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
 ## Bug Bounty — 6 repo, 327 skill terlacak
 
@@ -446,7 +446,7 @@ Menulis rencana implementasi dari spesifikasi atau kebutuhan tugas multi-langkah
 
 **Skill: 1** — `writing-plans` (dari repo induk obra/superpowers)
 
-## Tool — 3 repo, 1 skill terlacak
+## Tool — 4 repo, 1 skill terlacak
 
 ### [penthera](https://github.com/danoszz/penthera) — oleh @danoszz (★122, MIT)
 
@@ -475,6 +475,16 @@ Skill agent yang menghilangkan jejak tulisan AI dari teks.
 *Deskripsi asli repo: "Agent skill that removes signs of AI-generated writing from text"*
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `humanizer`
+
+### [google-one-multiline](https://github.com/florianjsun/google-one-multiline) — oleh @florianjsun (★120, NOASSERTION)
+
+Tool Python berbasis Google Play Billing 9.1.0 untuk mengelola langganan multi-line Google One (penyimpanan dasar + g1.ai.pro) lewat API penggantian item, dengan konfirmasi manual di setiap langkah.
+
+*Deskripsi asli repo: "Google Play Billing 9.1.0 multi-line subscription tool"*
+
+**Skill Sky yang berasal dari repo ini: 0** — repo bermanfaat (link-only), bukan sumber skill.
+
+Catatan: Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot.
 
 ## Games Building — 6 repo, 49 skill terlacak
 

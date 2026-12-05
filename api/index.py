@@ -15,6 +15,10 @@ satu IP -> kunci 15 menit (tabel admin_login_attempts di Neon).
 GET /go (atau /api/index.py?go=1): redirect Shopee bertanda tangan,
 catat klik di Postgres sebelum mengirim respons 302.
 Mode polling lokal tetap jalan lewat `python bot.py`.
+
+POST /admin/<token-64-hex>/broadcast: broadcast sekali-kirim ke semua user
+Neon (body JSON {"send_id", "message", "parse_mode": "HTML"}; send_id sama
+tidak pernah dikirim dua kali — tabel `broadcasts`).
 """
 
 from __future__ import annotations
@@ -289,6 +293,160 @@ def _admin_path_token_valid(token: str | None) -> bool:
     return hmac.compare_digest(digest, _ADMIN_PATH_TOKEN_SHA256)
 
 
+# --- Broadcast sekali-kirim (Sky, 5 Des 2026) ---
+# POST /admin/<token-64-hex>/broadcast (atau lewat rewrite Vercel
+# /admin/:token/broadcast -> /api/index.py?admin_token=:token&broadcast=1):
+# kirim SATU pesan ke SEMUA user di tabel Neon `users`, sekali saja per
+# send_id (idempotensi via tabel `broadcasts`). Token salah / bukan POST /
+# bukan path broadcast -> 404, sama seperti /admin. Tidak ada token/secret
+# baru — pakai token path admin yang sudah ada.
+_BROADCAST_SEND_DELAY_SECONDS = 0.1
+_BROADCAST_STALE_MINUTES = 10
+_BROADCAST_MAX_SEND_ID_LEN = 128
+
+
+def _admin_broadcast_token(path: str, query: str) -> str | None:
+    """Token admin dari rute broadcast, atau None kalau bukan rute itu.
+
+    Dua bentuk: path langsung /admin/<64-hex>/broadcast, dan — lewat rewrite
+    Vercel — /api/index.py?admin_token=<token>&broadcast=1.
+    """
+    parts = path.split("/")
+    if (
+        len(parts) == 4
+        and parts[1] == "admin"
+        and parts[3] == "broadcast"
+        and len(parts[2]) == 64
+        and all(c in "0123456789abcdef" for c in parts[2])
+    ):
+        return parts[2]
+    if path == "/api/index.py":
+        vals = parse_qs(query)
+        if (vals.get("broadcast") or [""])[0] == "1":
+            toks = vals.get("admin_token") or []
+            if toks and len(toks[0]) == 64 and all(
+                c in "0123456789abcdef" for c in toks[0]
+            ):
+                return toks[0]
+    return None
+
+
+async def _broadcast_ensure_table() -> None:
+    """Tabel idempotensi broadcast (juga dibuat di init_db_pg; ini pengaman
+    cold start — pola yang sama dengan tabel admin_login_attempts)."""
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "CREATE TABLE IF NOT EXISTS broadcasts ("
+            "send_id TEXT PRIMARY KEY, "
+            "sent_at TIMESTAMPTZ NOT NULL DEFAULT now(), "
+            "total INTEGER NOT NULL DEFAULT 0, "
+            "sent INTEGER NOT NULL DEFAULT 0, "
+            "failed INTEGER NOT NULL DEFAULT 0, "
+            "status TEXT NOT NULL DEFAULT 'sending', "
+            "failures JSONB NOT NULL DEFAULT '[]'::jsonb)"
+        )
+
+
+def _broadcast_result(row: dict[str, Any], *, duplicate: bool) -> dict[str, Any]:
+    """Hasil broadcast dari satu baris tabel `broadcasts`."""
+    failures = row.get("failures") or []
+    if isinstance(failures, str):
+        failures = json.loads(failures)
+    return {
+        "ok": True,
+        "send_id": row["send_id"],
+        "total": int(row["total"]),
+        "sent": int(row["sent"]),
+        "failed": int(row["failed"]),
+        "failures": list(failures),
+        "duplicate": duplicate,
+    }
+
+
+async def _broadcast_send(
+    send_id: str, message: str, parse_mode: str
+) -> dict[str, Any]:
+    """Kirim satu pesan ke semua user; send_id yang sama tidak pernah
+    dikirim dua kali. Klaim send_id dulu (INSERT ... ON CONFLICT DO NOTHING),
+    baru kirim — jadi dua request bersamaan pun hanya satu yang mengirim."""
+    await _broadcast_ensure_table()
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        claimed = await conn.fetchrow(
+            "INSERT INTO broadcasts (send_id) VALUES ($1) "
+            "ON CONFLICT (send_id) DO NOTHING RETURNING send_id",
+            send_id,
+        )
+        if claimed is None:
+            row = await conn.fetchrow(
+                "SELECT send_id, total, sent, failed, status, failures, sent_at "
+                "FROM broadcasts WHERE send_id = $1",
+                send_id,
+            )
+            assert row is not None  # baru saja diklaim request lain
+            row = dict(row)
+            if row["status"] == "sending":
+                # Klaim basi (>10 menit, mis. instance mati di tengah kirim):
+                # hapus dan klaim ulang supaya broadcast bisa dicoba lagi.
+                age = datetime.now(timezone.utc) - row["sent_at"]
+                if age.total_seconds() > _BROADCAST_STALE_MINUTES * 60:
+                    await conn.execute(
+                        "DELETE FROM broadcasts WHERE send_id = $1", send_id
+                    )
+                    claimed = await conn.fetchrow(
+                        "INSERT INTO broadcasts (send_id) VALUES ($1) "
+                        "RETURNING send_id",
+                        send_id,
+                    )
+                    assert claimed is not None
+                else:
+                    return {**_broadcast_result(row, duplicate=True),
+                            "status": "sending"}
+            else:
+                return _broadcast_result(row, duplicate=True)
+    # Kami pemilik klaim ini: baca semua user, kirim satu per satu.
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
+    application = await _get_application()
+    sent = 0
+    failed = 0
+    failures: list[dict[str, Any]] = []
+    for row in rows:
+        user_id = int(row["user_id"])
+        try:
+            await application.bot.send_message(
+                chat_id=user_id, text=message, parse_mode=parse_mode
+            )
+            sent += 1
+        except Exception as exc:  # noqa: BLE001 - satu user gagal != batal
+            failed += 1
+            failures.append({"user_id": user_id, "error": str(exc)[:200]})
+        # Progres dicatat per user supaya klaim basi tidak buta total.
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE broadcasts SET sent = $1, failed = $2 "
+                "WHERE send_id = $3",
+                sent,
+                failed,
+                send_id,
+            )
+        await asyncio.sleep(_BROADCAST_SEND_DELAY_SECONDS)
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "UPDATE broadcasts SET total = $1, sent = $2, failed = $3, "
+            "status = 'done', failures = $4::jsonb WHERE send_id = $5 "
+            "RETURNING send_id, total, sent, failed, failures",
+            len(rows),
+            sent,
+            failed,
+            json.dumps(failures),
+            send_id,
+        )
+    assert row is not None
+    return _broadcast_result(dict(row), duplicate=False)
+
+
 # SkyBOT Mint live stylesheet (verified 2026-12-02).
 # Original Syne / Plus Jakarta Sans / IBM Plex Mono Latin WOFF2 faces are
 # embedded as data URLs: no remote fonts, images, scripts or stylesheets.
@@ -559,6 +717,48 @@ class handler(BaseHTTPRequestHandler):
                 return
             self._send_html(401, _admin_login_html(admin_path, error=True))
 
+    def _handle_admin_broadcast(self, raw: bytes) -> None:
+        """POST /admin/<token>/broadcast: kirim satu pesan ke semua user.
+
+        Body JSON: {"send_id": str, "message": str, "parse_mode": "HTML"}.
+        send_id yang sama -> kembalikan hasil lama tanpa kirim ulang.
+        """
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"ok": False, "error": "invalid json"})
+            return
+        if not isinstance(data, dict):
+            self._send_json(400, {"ok": False, "error": "invalid body"})
+            return
+        send_id = data.get("send_id")
+        message = data.get("message")
+        parse_mode = data.get("parse_mode", "HTML")
+        if (
+            not isinstance(send_id, str)
+            or not send_id
+            or len(send_id) > _BROADCAST_MAX_SEND_ID_LEN
+        ):
+            self._send_json(400, {"ok": False, "error": "invalid send_id"})
+            return
+        if (
+            not isinstance(message, str)
+            or not message
+            or len(message) > bot_module.TELEGRAM_MAX_MESSAGE_LEN
+        ):
+            self._send_json(400, {"ok": False, "error": "invalid message"})
+            return
+        if parse_mode != "HTML":
+            self._send_json(400, {"ok": False, "error": "invalid parse_mode"})
+            return
+        try:
+            result = _run(_broadcast_send(send_id, message, parse_mode))
+        except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
+            bot_module.logger.exception("Gagal broadcast admin")
+            self._send_json(500, {"ok": False, "error": "internal error"})
+            return
+        self._send_json(200, result)
+
     def _handle_shopee_go(self, query: str, path: str = "") -> None:
         """Redirect pendek /shopee-link<N>/<kode> (dan fallback HMAC lama).
 
@@ -638,6 +838,10 @@ class handler(BaseHTTPRequestHandler):
         ):
             self._handle_shopee_go(split.query, path)
             return
+        # Broadcast hanya lewat POST; GET ke rute broadcast -> 404.
+        if _admin_broadcast_token(path, split.query) is not None:
+            self._send_json(404, {"ok": False, "error": "not found"})
+            return
         # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
         token = _admin_request_token(path, split.query)
         if token is not None:
@@ -663,6 +867,16 @@ class handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length > 0 else b""
         split = urlsplit(self.path)
         path = self._route_path(self.path)
+
+        # Broadcast admin: hanya POST ke /admin/<token>/broadcast, dicek
+        # SEBELUM login admin (rute ini juga membawa token di path/query).
+        broadcast_token = _admin_broadcast_token(path, split.query)
+        if broadcast_token is not None:
+            if _admin_path_token_valid(broadcast_token):
+                self._handle_admin_broadcast(raw)
+            else:
+                self._send_json(404, {"ok": False, "error": "not found"})
+            return
 
         # Login admin: hanya di path rahasia, hanya lewat POST body form.
         token = _admin_request_token(path, split.query)

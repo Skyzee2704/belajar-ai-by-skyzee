@@ -241,6 +241,28 @@ MAX_SEARCH_RESULTS = 25
 CATEGORY_PAGE_SIZE = 6
 
 # ---------------------------------------------------------------------------
+# Broadcast sekali-kirim (Sky, 5 Des 2026)
+# ---------------------------------------------------------------------------
+# Pesan follow X/Threads yang SUDAH di-approve Sky kata per kata (5 Des 2026
+# ~21:22 WITA). Username ditampilkan sebagai link HTML yang bisa diklik.
+# Dikirim SEKALI ke semua user lewat endpoint POST /admin/<token>/broadcast
+# di api/index.py (idempotensi via tabel `broadcasts` + send_id).
+BROADCAST_SOCIAL_MESSAGE_HTML = (
+    "Hai! \U0001f44b Makasih udah pakai bot Belajar AI \U0001f64f\n\n"
+    "Kalau berkenan, bantu support aku dengan follow akun X dan Threads aku yaa, "
+    "biar nggak ketinggalan update terbaru:\n\n"
+    "\U0001d54f X: <a href=\"https://x.com/SkyzeeReal\">@SkyzeeReal</a>\n"
+    "\U0001f9f5 Threads: <a href=\"https://www.threads.net/@rizianazubistra\">"
+    "@rizianazubistra</a>\n\n"
+    "Makasih banyak! \u2728"
+)
+
+
+def build_broadcast_social_message() -> str:
+    """Teks broadcast follow X/Threads (HTML, parse_mode=HTML)."""
+    return BROADCAST_SOCIAL_MESSAGE_HTML
+
+# ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 
@@ -391,6 +413,15 @@ CREATE TABLE IF NOT EXISTS quiz_answers (
                 answer TEXT NOT NULL,
                 correct INTEGER NOT NULL,
                 answered_at TIMESTAMPTZ NOT NULL
+            );
+CREATE TABLE IF NOT EXISTS broadcasts (
+                send_id TEXT PRIMARY KEY,
+                sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                total INTEGER NOT NULL DEFAULT 0,
+                sent INTEGER NOT NULL DEFAULT 0,
+                failed INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'sending',
+                failures JSONB NOT NULL DEFAULT '[]'::jsonb
             );
             """
         )

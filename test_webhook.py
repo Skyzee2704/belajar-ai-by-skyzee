@@ -21,6 +21,13 @@ Jalankan:  venv/bin/python test_webhook.py
    - POST password salah 5x dari 1 IP -> percobaan ke-6 kena 429 (lockout)
    - GET /admin/<token-tes> cookie sesi valid (diturunkan dari digest)
      -> 200 daftar user
+   - Broadcast admin (Sky, 5 Des 2026): teks follow X/Threads persis yang
+     di-approve; POST /admin/<token>/broadcast token salah / GET -> 404;
+     send_id sama 2x -> kirim sekali saja (hasil lama dikembalikan);
+     rewrite /api/index.py?admin_token=..&broadcast=1 jalan; 1 user gagal
+     -> yang lain tetap terkirim + tercatat di failures; body tidak
+     valid (pesan kosong/kepanjangan, parse_mode bukan HTML, JSON rusak)
+     -> 400 tanpa ada pesan terkirim
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -111,6 +118,36 @@ async def _cleanup_admin_ip(ip: str) -> None:
     pool = await bot.get_pool()
     async with pool.acquire() as conn:
         await conn.execute("DELETE FROM admin_login_attempts WHERE ip = $1", ip)
+
+
+async def _seed_broadcast_users(user_ids: list[int]) -> None:
+    """Sisipkan user palsu ke tabel `users` untuk uji broadcast."""
+    await bot.init_db_pg()
+    pool = await bot.get_pool()
+    async with pool.acquire() as conn:
+        for uid in user_ids:
+            await conn.execute(
+                "INSERT INTO users (user_id, username, unlocked_at, "
+                "unlock_expires_at) VALUES ($1, $2, now(), "
+                "now() + interval '1 hour') "
+                "ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username",
+                uid,
+                f"bcast{uid}",
+            )
+
+
+async def _broadcast_user_count() -> int:
+    pool = await bot.get_pool()
+    async with pool.acquire() as conn:
+        return await conn.fetchval("SELECT count(*) FROM users")
+
+
+async def _cleanup_broadcast(send_id: str, user_ids: list[int]) -> None:
+    pool = await bot.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM broadcasts WHERE send_id = $1", send_id)
+        for uid in user_ids:
+            await conn.execute("DELETE FROM users WHERE user_id = $1", uid)
 
 
 def _make_sample_repos() -> list[dict[str, Any]]:
@@ -722,6 +759,165 @@ class WebhookTest(unittest.TestCase):
             self.assertNotIn(TEST_ADMIN_TOKEN, body)
         finally:
             webhook._run(_cleanup_user(555444333))
+
+    # --- Broadcast sekali-kirim (Sky, 5 Des 2026) ---
+    _BROADCAST_USERS = [111222333, 222333444, 333444555]
+
+    def _broadcast_body(self, send_id, **overrides):
+        body = {
+            "send_id": send_id,
+            "message": bot.build_broadcast_social_message(),
+            "parse_mode": "HTML",
+        }
+        body.update(overrides)
+        return body
+
+    def _send_count(self):
+        """Jumlah pesan Telegram terkirim (mock ExtBot.send_message)."""
+        return ExtBot.send_message.await_count
+
+    def test_broadcast_social_message_matches_approved_text(self):
+        """Teks broadcast = persis yang di-approve Sky, username berupa link."""
+        self.assertEqual(
+            bot.build_broadcast_social_message(),
+            "Hai! \U0001f44b Makasih udah pakai bot Belajar AI \U0001f64f\n\n"
+            "Kalau berkenan, bantu support aku dengan follow akun X dan Threads "
+            "aku yaa, biar nggak ketinggalan update terbaru:\n\n"
+            "\U0001d54f X: <a href=\"https://x.com/SkyzeeReal\">@SkyzeeReal</a>\n"
+            "\U0001f9f5 Threads: <a href=\"https://www.threads.net/"
+            "@rizianazubistra\">@rizianazubistra</a>\n\n"
+            "Makasih banyak! \u2728",
+        )
+        self.assertLessEqual(
+            len(bot.build_broadcast_social_message()),
+            bot.TELEGRAM_MAX_MESSAGE_LEN,
+        )
+
+    def test_broadcast_wrong_token_404(self):
+        before = self._send_count()
+        status, data = self._req(
+            "POST",
+            "/admin/" + "b" * 64 + "/broadcast",
+            self._broadcast_body("test-bcast-wrong-token"),
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(self._send_count(), before)
+
+    def test_broadcast_get_404(self):
+        before = self._send_count()
+        status, _, _ = self._req_raw("GET", TEST_ADMIN_PATH + "/broadcast")
+        self.assertEqual(status, 404)
+        self.assertEqual(self._send_count(), before)
+
+    def test_broadcast_same_send_id_twice_sends_once(self):
+        """send_id sama -> kirim sekali saja, kedua kalinya kembalikan hasil lama."""
+        send_id = "test-bcast-once-20261205"
+        users = self._BROADCAST_USERS[:2]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before = self._send_count()
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("ok"))
+            self.assertEqual(data.get("send_id"), send_id)
+            self.assertEqual(data.get("total"), base)
+            self.assertEqual(data.get("sent"), base)
+            self.assertEqual(data.get("failed"), 0)
+            self.assertFalse(data.get("duplicate"))
+            self.assertEqual(self._send_count() - before, base)
+            # Kirim ulang send_id sama: tidak ada pesan baru.
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("duplicate"))
+            self.assertEqual(data.get("total"), base)
+            self.assertEqual(data.get("sent"), base)
+            self.assertEqual(self._send_count() - before, base)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_via_rewrite_query(self):
+        """Simulasi rewrite Vercel /admin/:token/broadcast ->
+        /api/index.py?admin_token=:token&broadcast=1."""
+        send_id = "test-bcast-rewrite-20261205"
+        users = self._BROADCAST_USERS[:1]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before = self._send_count()
+            status, data = self._req(
+                "POST",
+                f"/api/index.py?admin_token={TEST_ADMIN_TOKEN}&broadcast=1",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("ok"))
+            self.assertEqual(data.get("sent"), base)
+            self.assertEqual(self._send_count() - before, base)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_failed_user_continues_and_recorded(self):
+        """Satu user gagal (bot di-block) -> yang lain tetap terkirim + tercatat."""
+        send_id = "test-bcast-fail-20261205"
+        users = self._BROADCAST_USERS
+        fail_user = users[1]
+        outer_send = ExtBot.send_message
+
+        async def _flaky(*args, **kwargs):
+            chat_id = kwargs.get("chat_id") or (args[0] if args else None)
+            if chat_id == fail_user:
+                raise Exception("Forbidden: bot was blocked by the user")
+            return await outer_send(*args, **kwargs)
+
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before = self._send_count()
+            with patch.object(ExtBot, "send_message", _flaky):
+                status, data = self._req(
+                    "POST", TEST_ADMIN_PATH + "/broadcast",
+                    self._broadcast_body(send_id),
+                )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("ok"))
+            self.assertEqual(data.get("total"), base)
+            self.assertEqual(data.get("sent"), base - 1)
+            self.assertEqual(data.get("failed"), 1)
+            self.assertEqual(len(data.get("failures", [])), 1)
+            self.assertEqual(data["failures"][0]["user_id"], fail_user)
+            self.assertIn("blocked", data["failures"][0]["error"])
+            self.assertEqual(self._send_count() - before, base - 1)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_invalid_body_400(self):
+        """Body tidak valid -> 400 dan TIDAK ada pesan terkirim."""
+        before = self._send_count()
+        cases = [
+            self._broadcast_body("test-bcast-bad-1", message=""),
+            self._broadcast_body("test-bcast-bad-2", message="x" * 4097),
+            self._broadcast_body("test-bcast-bad-3", parse_mode="Markdown"),
+            {"message": bot.build_broadcast_social_message()},
+            {"send_id": "test-bcast-bad-5"},
+        ]
+        for body in cases:
+            status, _ = self._req("POST", TEST_ADMIN_PATH + "/broadcast", body)
+            self.assertEqual(status, 400, body)
+        self.assertEqual(self._send_count(), before)
+
+    def test_broadcast_invalid_json_400(self):
+        status, _, _ = self._req_raw(
+            "POST", TEST_ADMIN_PATH + "/broadcast", "{bukan json",
+            {"Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
 
 
 class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):

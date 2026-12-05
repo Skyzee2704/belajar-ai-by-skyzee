@@ -33,7 +33,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode, urlparse
+from urllib.parse import quote, urlencode, urlparse
 
 import asyncpg
 from dotenv import load_dotenv
@@ -423,6 +423,15 @@ CREATE TABLE IF NOT EXISTS broadcasts (
                 status TEXT NOT NULL DEFAULT 'sending',
                 failures JSONB NOT NULL DEFAULT '[]'::jsonb
             );
+CREATE TABLE IF NOT EXISTS repo_events (
+                id SERIAL PRIMARY KEY,
+                repo_name TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                user_id BIGINT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+CREATE INDEX IF NOT EXISTS repo_events_ranking
+            ON repo_events (repo_name, event_type, created_at);
             """
         )
         # Migrasi tabel lama (Neon sudah punya quiz_state tanpa kolom ini):
@@ -693,6 +702,45 @@ async def record_shopee_click(user_id: int, link_url: str) -> None:
         await conn.execute(
             "INSERT INTO shopee_clicks (user_id, link_url, clicked_at) "
             "VALUES ($1, $2, clock_timestamp())", user_id, link_url,
+        )
+
+
+def skill_redirect_url(name: str) -> str:
+    """URL redirect bot untuk sebuah repo (analitik klik, Sky 5 Des 2026).
+
+    Semua link repo di pesan bot memakai URL ini; GET /r/<nama> mencatat
+    1 click event lalu 302 ke URL asli entri. Label tautan tetap mengikuti
+    host URL asli (GitHub / Google Drive / Link).
+    """
+    return f"{APP_BASE_URL}/r/{quote(name, safe='')}"
+
+
+def find_repo_by_name(name: str) -> dict[str, Any] | None:
+    """Entri katalog berdasarkan `name` (case-insensitive), atau None."""
+    needle = (name or "").strip().lower()
+    if not needle:
+        return None
+    for item in REPO_INDEX:
+        if item["name"].lower() == needle:
+            return item
+    return None
+
+
+async def record_repo_event(
+    repo_name: str, event_type: str, user_id: int | None = None
+) -> None:
+    """Catat 1 event analitik repo ('view'/'click') di tabel repo_events.
+
+    Click dari redirect tidak kenal user (GET polos dari client Telegram)
+    jadi user_id boleh None; view dari /skill selalu membawa user_id.
+    """
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO repo_events (repo_name, event_type, user_id) "
+            "VALUES ($1, $2, $3)",
+            repo_name, event_type, user_id,
         )
 
 
@@ -1241,7 +1289,9 @@ def _format_skill_link_line(
         if short_desc:
             lines.append(html.escape(short_desc))
     if url:
-        lines.append(f'<a href="{html.escape(url)}">{_link_label(url)}</a>')
+        lines.append(
+            f'<a href="{html.escape(skill_redirect_url(name))}">{_link_label(url)}</a>'
+        )
     return "\n".join(lines)
 
 
@@ -1856,11 +1906,23 @@ async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             if examples:
                 attr += f" (contoh: {examples})"
             lines.append(attr)
-        lines.append(f"\n{_link_label(item['url'])}: {html.escape(item['url'])}")
+        lines.append(
+            f"\n<a href=\"{html.escape(skill_redirect_url(item['name']))}\">"
+            f"{_link_label(item['url'])}</a>"
+        )
         text = "\n".join(lines)
         await message.reply_text(
             text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
         )
+        # View dicatat SETELAH balasan terkirim (tanpa latency buat user);
+        # gagal mencatat tidak boleh merusak balasan yang sudah terkirim.
+        try:
+            user = update.effective_user
+            await record_repo_event(
+                item["name"], "view", user.id if user else None
+            )
+        except Exception:  # noqa: BLE001 - analitik tidak boleh merusak balasan
+            logger.exception("Gagal mencatat view repo %s", item["name"])
         return
 
     text = build_search_results_text(query_text, matches)

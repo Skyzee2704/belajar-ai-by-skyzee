@@ -36,6 +36,12 @@ Jalankan:  venv/bin/python test_webhook.py
      send_photo dengan caption; POST form + URL gambar -> send_photo
      dengan URL; caption >1024 dengan gambar / pesan kosong / file bukan
      gambar / token salah -> 400/404 tanpa ada yang terkirim
+   - Analitik repo (Sky, 5 Des 2026): GET /r/<nama> -> 302 ke URL asli +
+     1 click tercatat (rewrite ?r= juga jalan); repo tidak dikenal -> 404;
+     /skill detail -> 1 view tercatat setelah balasan terkirim (gagal
+     mencatat tidak merusak balasan); semua link repo memakai redirect
+     /r/<nama> dengan label tetap GitHub/Drive/Link; halaman admin memuat
+     seksi Repo Terpopuler (top 20 all-time + top 10 7 hari, agregat saja)
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -1159,6 +1165,120 @@ class WebhookTest(unittest.TestCase):
         finally:
             webhook._run(_cleanup_broadcast(send_id, users))
 
+    # --- Analitik repo: views + klik (Sky, 5 Des 2026) ---
+    def _repo_events(self, repo_name=None):
+        async def fetch():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                if repo_name is None:
+                    return await conn.fetch(
+                        "SELECT repo_name, event_type, user_id, created_at "
+                        "FROM repo_events"
+                    )
+                return await conn.fetch(
+                    "SELECT repo_name, event_type, user_id, created_at "
+                    "FROM repo_events WHERE repo_name = $1",
+                    repo_name,
+                )
+
+        return webhook._run(fetch())
+
+    def _cleanup_repo_events(self, *repo_names):
+        async def cleanup():
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "DELETE FROM repo_events WHERE repo_name = ANY($1)",
+                    list(repo_names),
+                )
+
+        webhook._run(cleanup())
+
+    def test_repo_redirect_known_records_click_then_302(self):
+        """GET /r/<nama> -> 302 ke URL asli + 1 click tercatat (user_id kosong);
+        rewrite /api/index.py?r=<nama> juga jalan."""
+        self._repo_events()
+        try:
+            self._cleanup_repo_events("penthera")
+            with patch.object(webhook, "_get_application", AsyncMock(side_effect=AssertionError("unexpected Telegram init"))):
+                status, headers, body = self._req_raw("GET", "/r/penthera")
+            self.assertEqual(status, 302)
+            self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
+            self.assertEqual(headers.get("cache-control"), "no-store")
+            self.assertEqual(headers.get("referrer-policy"), "no-referrer")
+            self.assertEqual(body, "")
+            events = self._repo_events("penthera")
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["event_type"], "click")
+            self.assertIsNone(events[0]["user_id"])
+            # Rewrite Vercel: /r/:name -> /api/index.py?r=:name
+            status, headers, _ = self._req_raw("GET", "/api/index.py?r=penthera")
+            self.assertEqual(status, 302)
+            self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
+            self.assertEqual(len(self._repo_events("penthera")), 2)
+        finally:
+            self._cleanup_repo_events("penthera")
+
+    def test_repo_redirect_unknown_404(self):
+        """Repo tidak dikenal -> 404 tanpa redirect, tanpa event tercatat."""
+        self._repo_events()
+        with patch.object(bot, "record_repo_event", AsyncMock()) as record:
+            for path in (
+                "/r/tidak-ada-repo-xyz",
+                "/r/",
+                "/api/index.py?r=tidak-ada-repo-xyz",
+                "/api/index.py?r=",
+            ):
+                with self.subTest(path=path):
+                    status, headers, body = self._req_raw("GET", path)
+                    self.assertEqual(status, 404)
+                    self.assertNotIn("location", headers)
+                    self.assertEqual(body, "not found")
+            record.assert_not_awaited()
+        self.assertEqual(len(self._repo_events("tidak-ada-repo-xyz")), 0)
+
+    def test_admin_page_shows_top_repos(self):
+        """Halaman admin memuat seksi Repo Terpopuler: top 20 sepanjang waktu
+        + top 10 dalam 7 hari terakhir, agregat saja."""
+        self._repo_events()
+        try:
+            for _ in range(5):
+                webhook._run(bot.record_repo_event("penthera", "click"))
+            for _ in range(2):
+                webhook._run(bot.record_repo_event("penthera", "view", FAKE_USER))
+            webhook._run(bot.record_repo_event("hack-skills", "click"))
+
+            async def _seed_old():
+                pool = await bot.get_pool()
+                async with pool.acquire() as conn:
+                    await conn.execute(
+                        "INSERT INTO repo_events (repo_name, event_type, user_id, created_at) "
+                        "SELECT 'old-repo', 'click', NULL, now() - interval '10 days' "
+                        "FROM generate_series(1, 9)"
+                    )
+
+            webhook._run(_seed_old())
+            cookie = webhook._admin_session_value()
+            status, _, body = self._req_raw(
+                "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+            )
+            self.assertEqual(status, 200, body[:200])
+            self.assertIn("Repo Terpopuler", body)
+            self.assertIn("Sepanjang waktu (top 20)", body)
+            self.assertIn("7 hari terakhir (top 10)", body)
+            # All-time: old-repo (9 klik) di atas penthera (5 klik).
+            self.assertLess(body.index("old-repo"), body.index("penthera"))
+            self.assertIn('<td class="mono">penthera</td><td>5</td><td>2</td>', body)
+            self.assertIn('<td class="mono">hack-skills</td><td>1</td><td>0</td>', body)
+            # old-repo hanya di tabel all-time, bukan di tabel 7 hari;
+            # penthera ada di kedua tabel.
+            self.assertEqual(body.count("old-repo"), 1)
+            self.assertEqual(body.count("penthera"), 2)
+            self.assertNotIn(TEST_ADMIN_TOKEN, body)
+        finally:
+            self._cleanup_repo_events("penthera", "hack-skills", "old-repo")
+
 
 class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -1205,7 +1325,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(edit_kwargs["chat_id"], BUTTON_USER)
         self.assertEqual(edit_kwargs["message_id"], 777)
         reply_text = edit_kwargs["text"]
-        self.assertIn("https://github.com/danoszz/penthera", reply_text)
+        self.assertIn(bot.skill_redirect_url("penthera"), reply_text)
+        self.assertIn("🔗 GitHub", reply_text)
         self.assertIn("penthera", reply_text)
         self.assertIn("/skill", reply_text)
         self.assertLessEqual(len(reply_text), bot.TELEGRAM_MAX_MESSAGE_LEN)
@@ -1265,7 +1386,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             "bugbountyrules",
         ):
             self.assertIn(name, text)
-        self.assertIn("https://github.com/elementalsouls/Claude-BugHunter", text)
+        self.assertIn(bot.skill_redirect_url("Claude-BugHunter"), text)
+        self.assertIn("🔗 GitHub", text)
         self.assertLessEqual(len(text), bot.TELEGRAM_MAX_MESSAGE_LEN)
         self.assertNotIn("cat:bug-bounty:1", cb)
         self.assertNotIn("cat:bug-bounty:-1", cb)
@@ -1519,23 +1641,20 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         tool_text, _ = bot.build_category_skills_page("tool", bot.REPO_INDEX, 0)
         self.assertIn("penthera", tool_text)
-        self.assertIn("https://github.com/danoszz/penthera", tool_text)
+        self.assertIn(bot.skill_redirect_url("penthera"), tool_text)
         self.assertIn("autoclip", tool_text)
-        self.assertIn("https://github.com/zhouxiaoka/autoclip", tool_text)
+        self.assertIn(bot.skill_redirect_url("autoclip"), tool_text)
         self.assertIn("google-one-multiline", tool_text)
-        self.assertIn("https://github.com/florianjsun/google-one-multiline", tool_text)
+        self.assertIn(bot.skill_redirect_url("google-one-multiline"), tool_text)
         self.assertIn("google-ai-pro", tool_text)
-        self.assertIn(
-            "https://drive.google.com/file/d/1_RfrkS_jLr3KbH-l1Ggti6Hft-I4Tb3W/view",
-            tool_text,
-        )
+        self.assertIn(bot.skill_redirect_url("google-ai-pro"), tool_text)
         # Label tautan mengikuti host: file Drive -> Google Drive,
         # entri GitHub (penthera) tetap berlabel GitHub.
         self.assertIn("🔗 Google Drive", tool_text)
         self.assertIn("🔗 GitHub", tool_text)
         anim_text, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
         self.assertIn("claude-shorts-skills", anim_text)
-        self.assertIn("https://github.com/fahniazz/claude-shorts-skills", anim_text)
+        self.assertIn(bot.skill_redirect_url("claude-shorts-skills"), anim_text)
 
     async def test_tutorials_menu_gate_list_detail_and_back(self):
         """Menu Tutorial: user terkunci -> kuis; unlock -> daftar 2 tutorial
@@ -1619,7 +1738,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         await bot.cmd_skill(upd1, ctx1)
         upd1.effective_message.reply_text.assert_awaited_once()
         detail = upd1.effective_message.reply_text.call_args.args[0]
-        for value in ("penthera", "danoszz", "Tool", "https://github.com/danoszz/penthera"):
+        for value in ("penthera", "danoszz", "Tool", bot.skill_redirect_url("penthera"), "🔗 GitHub"):
             self.assertIn(value, detail)
 
         # Beberapa cocok -> daftar hasil sebagai link
@@ -1629,7 +1748,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         await bot.cmd_skill(upd2, ctx2)
         multi = upd2.effective_message.reply_text.call_args.args[0]
         self.assertIn("Claude-BugHunter", multi)
-        self.assertIn("https://github.com/elementalsouls/Claude-BugHunter", multi)
+        self.assertIn(bot.skill_redirect_url("Claude-BugHunter"), multi)
+        self.assertIn("🔗 GitHub", multi)
         self.assertLessEqual(len(multi), bot.TELEGRAM_MAX_MESSAGE_LEN)
 
         # Tidak cocok -> pesan tidak ditemukan
@@ -1667,11 +1787,12 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         for value in (
             "google-ai-pro",
             "Tool",
-            "https://drive.google.com/file/d/1_RfrkS_jLr3KbH-l1Ggti6Hft-I4Tb3W/view",
-            "🔗 Google Drive:",
+            bot.skill_redirect_url("google-ai-pro"),
+            "🔗 Google Drive",
         ):
             self.assertIn(value, detail)
         self.assertNotIn("GitHub", detail)
+        self.assertNotIn("drive.google.com", detail)
 
         # Hasil pencarian multi juga memakai label Drive
         results = bot.build_search_results_text(
@@ -1679,6 +1800,72 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("google-ai-pro", results)
         self.assertIn("🔗 Google Drive", results)
+
+    async def test_repo_links_use_redirect_with_same_labels(self):
+        """Semua link repo di pesan bot memakai redirect /r/<nama>, label
+        tetap mengikuti host URL asli (GitHub / Google Drive / Link)."""
+        repos = {item["name"]: item for item in bot.REPO_INDEX}
+        penthera = bot._format_skill_link_line(repos["penthera"])
+        self.assertIn(bot.skill_redirect_url("penthera"), penthera)
+        self.assertIn("🔗 GitHub", penthera)
+        self.assertNotIn("https://github.com/danoszz/penthera", penthera)
+        drive = bot._format_skill_link_line(repos["google-ai-pro"])
+        self.assertIn(bot.skill_redirect_url("google-ai-pro"), drive)
+        self.assertIn("🔗 Google Drive", drive)
+        self.assertNotIn("drive.google.com", drive)
+        self.assertEqual(
+            bot.skill_redirect_url("Claude-BugHunter"),
+            "https://sky-belajar-ai-bot.vercel.app/r/Claude-BugHunter",
+        )
+        self.assertIsNotNone(bot.find_repo_by_name("penthera"))
+        self.assertIsNotNone(bot.find_repo_by_name("PENTHERA"))
+        self.assertIsNone(bot.find_repo_by_name("tidak-ada-repo-xyz"))
+
+    async def test_skill_detail_records_view(self):
+        """/skill <nama> exact match -> kartu detail + 1 view tercatat
+        (SETELAH balasan terkirim); gagal mencatat tidak merusak balasan."""
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+
+        async def _clean():
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "DELETE FROM repo_events WHERE repo_name = 'penthera'"
+                )
+
+        async def _fetch():
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                return await conn.fetch(
+                    "SELECT event_type, user_id FROM repo_events "
+                    "WHERE repo_name = 'penthera'"
+                )
+
+        await _clean()
+        try:
+            ctx = _make_context()
+            ctx.args = ["penthera"]
+            upd = _make_message_update(BUTTON_USER, "/skill penthera")
+            await bot.cmd_skill(upd, ctx)
+            upd.effective_message.reply_text.assert_awaited_once()
+            detail = upd.effective_message.reply_text.call_args.args[0]
+            self.assertIn(bot.skill_redirect_url("penthera"), detail)
+            self.assertIn("🔗 GitHub", detail)
+            rows = await _fetch()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["event_type"], "view")
+            self.assertEqual(rows[0]["user_id"], BUTTON_USER)
+            # Gagal mencatat -> balasan tetap terkirim, tanpa event.
+            await _clean()
+            with patch.object(bot, "record_repo_event", AsyncMock(side_effect=RuntimeError("fixture"))):
+                ctx2 = _make_context()
+                ctx2.args = ["penthera"]
+                upd2 = _make_message_update(BUTTON_USER, "/skill penthera")
+                await bot.cmd_skill(upd2, ctx2)
+            upd2.effective_message.reply_text.assert_awaited_once()
+            self.assertEqual(len(await _fetch()), 0)
+        finally:
+            await _clean()
 
 
 class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):

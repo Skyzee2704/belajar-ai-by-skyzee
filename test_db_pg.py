@@ -66,7 +66,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         pool = await bot.get_pool()
         async with pool.acquire() as conn:
             self.assertEqual(await conn.fetchval("SELECT 1"), 1)
-            for table in ("users", "click_logs", "quiz_state", "quiz_answers", "shopee_clicks", "broadcasts"):
+            for table in ("users", "click_logs", "quiz_state", "quiz_answers", "shopee_clicks", "broadcasts", "repo_events"):
                 exists = await conn.fetchval(
                     "SELECT count(*) FROM information_schema.tables"
                     " WHERE table_schema = 'public' AND table_name = $1",

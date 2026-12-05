@@ -22,6 +22,11 @@ tidak pernah dikirim dua kali — tabel `broadcasts`). UI compose-nya ada di
 halaman admin (form multipart ke URL admin saat ini): textarea + toolbar
 format HTML Telegram + preview live + gambar opsional (file upload atau URL;
 pesan jadi caption, maks 1024 karakter; file maks 4 MB).
+
+GET /r/<nama-repo>: redirect analitik repo (Sky, 5 Des 2026) — catat 1 click
+event di tabel `repo_events` lalu 302 ke URL asli entri. Ranking repo
+terpopuler (top 20 sepanjang waktu + top 10 dalam 7 hari, agregat saja)
+tampil di halaman admin.
 """
 
 from __future__ import annotations
@@ -44,7 +49,7 @@ from email.policy import default as _email_policy_default
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse, urlsplit
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 from zoneinfo import ZoneInfo
 
 # bot.py ada di root project; api/ bukan package.
@@ -208,6 +213,50 @@ async def _fetch_admin_users() -> list[dict[str, Any]]:
             "FROM users ORDER BY unlocked_at DESC"
         )
     return [dict(r) for r in rows]
+
+
+async def _repo_events_ensure_table() -> None:
+    """Tabel analitik repo (juga dibuat di init_db_pg; pengaman cold start)."""
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "CREATE TABLE IF NOT EXISTS repo_events ("
+            "id SERIAL PRIMARY KEY, "
+            "repo_name TEXT NOT NULL, "
+            "event_type TEXT NOT NULL, "
+            "user_id BIGINT, "
+            "created_at TIMESTAMPTZ NOT NULL DEFAULT now()); "
+            "CREATE INDEX IF NOT EXISTS repo_events_ranking "
+            "ON repo_events (repo_name, event_type, created_at)"
+        )
+
+
+async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
+    """Ranking repo terpopuler (agregat saja — tanpa riwayat per user).
+
+    all: top 20 sepanjang waktu; week: top 10 dalam 7 hari terakhir.
+    """
+    await _repo_events_ensure_table()
+    pool = await bot_module.get_pool()
+    all_query = (
+        "SELECT repo_name, "
+        "COUNT(*) FILTER (WHERE event_type = 'click') AS clicks, "
+        "COUNT(*) FILTER (WHERE event_type = 'view') AS views "
+        "FROM repo_events GROUP BY repo_name "
+        "ORDER BY clicks DESC, views DESC, repo_name ASC LIMIT 20"
+    )
+    week_query = (
+        "SELECT repo_name, "
+        "COUNT(*) FILTER (WHERE event_type = 'click') AS clicks, "
+        "COUNT(*) FILTER (WHERE event_type = 'view') AS views "
+        "FROM repo_events WHERE created_at >= now() - interval '7 days' "
+        "GROUP BY repo_name "
+        "ORDER BY clicks DESC, views DESC, repo_name ASC LIMIT 10"
+    )
+    async with pool.acquire() as conn:
+        all_rows = await conn.fetch(all_query)
+        week_rows = await conn.fetch(week_query)
+    return {"all": [dict(r) for r in all_rows], "week": [dict(r) for r in week_rows]}
 
 
 async def _admin_ensure_attempts_table() -> None:
@@ -640,7 +689,7 @@ def _admin_time_wita(value: datetime | None) -> str:
     return f"{local:%d} {_ADMIN_MONTHS_ID[local.month - 1]} {local:%Y, %H:%M} WITA"
 
 
-def _admin_list_html(users: list[dict[str, Any]]) -> str:
+def _admin_list_html(users: list[dict[str, Any]], top_repos: dict[str, list[dict[str, Any]]] | None = None) -> str:
     now = datetime.now(timezone.utc)
     rows = []
     for u in users:
@@ -678,7 +727,8 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         '<th scope="col">Mulai</th><th scope="col">Berakhir</th>'
         '<th scope="col">Status</th></tr></thead><tbody>'
         + "".join(rows) + '</tbody></table></div></section>'
-        + _admin_broadcast_html(len(users)) + '</main>',
+        + _admin_broadcast_html(len(users))
+        + _admin_top_repos_html(top_repos) + '</main>',
     )
 
 
@@ -758,6 +808,48 @@ def _admin_broadcast_html(user_count: int) -> str:
         '</form>'
         '<script>' + _ADMIN_BROADCAST_JS + '</script>'
         '</section>'
+    )
+
+
+def _admin_top_repos_table(rows: list[dict[str, Any]], caption: str) -> str:
+    """Satu tabel ranking (peringkat, repo, klik, dibuka)."""
+    body_rows = []
+    for rank, row in enumerate(rows, start=1):
+        body_rows.append(
+            '<tr><td>{}</td><td class="mono">{}</td><td>{}</td><td>{}</td></tr>'.format(
+                rank,
+                html.escape(str(row["repo_name"])),
+                int(row["clicks"]),
+                int(row["views"]),
+            )
+        )
+    if not body_rows:
+        body_rows.append('<tr><td colspan="4" class="empty-state">Belum ada data.</td></tr>')
+    return (
+        '<div class="table-scroll" role="region" aria-label="'
+        + html.escape(caption) + '" tabindex="0">'
+        '<table>'
+        f'<caption>{html.escape(caption)}</caption>'
+        '<thead><tr><th scope="col">#</th><th scope="col">Repo</th>'
+        '<th scope="col">Klik</th><th scope="col">Dibuka</th></tr></thead><tbody>'
+        + "".join(body_rows) + '</tbody></table></div>'
+    )
+
+
+def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
+    """Seksi ranking repo terpopuler di halaman admin (agregat saja)."""
+    rows_all = (top or {}).get("all") or []
+    rows_week = (top or {}).get("week") or []
+    return (
+        '<section class="card" aria-labelledby="top-repos-title">'
+        '<h2 id="top-repos-title">📊 Repo Terpopuler</h2>'
+        '<p class="muted">Repo yang paling sering diklik dan dibuka user. '
+        'Hanya angka agregat per repo — tanpa riwayat klik per user.</p>'
+        '<h3>Sepanjang waktu (top 20)</h3>'
+        + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
+        + '<h3>7 hari terakhir (top 10)</h3>'
+        + _admin_top_repos_table(rows_week, "Top 10 dalam 7 hari terakhir")
+        + '</section>'
     )
 
 
@@ -879,7 +971,12 @@ class handler(BaseHTTPRequestHandler):
                     "</body></html>",
                 )
                 return
-            self._send_html(200, _admin_list_html(users))
+            try:
+                top_repos = _run(_fetch_top_repos())
+            except Exception:  # noqa: BLE001 - ranking gagal != halaman admin mati
+                bot_module.logger.exception("Gagal memuat ranking repo admin")
+                top_repos = None
+            self._send_html(200, _admin_list_html(users, top_repos))
         else:
             self._send_html(200, _admin_login_html(admin_path))
 
@@ -1134,6 +1231,37 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _handle_repo_go(self, query: str, path: str = "") -> None:
+        """Redirect /r/<nama-repo> (analitik klik, Sky 5 Des 2026).
+
+        Nama dicari di katalog; ketemu -> catat 1 click event -> 302 ke URL
+        asli entri. Tidak ketemu -> 404. Gagal mencatat TIDAK menghalangi
+        redirect (analitik tidak boleh merusak link).
+        """
+        params = parse_qs(query, keep_blank_values=True)
+        name = (params.get("r") or [None])[0]
+        if name is None and path.startswith("/r/"):
+            parts = path.strip("/").split("/")
+            if len(parts) == 2:
+                name = unquote(parts[1])
+        if not name:
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        item = bot_module.find_repo_by_name(name)
+        if item is None:
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        try:
+            _run(bot_module.record_repo_event(item["name"], "click"))
+        except Exception:  # noqa: BLE001 - gagal mencatat != link mati
+            bot_module.logger.exception("Gagal mencatat klik repo %s", item["name"])
+        self.send_response(302)
+        self.send_header("Location", item["url"])
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
@@ -1141,6 +1269,13 @@ class handler(BaseHTTPRequestHandler):
             path == "/api/index.py" and "go" in parse_qs(split.query, keep_blank_values=True)
         ):
             self._handle_shopee_go(split.query, path)
+            return
+        # Redirect analitik repo: /r/<nama> langsung atau rewrite Vercel
+        # /r/:name -> /api/index.py?r=:name.
+        if path.startswith("/r/") or path == "/r" or (
+            path == "/api/index.py" and "r" in parse_qs(split.query, keep_blank_values=True)
+        ):
+            self._handle_repo_go(split.query, path)
             return
         # Broadcast hanya lewat POST; GET ke rute broadcast -> 404.
         if _admin_broadcast_token(path, split.query) is not None:

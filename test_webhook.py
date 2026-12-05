@@ -3,7 +3,7 @@
 Jalankan:  venv/bin/python test_webhook.py
 
 1) WebhookTest (16 test HTTP lokal):
-   - GET / -> 200 health (catalog_repositories=61, catalog_categories=9)
+   - GET / -> 200 health (catalog_repositories=62, catalog_categories=9)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
    - POST /start palsu + secret benar -> 200 DAN baris quiz_state tercatat
@@ -31,7 +31,7 @@ Jalankan:  venv/bin/python test_webhook.py
    - Navigasi 1 bubble: semua perpindahan menu memakai edit_message_text, bukan reply_text baru
    - Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah gabung
      ke katalog baru — tidak ada lagi menu:repos
-   - Pure helpers: index repo lokal (61 repo / 9 kategori), batas 4096 char,
+   - Pure helpers: index repo lokal (62 repo / 9 kategori), batas 4096 char,
      menu utama 2 baris (termasuk tombol Tutorial) & command tanpa /tutorial & /cari
    - Menu Tutorial inline: gate kuis saat terkunci, daftar 2 tutorial,
      detail terisi (Muse) + placeholder (3B token) + Back (1 bubble)
@@ -352,8 +352,8 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog baru: 61 repo dalam 9 kategori (bukan 464 skill lama).
-        self.assertEqual(data.get("catalog_repositories"), 61)
+        # Katalog baru: 62 repo dalam 9 kategori (bukan 464 skill lama).
+        self.assertEqual(data.get("catalog_repositories"), 62)
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
@@ -1007,13 +1007,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("manim", sent)
 
     def test_helpers_repo_index_limit_and_removed_commands(self):
-        """Pure helpers: index repo lokal 61/9, tiap repo tepat 1x (gabung,
+        """Pure helpers: index repo lokal 62/9, tiap repo tepat 1x (gabung,
         jangan dobel), batas 4096 char, menu utama 2 baris (termasuk tombol
         Tutorial) & command tanpa /tutorial & /cari."""
-        # Index repo: 61 repo, 9 kategori, jumlah per kategori cocok
-        self.assertEqual(len(bot.REPO_INDEX), 61)
+        # Index repo: 62 repo, 9 kategori, jumlah per kategori cocok
+        self.assertEqual(len(bot.REPO_INDEX), 62)
         self.assertEqual(len(bot.REPO_CATEGORIES), 9)
-        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 61)
+        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 62)
         names = [r["name"] for r in bot.REPO_INDEX]
         self.assertEqual(len(names), len(set(names)))
         # Repo Berguna lama sudah gabung ke katalog — tepat 1x, bukan dobel
@@ -1088,6 +1088,15 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("https://github.com/zhouxiaoka/autoclip", tool_text)
         self.assertIn("google-one-multiline", tool_text)
         self.assertIn("https://github.com/florianjsun/google-one-multiline", tool_text)
+        self.assertIn("google-ai-pro", tool_text)
+        self.assertIn(
+            "https://drive.google.com/file/d/1_RfrkS_jLr3KbH-l1Ggti6Hft-I4Tb3W/view",
+            tool_text,
+        )
+        # Label tautan mengikuti host: file Drive -> Google Drive,
+        # entri GitHub (penthera) tetap berlabel GitHub.
+        self.assertIn("🔗 Google Drive", tool_text)
+        self.assertIn("🔗 GitHub", tool_text)
         anim_text, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
         self.assertIn("claude-shorts-skills", anim_text)
         self.assertIn("https://github.com/fahniazz/claude-shorts-skills", anim_text)
@@ -1197,6 +1206,44 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             upd3.effective_message.reply_text.call_args.args[0],
         )
 
+    async def test_skill_google_ai_pro_drive_link_label(self):
+        """Entri file Drive (google-ai-pro): label tautan '🔗 Google Drive'
+        di halaman kategori, hasil pencarian, dan kartu detail /skill;
+        helper _link_label: Drive -> Google Drive, GitHub -> GitHub,
+        host lain -> Link."""
+        self.assertEqual(
+            bot._link_label("https://drive.google.com/file/d/xyz/view"),
+            "🔗 Google Drive",
+        )
+        self.assertEqual(
+            bot._link_label("https://github.com/danoszz/penthera"), "🔗 GitHub"
+        )
+        self.assertEqual(bot._link_label("https://example.com/x"), "🔗 Link")
+
+        # /skill google-ai-pro -> kartu detail exact match, label Drive
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+        ctx = _make_context()
+        ctx.args = ["google-ai-pro"]
+        upd = _make_message_update(BUTTON_USER, "/skill google-ai-pro")
+        await bot.cmd_skill(upd, ctx)
+        upd.effective_message.reply_text.assert_awaited_once()
+        detail = upd.effective_message.reply_text.call_args.args[0]
+        for value in (
+            "google-ai-pro",
+            "Tool",
+            "https://drive.google.com/file/d/1_RfrkS_jLr3KbH-l1Ggti6Hft-I4Tb3W/view",
+            "🔗 Google Drive:",
+        ):
+            self.assertIn(value, detail)
+        self.assertNotIn("GitHub", detail)
+
+        # Hasil pencarian multi juga memakai label Drive
+        results = bot.build_search_results_text(
+            "google-ai", bot.search_skills(bot.REPO_INDEX, "google-ai")
+        )
+        self.assertIn("google-ai-pro", results)
+        self.assertIn("🔗 Google Drive", results)
+
 
 class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
     async def test_post_init_registers_exact_commands(self):
@@ -1227,14 +1274,14 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(webhook._application)
         app.shutdown.assert_awaited_once()
 
-    async def test_catalog_loads_61_repos_9_categories_locally(self):
-        """Katalog baru dimuat lokal (tanpa fetch): 61 repo, 9 kategori, jumlah cocok."""
+    async def test_catalog_loads_62_repos_9_categories_locally(self):
+        """Katalog baru dimuat lokal (tanpa fetch): 62 repo, 9 kategori, jumlah cocok."""
         repos, is_fallback = await bot.load_skill_index()
-        self.assertEqual(len(repos), 61)
+        self.assertEqual(len(repos), 62)
         self.assertFalse(is_fallback)
         categories, _ = await bot.load_categories()
         self.assertEqual(len(categories), 9)
-        self.assertEqual(sum(c["count"] for c in categories), 61)
+        self.assertEqual(sum(c["count"] for c in categories), 62)
         page, _ = bot.build_category_skills_page("bug-bounty", repos, 0)
         for name in (
             "Claude-BugHunter",

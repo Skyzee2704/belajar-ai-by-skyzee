@@ -1,6 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 61 repo GitHub (9 kategori, link +
+Bot ini menyediakan akses ke katalog 62 repo GitHub (9 kategori, link +
 deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
 GATING SHOPEE:
@@ -71,7 +71,7 @@ SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 61 repo.
+# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 62 repo.
 # File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
 # dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
 REPOS_CATALOG = json.loads(
@@ -156,7 +156,7 @@ if not SHOPEE_LINKS:
 
 # ---------------------------------------------------------------------------
 # Katalog repo (link-only) — sumber: original-repos-catalog.json.
-# 9 kategori, 61 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
+# 9 kategori, 62 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
 # Design / Dokumen / Marketing / Development berisi repo/skill ORIGINAL orang
 # lain (bukan repo Sky); kategori Make Fun berisi repo make.fun milik Sky
 # sendiri yang masih ada. Bot TIDAK mengambil isi repo — hanya menampilkan
@@ -180,7 +180,7 @@ def _category_slug(name: str) -> str:
 
 
 def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Bangun mapping kategori + index datar 61 repo dari REPOS_CATALOG."""
+    """Bangun mapping kategori + index datar 62 repo dari REPOS_CATALOG."""
     categories: dict[str, dict[str, Any]] = {}
     flat: list[dict[str, Any]] = []
     for cat in REPOS_CATALOG.get("categories", []):
@@ -960,7 +960,7 @@ async def load_categories() -> tuple[list[dict[str, Any]], bool]:
 
 
 async def load_skill_index() -> tuple[list[dict[str, Any]], bool]:
-    """Index repo = 61 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
+    """Index repo = 62 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
     return REPO_INDEX, False
 
 
@@ -1183,6 +1183,17 @@ def _truncate_text(text: str, max_len: int) -> str:
     return cleaned[: max_len - 3].rstrip() + "..."
 
 
+def _link_label(url: str) -> str:
+    """Label tautan mengikuti host URL (Sky, 5 Des 2026): file Drive
+    berlabel Google Drive, repo GitHub tetap GitHub, sisanya Link."""
+    host = (url or "").lower()
+    if "drive.google.com" in host:
+        return "🔗 Google Drive"
+    if "github.com" in host:
+        return "🔗 GitHub"
+    return "🔗 Link"
+
+
 def _format_skill_link_line(
     item: dict[str, Any],
     *,
@@ -1190,7 +1201,7 @@ def _format_skill_link_line(
     include_category: bool = False,
 ) -> str:
     """Format 1 repo sebagai blok 3 baris (Sky, 2 Des 2026): nama tebal,
-    deskripsi, link GitHub — tanpa 'oleh @author'."""
+    deskripsi, link — label mengikuti host URL — tanpa 'oleh @author'."""
     name = item["name"]
     url = skill_github_url(item)
     lines = [f"<b>{html.escape(name)}</b>"]
@@ -1199,7 +1210,7 @@ def _format_skill_link_line(
         if short_desc:
             lines.append(html.escape(short_desc))
     if url:
-        lines.append(f'<a href="{html.escape(url)}">🔗 GitHub</a>')
+        lines.append(f'<a href="{html.escape(url)}">{_link_label(url)}</a>')
     return "\n".join(lines)
 
 
@@ -1814,7 +1825,7 @@ async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             if examples:
                 attr += f" (contoh: {examples})"
             lines.append(attr)
-        lines.append(f"\n🔗 GitHub: {html.escape(item['url'])}")
+        lines.append(f"\n{_link_label(item['url'])}: {html.escape(item['url'])}")
         text = "\n".join(lines)
         await message.reply_text(
             text, parse_mode=ParseMode.HTML, disable_web_page_preview=True

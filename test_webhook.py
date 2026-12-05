@@ -27,7 +27,15 @@ Jalankan:  venv/bin/python test_webhook.py
      rewrite /api/index.py?admin_token=..&broadcast=1 jalan; 1 user gagal
      -> yang lain tetap terkirim + tercatat di failures; body tidak
      valid (pesan kosong/kepanjangan, parse_mode bukan HTML, JSON rusak)
-     -> 400 tanpa ada pesan terkirim
+     -> 400 tanpa ada pesan terkirim; klaim 'sending' basi -> ditandai
+     'stale', TIDAK PERNAH kirim ulang
+   - UI broadcast di halaman admin (Sky, 5 Des 2026): halaman admin memuat
+     form compose (toolbar Tebal/Miring/Garis bawah/Coret/Kode/Link +
+     preview + penghitung karakter + gambar file/URL); POST form tanpa
+     gambar -> send_message + halaman hasil; POST form + file gambar ->
+     send_photo dengan caption; POST form + URL gambar -> send_photo
+     dengan URL; caption >1024 dengan gambar / pesan kosong / file bukan
+     gambar / token salah -> 400/404 tanpa ada yang terkirim
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -146,6 +154,16 @@ async def _cleanup_broadcast(send_id: str, user_ids: list[int]) -> None:
     pool = await bot.get_pool()
     async with pool.acquire() as conn:
         await conn.execute("DELETE FROM broadcasts WHERE send_id = $1", send_id)
+        for uid in user_ids:
+            await conn.execute("DELETE FROM users WHERE user_id = $1", uid)
+
+
+async def _cleanup_broadcast_form(user_ids: list[int]) -> None:
+    """Bersihkan baris broadcasts dari form UI admin (send_id admin-ui-*)
+    + user palsu."""
+    pool = await bot.get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("DELETE FROM broadcasts WHERE send_id LIKE 'admin-ui-%'")
         for uid in user_ids:
             await conn.execute("DELETE FROM users WHERE user_id = $1", uid)
 
@@ -329,6 +347,7 @@ class WebhookTest(unittest.TestCase):
         cls.patches = [
             patch.object(ExtBot, "get_me", fake_get_me),
             patch.object(ExtBot, "send_message", AsyncMock(return_value=Message(1, bot._utc_now(), Chat(FAKE_USER, "private")))),
+            patch.object(ExtBot, "send_photo", AsyncMock(return_value=Message(1, bot._utc_now(), Chat(FAKE_USER, "private")))),
             patch.object(ExtBot, "set_my_commands", AsyncMock(return_value=True)),
         ]
         for p in cls.patches:
@@ -776,6 +795,35 @@ class WebhookTest(unittest.TestCase):
         """Jumlah pesan Telegram terkirim (mock ExtBot.send_message)."""
         return ExtBot.send_message.await_count
 
+    def _photo_count(self):
+        """Jumlah foto Telegram terkirim (mock ExtBot.send_photo)."""
+        return ExtBot.send_photo.await_count
+
+    _MULTIPART_BOUNDARY = "----testboundary7d8f"
+
+    def _multipart_body(self, fields, files=None):
+        """Body multipart/form-data (bytes) untuk uji form broadcast UI."""
+        boundary = self._MULTIPART_BOUNDARY
+        parts: list[bytes] = []
+        for name, value in fields.items():
+            parts.append(
+                f'--{boundary}\r\n'
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f'{value}\r\n'.encode("utf-8")
+            )
+        for name, (filename, ctype, data) in (files or {}).items():
+            parts.append(
+                f'--{boundary}\r\n'
+                f'Content-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
+                f'Content-Type: {ctype}\r\n\r\n'.encode("utf-8")
+                + data + b'\r\n'
+            )
+        parts.append(f'--{boundary}--\r\n'.encode("utf-8"))
+        return b"".join(parts)
+
+    def _multipart_headers(self):
+        return {"Content-Type": f"multipart/form-data; boundary={self._MULTIPART_BOUNDARY}"}
+
     def test_broadcast_social_message_matches_approved_text(self):
         """Teks broadcast = persis yang di-approve Sky, username berupa link."""
         self.assertEqual(
@@ -918,6 +966,198 @@ class WebhookTest(unittest.TestCase):
             {"Content-Type": "application/json"},
         )
         self.assertEqual(status, 400)
+
+    # --- UI broadcast di halaman admin (Sky, 5 Des 2026) ---
+    def test_admin_page_shows_broadcast_compose(self):
+        """Halaman admin (sesi valid) memuat form compose broadcast."""
+        cookie = webhook._admin_session_value()
+        status, _, body = self._req_raw(
+            "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+        )
+        self.assertEqual(status, 200, body[:200])
+        for marker in (
+            "Kirim Pesan ke Semua User",
+            'id="bcast-form"',
+            'enctype="multipart/form-data"',
+            'name="message"',
+            'data-fmt="b"',
+            'data-fmt="i"',
+            'data-fmt="u"',
+            'data-fmt="s"',
+            'data-fmt="code"',
+            'data-fmt="link"',
+            'id="bcast-preview"',
+            'name="photo"',
+            'name="photo_url"',
+            "&lt;tg-spoiler&gt;",
+            "&lt;blockquote&gt;",
+            "Kirim ke Semua User</button>",
+        ):
+            self.assertIn(marker, body, marker)
+        self.assertNotIn(TEST_ADMIN_TOKEN, body)
+
+    def test_broadcast_form_text_only_sends(self):
+        """POST form tanpa gambar -> send_message ke semua user + halaman hasil."""
+        users = self._BROADCAST_USERS[:2]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before_msg = self._send_count()
+            before_photo = self._photo_count()
+            body = self._multipart_body({"message": "Halo <b>semua</b>!"})
+            status, _, html_body = self._req_raw(
+                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            )
+            self.assertEqual(status, 200, html_body[:300])
+            self.assertIn("Hasil Broadcast", html_body)
+            self.assertIn("Terkirim", html_body)
+            self.assertEqual(self._send_count() - before_msg, base)
+            self.assertEqual(self._photo_count(), before_photo)
+        finally:
+            webhook._run(_cleanup_broadcast_form(users))
+
+    def test_broadcast_form_with_photo_sends_photo(self):
+        """POST form + file gambar -> send_photo dengan caption, bukan send_message."""
+        users = self._BROADCAST_USERS[:1]
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before_msg = self._send_count()
+            before_photo = self._photo_count()
+            body = self._multipart_body(
+                {"message": "Lihat <b>ini</b>!"},
+                {"photo": ("foto.png", "image/png", png)},
+            )
+            status, _, html_body = self._req_raw(
+                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            )
+            self.assertEqual(status, 200, html_body[:300])
+            self.assertEqual(self._photo_count() - before_photo, base)
+            self.assertEqual(self._send_count(), before_msg)
+            call = ExtBot.send_photo.await_args
+            self.assertEqual(call.kwargs.get("caption"), "Lihat <b>ini</b>!")
+            self.assertEqual(call.kwargs.get("parse_mode"), "HTML")
+            self.assertEqual(call.kwargs.get("photo"), png)
+        finally:
+            webhook._run(_cleanup_broadcast_form(users))
+
+    def test_broadcast_form_with_photo_url_sends_photo(self):
+        """POST form + URL gambar -> send_photo dengan URL, bukan send_message."""
+        users = self._BROADCAST_USERS[:1]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            base = webhook._run(_broadcast_user_count())
+            before_msg = self._send_count()
+            before_photo = self._photo_count()
+            body = self._multipart_body({
+                "message": "Foto dari URL",
+                "photo_url": "https://example.com/foto.jpg",
+            })
+            status, _, _ = self._req_raw(
+                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(self._photo_count() - before_photo, base)
+            self.assertEqual(self._send_count(), before_msg)
+            call = ExtBot.send_photo.await_args
+            self.assertEqual(call.kwargs.get("photo"), "https://example.com/foto.jpg")
+            self.assertEqual(call.kwargs.get("caption"), "Foto dari URL")
+        finally:
+            webhook._run(_cleanup_broadcast_form(users))
+
+    def test_broadcast_form_caption_too_long_400(self):
+        """Gambar + caption >1024 -> 400, tidak ada yang terkirim."""
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        before_msg = self._send_count()
+        before_photo = self._photo_count()
+        body = self._multipart_body(
+            {"message": "x" * 1025},
+            {"photo": ("foto.png", "image/png", png)},
+        )
+        status, _, html_body = self._req_raw(
+            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("1024", html_body)
+        self.assertEqual(self._send_count(), before_msg)
+        self.assertEqual(self._photo_count(), before_photo)
+
+    def test_broadcast_form_empty_message_400(self):
+        before_msg = self._send_count()
+        body = self._multipart_body({"message": "   "})
+        status, _, _ = self._req_raw(
+            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(self._send_count(), before_msg)
+
+    def test_broadcast_form_non_image_400(self):
+        """File bukan gambar -> 400, tidak ada yang terkirim."""
+        before_msg = self._send_count()
+        before_photo = self._photo_count()
+        body = self._multipart_body(
+            {"message": "halo"},
+            {"photo": ("evil.txt", "text/plain", b"not an image")},
+        )
+        status, _, _ = self._req_raw(
+            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(self._send_count(), before_msg)
+        self.assertEqual(self._photo_count(), before_photo)
+
+    def test_broadcast_form_wrong_token_404(self):
+        before_msg = self._send_count()
+        body = self._multipart_body({"message": "halo"})
+        status, _, _ = self._req_raw(
+            "POST", "/admin/" + "b" * 64, body, self._multipart_headers(),
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(self._send_count(), before_msg)
+
+    def test_broadcast_stale_claim_never_resends(self):
+        """Klaim 'sending' basi -> ditandai stale, hasil lama kembali,
+        TIDAK kirim ulang ke siapa pun."""
+        send_id = "test-bcast-stale-20261205"
+        users = self._BROADCAST_USERS[:2]
+
+        async def _seed_stale():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO broadcasts (send_id, total, sent, failed, "
+                    "status, failures, sent_at) VALUES ($1, 3, 2, 0, 'sending', "
+                    "'[]'::jsonb, now() - interval '11 minutes') "
+                    "ON CONFLICT (send_id) DO NOTHING",
+                    send_id,
+                )
+
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(_seed_stale())
+            before = self._send_count()
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("duplicate"))
+            self.assertEqual(data.get("status"), "stale")
+            self.assertEqual(data.get("sent"), 2)
+            self.assertEqual(self._send_count(), before)
+
+            async def _status():
+                pool = await bot.get_pool()
+                async with pool.acquire() as conn:
+                    return await conn.fetchval(
+                        "SELECT status FROM broadcasts WHERE send_id = $1", send_id
+                    )
+
+            self.assertEqual(webhook._run(_status()), "stale")
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
 
 
 class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):

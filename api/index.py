@@ -18,7 +18,10 @@ Mode polling lokal tetap jalan lewat `python bot.py`.
 
 POST /admin/<token-64-hex>/broadcast: broadcast sekali-kirim ke semua user
 Neon (body JSON {"send_id", "message", "parse_mode": "HTML"}; send_id sama
-tidak pernah dikirim dua kali — tabel `broadcasts`).
+tidak pernah dikirim dua kali — tabel `broadcasts`). UI compose-nya ada di
+halaman admin (form multipart ke URL admin saat ini): textarea + toolbar
+format HTML Telegram + preview live + gambar opsional (file upload atau URL;
+pesan jadi caption, maks 1024 karakter; file maks 4 MB).
 """
 
 from __future__ import annotations
@@ -34,11 +37,14 @@ import json
 import os
 import sys
 import threading
+import uuid
 from datetime import datetime, timezone
+from email.parser import BytesParser
+from email.policy import default as _email_policy_default
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlparse, urlsplit
 from zoneinfo import ZoneInfo
 
 # bot.py ada di root project; api/ bukan package.
@@ -300,9 +306,12 @@ def _admin_path_token_valid(token: str | None) -> bool:
 # send_id (idempotensi via tabel `broadcasts`). Token salah / bukan POST /
 # bukan path broadcast -> 404, sama seperti /admin. Tidak ada token/secret
 # baru — pakai token path admin yang sudah ada.
-_BROADCAST_SEND_DELAY_SECONDS = 0.1
+_BROADCAST_SEND_DELAY_SECONDS = 0.05
 _BROADCAST_STALE_MINUTES = 10
 _BROADCAST_MAX_SEND_ID_LEN = 128
+_BROADCAST_MAX_PHOTO_BYTES = 4 * 1024 * 1024
+_BROADCAST_CAPTION_MAX_LEN = 1024
+_BROADCAST_PROGRESS_EVERY = 10
 
 
 def _admin_broadcast_token(path: str, query: str) -> str | None:
@@ -365,11 +374,21 @@ def _broadcast_result(row: dict[str, Any], *, duplicate: bool) -> dict[str, Any]
 
 
 async def _broadcast_send(
-    send_id: str, message: str, parse_mode: str
+    send_id: str, message: str, parse_mode: str,
+    photo: bytes | str | None = None,
 ) -> dict[str, Any]:
     """Kirim satu pesan ke semua user; send_id yang sama tidak pernah
     dikirim dua kali. Klaim send_id dulu (INSERT ... ON CONFLICT DO NOTHING),
-    baru kirim — jadi dua request bersamaan pun hanya satu yang mengirim."""
+    baru kirim — jadi dua request bersamaan pun hanya satu yang mengirim.
+
+    Klaim 'sending' yang basi (>10 menit, mis. instance mati di tengah
+    kirim) TIDAK PERNAH dikirim ulang: ditandai 'stale' dan hasil terakhir
+    dikembalikan apa adanya — kirim ulang hanya manual dengan send_id baru.
+    Progres DB ditulis tiap 10 user (bukan per user) dan total ditulis di
+    awal, supaya 44 user selesai jauh di bawah batas 30 detik Vercel.
+    `photo`: bytes (file upload) atau str URL -> send_photo dengan caption;
+    None -> send_message seperti biasa.
+    """
     await _broadcast_ensure_table()
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
@@ -387,50 +406,65 @@ async def _broadcast_send(
             assert row is not None  # baru saja diklaim request lain
             row = dict(row)
             if row["status"] == "sending":
-                # Klaim basi (>10 menit, mis. instance mati di tengah kirim):
-                # hapus dan klaim ulang supaya broadcast bisa dicoba lagi.
+                # Klaim basi: JANGAN kirim ulang (user yang sudah menerima
+                # akan dapat duplikat). Tandai 'stale', kembalikan hasil
+                # terakhir tanpa mengirim apa pun.
                 age = datetime.now(timezone.utc) - row["sent_at"]
                 if age.total_seconds() > _BROADCAST_STALE_MINUTES * 60:
-                    await conn.execute(
-                        "DELETE FROM broadcasts WHERE send_id = $1", send_id
-                    )
-                    claimed = await conn.fetchrow(
-                        "INSERT INTO broadcasts (send_id) VALUES ($1) "
-                        "RETURNING send_id",
+                    row = await conn.fetchrow(
+                        "UPDATE broadcasts SET status = 'stale' "
+                        "WHERE send_id = $1 "
+                        "RETURNING send_id, total, sent, failed, status, failures",
                         send_id,
                     )
-                    assert claimed is not None
-                else:
-                    return {**_broadcast_result(row, duplicate=True),
-                            "status": "sending"}
-            else:
-                return _broadcast_result(row, duplicate=True)
+                    assert row is not None
+                    return {
+                        **_broadcast_result(dict(row), duplicate=True),
+                        "status": "stale",
+                    }
+                return {**_broadcast_result(row, duplicate=True),
+                        "status": "sending"}
+            return _broadcast_result(row, duplicate=True)
     # Kami pemilik klaim ini: baca semua user, kirim satu per satu.
     async with pool.acquire() as conn:
         rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
+    # Total ditulis di awal supaya tetap benar walau request kehabisan waktu.
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
+            len(rows),
+            send_id,
+        )
     application = await _get_application()
     sent = 0
     failed = 0
     failures: list[dict[str, Any]] = []
-    for row in rows:
+    for idx, row in enumerate(rows, 1):
         user_id = int(row["user_id"])
         try:
-            await application.bot.send_message(
-                chat_id=user_id, text=message, parse_mode=parse_mode
-            )
+            if photo is not None:
+                await application.bot.send_photo(
+                    chat_id=user_id, photo=photo, caption=message,
+                    parse_mode=parse_mode,
+                )
+            else:
+                await application.bot.send_message(
+                    chat_id=user_id, text=message, parse_mode=parse_mode
+                )
             sent += 1
         except Exception as exc:  # noqa: BLE001 - satu user gagal != batal
             failed += 1
             failures.append({"user_id": user_id, "error": str(exc)[:200]})
-        # Progres dicatat per user supaya klaim basi tidak buta total.
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE broadcasts SET sent = $1, failed = $2 "
-                "WHERE send_id = $3",
-                sent,
-                failed,
-                send_id,
-            )
+        # Progres DB tiap 10 user saja (bukan per user) — hemat waktu.
+        if idx % _BROADCAST_PROGRESS_EVERY == 0:
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "UPDATE broadcasts SET sent = $1, failed = $2 "
+                    "WHERE send_id = $3",
+                    sent,
+                    failed,
+                    send_id,
+                )
         await asyncio.sleep(_BROADCAST_SEND_DELAY_SECONDS)
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -445,6 +479,44 @@ async def _broadcast_send(
         )
     assert row is not None
     return _broadcast_result(dict(row), duplicate=False)
+
+
+def _parse_multipart_form(
+    raw: bytes, content_type: str
+) -> tuple[dict[str, str], dict[str, tuple[str, str, bytes]]]:
+    """Parse multipart/form-data (stdlib email, tanpa dependensi baru).
+
+    Kembalikan (fields, files) — files: {name: (filename, content_type,
+    bytes)}. Part file kosong (input file tanpa pilihan) tidak masuk files.
+    """
+    head = (
+        f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n"
+    ).encode("utf-8", errors="replace")
+    msg = BytesParser(policy=_email_policy_default).parsebytes(head + raw)
+    fields: dict[str, str] = {}
+    files: dict[str, tuple[str, str, bytes]] = {}
+    if not msg.is_multipart():
+        return fields, files
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        if not name:
+            continue
+        payload = part.get_payload(decode=True) or b""
+        filename = part.get_filename()
+        if filename:
+            files[name] = (filename, part.get_content_type(), payload)
+        else:
+            fields[name] = payload.decode("utf-8", errors="replace")
+    return fields, files
+
+
+def _broadcast_photo_url_ok(url: str) -> bool:
+    """URL gambar harus http(s) dengan host — selain itu ditolak."""
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
+        return False
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
 # SkyBOT Mint live stylesheet (verified 2026-12-02).
@@ -508,6 +580,15 @@ _ADMIN_STYLE = r"""
 .pill.muted{color:var(--muted)}
 .empty-state{text-align:center;color:var(--muted);padding:32px 8px}
 @media(max-width:720px){main.app{padding:14px 12px 24px}.card{border-radius:12px;padding:14px}.hero h1{font-size:2.1rem}.row{gap:8px}input,button{font-size:16px}.shell-nav{padding:12px}.admin-login{padding:32px 16px}}
+.bcast-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bcast-toolbar button{padding:6px 12px;border-radius:10px}
+.bcast-preview{background:var(--ink);border:1px solid var(--line-soft);border-radius:10px;padding:12px 14px;min-height:48px;margin:10px 0;overflow-wrap:anywhere}
+.bcast-preview:empty:before{content:"Preview pesan akan tampil di sini.";color:var(--muted)}
+.bcast-counter{font-size:12px;margin:6px 0 0}
+.bcast-help{font-size:12px}
+#bcast-form label{display:block;color:var(--cream-dim);margin:12px 0 6px}
+#bcast-form textarea{min-height:120px}
+#bcast-form .bcast-submit{margin-top:16px}
 """
 
 
@@ -596,7 +677,144 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         '<thead><tr><th scope="col">User ID</th><th scope="col">Username</th>'
         '<th scope="col">Mulai</th><th scope="col">Berakhir</th>'
         '<th scope="col">Status</th></tr></thead><tbody>'
-        + "".join(rows) + '</tbody></table></div></section></main>',
+        + "".join(rows) + '</tbody></table></div></section>'
+        + _admin_broadcast_html(len(users)) + '</main>',
+    )
+
+
+# JS form broadcast: toolbar format, preview live, penghitung karakter,
+# konfirmasi sebelum kirim. Tanpa dependensi eksternal.
+_ADMIN_BROADCAST_JS = r"""
+(function(){
+var ta=document.getElementById("bcast-message");
+var prev=document.getElementById("bcast-preview");
+var count=document.getElementById("bcast-count");
+var limit=document.getElementById("bcast-limit");
+var photo=document.getElementById("bcast-photo");
+var photoUrl=document.getElementById("bcast-photo-url");
+var form=document.getElementById("bcast-form");
+function hasPhoto(){return (photo.files&&photo.files.length>0)||photoUrl.value.trim()!=="";}
+function update(){prev.innerHTML=ta.value;var lim=hasPhoto()?1024:4096;limit.textContent=lim;count.textContent=ta.value.length;}
+ta.addEventListener("input",update);
+photo.addEventListener("change",update);
+photoUrl.addEventListener("input",update);
+function wrap(o,c){var s=ta.selectionStart,e=ta.selectionEnd;var sel=ta.value.substring(s,e)||"teks";ta.setRangeText(o+sel+c,s,e,"end");ta.focus();update();}
+var btns=document.querySelectorAll("#bcast-form [data-fmt]");
+for(var i=0;i<btns.length;i++){btns[i].addEventListener("click",function(){
+var f=this.getAttribute("data-fmt");
+if(f==="link"){var url=prompt("URL link:","https://");if(!url||url.indexOf('"')!==-1){alert("URL tidak valid.");return;}var s=ta.selectionStart,e=ta.selectionEnd;var sel=ta.value.substring(s,e)||"teks link";ta.setRangeText('<a href="'+url+'">'+sel+"</a>",s,e,"end");ta.focus();update();}
+else if(f==="code"){wrap("<code>","</code>");}
+else{wrap("<"+f+">","</"+f+">");}
+});}
+form.addEventListener("submit",function(ev){if(!confirm("Kirim pesan ini ke "+form.getAttribute("data-user-count")+" user?")){ev.preventDefault();}});
+update();
+})();
+"""
+
+
+def _admin_broadcast_html(user_count: int) -> str:
+    """Seksi compose broadcast di halaman admin: form multipart + toolbar
+    format HTML Telegram + preview live + gambar opsional.
+
+    Form tidak punya action (submit ke URL halaman saat ini) supaya token
+    admin tidak tertulis di HTML — routing membedakan form ini dari login
+    lewat Content-Type multipart.
+    """
+    return (
+        '<section class="card" aria-labelledby="broadcast-title">'
+        '<h2 id="broadcast-title">📣 Kirim Pesan ke Semua User</h2>'
+        '<p class="muted">Kirim satu pesan ke <b>' + str(user_count) + ' user</b> '
+        'Telegram. Pesan dikirim sekali saja per pengiriman.</p>'
+        '<form id="bcast-form" method="post" enctype="multipart/form-data" '
+        'data-user-count="' + str(user_count) + '">'
+        '<label for="bcast-message">Pesan</label>'
+        '<div class="row bcast-toolbar" role="toolbar" aria-label="Format teks">'
+        '<button type="button" data-fmt="b" title="Tebal"><b>B</b></button>'
+        '<button type="button" data-fmt="i" title="Miring"><i>I</i></button>'
+        '<button type="button" data-fmt="u" title="Garis bawah"><u>U</u></button>'
+        '<button type="button" data-fmt="s" title="Coret"><s>S</s></button>'
+        '<button type="button" data-fmt="code" title="Kode"><span class="mono">kode</span></button>'
+        '<button type="button" data-fmt="link" title="Link">🔗 Link</button>'
+        '</div>'
+        '<textarea id="bcast-message" name="message" rows="6" '
+        'placeholder="Tulis pesan untuk semua user..."></textarea>'
+        '<p class="muted bcast-counter"><span id="bcast-count">0</span> / '
+        '<span id="bcast-limit">4096</span> karakter</p>'
+        '<p class="muted bcast-help">Format yang didukung Telegram (HTML): '
+        '&lt;b&gt; / &lt;strong&gt; tebal, &lt;i&gt; / &lt;em&gt; miring, '
+        '&lt;u&gt; / &lt;ins&gt; garis bawah, &lt;s&gt; / &lt;strike&gt; / &lt;del&gt; coret, '
+        '&lt;a href="https://..."&gt;teks&lt;/a&gt; link, &lt;code&gt; kode, '
+        '&lt;pre&gt; blok kode, &lt;blockquote&gt; kutipan, &lt;tg-spoiler&gt; spoiler. '
+        'Untuk menulis &amp;, &lt;, &gt; sebagai teks, pakai &amp;amp;, &amp;lt;, &amp;gt;.</p>'
+        '<div class="bcast-preview" id="bcast-preview" aria-label="Preview pesan"></div>'
+        '<label for="bcast-photo">Gambar (opsional)</label>'
+        '<input id="bcast-photo" type="file" name="photo" accept="image/*">'
+        '<label for="bcast-photo-url">atau URL gambar (opsional)</label>'
+        '<input id="bcast-photo-url" type="url" name="photo_url" placeholder="https://...">'
+        '<p class="muted bcast-help">Kalau ada gambar, pesan jadi caption foto '
+        '(maks 1024 karakter). Kalau file dan URL sama-sama diisi, file yang dipakai. '
+        'Ukuran file maksimal 4 MB.</p>'
+        '<button type="submit" class="bcast-submit">Kirim ke Semua User</button>'
+        '</form>'
+        '<script>' + _ADMIN_BROADCAST_JS + '</script>'
+        '</section>'
+    )
+
+
+def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
+    """Halaman hasil kirim broadcast dari UI admin (tanpa token di mana pun)."""
+    failures = result.get("failures") or []
+    rows = []
+    for f in failures:
+        rows.append(
+            '<tr><td class="mono">{}</td><td>{}</td></tr>'.format(
+                html.escape(str(f.get("user_id", "—"))),
+                html.escape(str(f.get("error", ""))[:200]),
+            )
+        )
+    if rows:
+        fail_block = (
+            '<h3>User yang gagal</h3><div class="table-scroll">'
+            '<table><thead><tr><th scope="col">User ID</th>'
+            '<th scope="col">Error</th></tr></thead><tbody>'
+            + "".join(rows) + '</tbody></table></div>'
+        )
+    elif result.get("failed"):
+        fail_block = '<p class="muted">Detail gagal tidak tersedia.</p>'
+    else:
+        fail_block = '<p class="ok">Semua user berhasil menerima pesan.</p>'
+    return _admin_page(
+        "Admin — Hasil Broadcast",
+        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
+        '</div><div class="spacer"></div><span class="pill accent">Admin</span></header>'
+        '<main class="app"><div class="admin-heading">'
+        '<span class="pill accent">Belajar AI · Admin</span>'
+        '<h1>Hasil Broadcast</h1><p>Pesan sudah dikirim ke semua user.</p></div>'
+        '<section class="card" aria-labelledby="result-title">'
+        '<h2 id="result-title">Ringkasan</h2>'
+        '<div class="grid">'
+        '<div class="kv"><b>Total user</b>' + str(int(result.get("total", 0))) + '</div>'
+        '<div class="kv"><b>Terkirim</b>' + str(int(result.get("sent", 0))) + '</div>'
+        '<div class="kv"><b>Gagal</b>' + str(int(result.get("failed", 0))) + '</div>'
+        '</div>' + fail_block +
+        '<p><button type="button" onclick="history.back()">← Kembali ke Admin</button></p>'
+        '</section></main>',
+    )
+
+
+def _admin_broadcast_error_html(message: str) -> str:
+    """Halaman error pengiriman broadcast dari UI admin."""
+    return _admin_page(
+        "Admin — Gagal Kirim",
+        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
+        '</div><div class="spacer"></div><span class="pill accent">Admin</span></header>'
+        '<main class="app"><div class="admin-heading">'
+        '<span class="pill accent">Belajar AI · Admin</span>'
+        '<h1>Gagal Mengirim</h1></div>'
+        '<section class="card"><p class="err" role="alert">'
+        + html.escape(message) +
+        '</p><p><button type="button" onclick="history.back()">← Kembali</button></p>'
+        '</section></main>',
     )
 
 
@@ -751,13 +969,99 @@ class handler(BaseHTTPRequestHandler):
         if parse_mode != "HTML":
             self._send_json(400, {"ok": False, "error": "invalid parse_mode"})
             return
+        photo_url = data.get("photo_url")
+        photo: bytes | str | None = None
+        if photo_url is not None:
+            if not isinstance(photo_url, str) or not _broadcast_photo_url_ok(photo_url):
+                self._send_json(400, {"ok": False, "error": "invalid photo_url"})
+                return
+            photo = photo_url
+        if photo is not None and len(message) > _BROADCAST_CAPTION_MAX_LEN:
+            self._send_json(
+                400, {"ok": False, "error": "message too long for photo caption"}
+            )
+            return
         try:
-            result = _run(_broadcast_send(send_id, message, parse_mode))
+            result = _run(_broadcast_send(send_id, message, parse_mode, photo=photo))
         except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
             bot_module.logger.exception("Gagal broadcast admin")
             self._send_json(500, {"ok": False, "error": "internal error"})
             return
         self._send_json(200, result)
+
+    def _handle_admin_broadcast_form(self, raw: bytes, content_type: str) -> None:
+        """POST form multipart dari UI admin: kirim pesan (+ gambar opsional)
+        ke semua user. Hasilnya halaman HTML (bukan JSON).
+
+        Form tidak membawa send_id — dibuat server-side (admin-ui-<uuid>)
+        supaya tiap pengiriman dari UI selalu sekali-kirim dan tidak bisa
+        diduplikasi dari browser. File upload menang atas URL gambar.
+        """
+        fields, files = _parse_multipart_form(raw, content_type)
+        message = fields.get("message") or ""
+        photo_url = (fields.get("photo_url") or "").strip()
+        photo: bytes | str | None = None
+        photo_file = files.get("photo")
+        if photo_file is not None:
+            _, ftype, data = photo_file
+            if data:
+                if not ftype.startswith("image/"):
+                    self._send_html(
+                        400,
+                        _admin_broadcast_error_html("File harus berupa gambar."),
+                    )
+                    return
+                if len(data) > _BROADCAST_MAX_PHOTO_BYTES:
+                    self._send_html(
+                        400,
+                        _admin_broadcast_error_html(
+                            "Ukuran gambar maksimal 4 MB."
+                        ),
+                    )
+                    return
+                photo = data
+        if photo is None and photo_url:
+            if not _broadcast_photo_url_ok(photo_url):
+                self._send_html(
+                    400,
+                    _admin_broadcast_error_html(
+                        "URL gambar harus http(s) yang valid."
+                    ),
+                )
+                return
+            photo = photo_url
+        max_len = (
+            _BROADCAST_CAPTION_MAX_LEN
+            if photo is not None
+            else bot_module.TELEGRAM_MAX_MESSAGE_LEN
+        )
+        if not message.strip():
+            self._send_html(
+                400, _admin_broadcast_error_html("Pesan tidak boleh kosong.")
+            )
+            return
+        if len(message) > max_len:
+            self._send_html(
+                400,
+                _admin_broadcast_error_html(
+                    "Pesan terlalu panjang (maks "
+                    + ("1024 karakter sebagai caption foto." if photo is not None
+                       else "4096 karakter.")
+                ),
+            )
+            return
+        send_id = f"admin-ui-{uuid.uuid4().hex}"
+        try:
+            result = _run(
+                _broadcast_send(send_id, message, "HTML", photo=photo)
+            )
+        except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
+            bot_module.logger.exception("Gagal broadcast admin (form)")
+            self._send_html(
+                500, _admin_broadcast_error_html("Terjadi kesalahan.")
+            )
+            return
+        self._send_html(200, _admin_broadcast_result_html(result))
 
     def _handle_shopee_go(self, query: str, path: str = "") -> None:
         """Redirect pendek /shopee-link<N>/<kode> (dan fallback HMAC lama).
@@ -878,13 +1182,22 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "not found"})
             return
 
-        # Login admin: hanya di path rahasia, hanya lewat POST body form.
+        # Admin: hanya di path rahasia. Form broadcast dari UI (multipart)
+        # dibedakan dari login (urlencoded + password) lewat Content-Type —
+        # keduanya POST ke URL halaman admin saat ini, jadi token tidak
+        # tertulis di HTML form mana pun.
         token = _admin_request_token(path, split.query)
         if token is not None:
-            if _admin_path_token_valid(token):
-                self._handle_admin_post(raw, token)
-            else:
+            if not _admin_path_token_valid(token):
                 self._send_json(404, {"ok": False, "error": "not found"})
+                return
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+            if ctype == "multipart/form-data":
+                self._handle_admin_broadcast_form(
+                    raw, self.headers.get("Content-Type") or ""
+                )
+                return
+            self._handle_admin_post(raw, token)
             return
         if path not in ("/", "/api/index.py", "/api/telegram/webhook"):
             self._send_json(404, {"ok": False, "error": "not found"})

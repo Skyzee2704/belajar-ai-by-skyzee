@@ -10,17 +10,25 @@ Jalankan:  venv/bin/python test_webhook.py
      di Postgres (bukti update diproses end-to-end sampai DB)
    - POST /start kedua (user sama) -> 200 lagi (bukti instance warm +
      loop permanen bertahan antar request)
-   - GET /admin (tanpa token) / token salah -> 404 (endpoint tersembunyi)
-   - GET /api/index.py?admin_token=<token-salah> -> 404
+   - GET /admin / /admin/login tanpa sesi -> 200 form login
    - GET /admin/<token-tes> tanpa sesi -> 200 form login (tanpa hash di body)
    - GET /api/index.py?admin_token=<token-tes> (simulasi rewrite Vercel)
      -> 200 form login
    - GET /admin/<token-tes> cookie salah -> 200 form login lagi
+   - GET /admin/<token-tes> token salah / /admin/xyz -> 404
    - POST /admin/<token-tes> password salah -> 401 pesan generik
    - POST password salah saat DB rate limit down -> 500 (fail closed)
    - POST password salah 5x dari 1 IP -> percobaan ke-6 kena 429 (lockout)
+   - POST /admin/login password benar (digest di-patch ke password tes)
+     -> 303 /admin/member + cookie sesi Path=/admin
    - GET /admin/<token-tes> cookie sesi valid (diturunkan dari digest)
-     -> 200 daftar user
+     -> 303 /admin/member + Set-Cookie (pintu masuk lama tetap jalan)
+   - Halaman admin bersih (Sky, 5 Des 2026): /admin/member, /admin/broadcast,
+     /admin/stats — tanpa cookie -> 303 /admin/login; dengan cookie valid ->
+     200 halaman masing-masing + nav bar; tiap halaman HANYA memuat
+     seksinya sendiri (member = daftar user; broadcast = form compose;
+     stats = Repo Terpopuler + catatan "mulai dari 0"); rewrite
+     /api/index.py?admin_page=<halaman> jalan
    - Broadcast admin (Sky, 5 Des 2026): teks follow X/Threads persis yang
      di-approve; POST /admin/<token>/broadcast token salah / GET -> 404;
      send_id sama 2x -> kirim sekali saja (hasil lama dikembalikan);
@@ -29,19 +37,21 @@ Jalankan:  venv/bin/python test_webhook.py
      valid (pesan kosong/kepanjangan, parse_mode bukan HTML, JSON rusak)
      -> 400 tanpa ada pesan terkirim; klaim 'sending' basi -> ditandai
      'stale', TIDAK PERNAH kirim ulang
-   - UI broadcast di halaman admin (Sky, 5 Des 2026): halaman admin memuat
-     form compose (toolbar Tebal/Miring/Garis bawah/Coret/Kode/Link +
+   - UI broadcast di /admin/broadcast (Sky, 5 Des 2026): halaman broadcast
+     memuat form compose (toolbar Tebal/Miring/Garis bawah/Coret/Kode/Link +
      preview + penghitung karakter + gambar file/URL); POST form tanpa
      gambar -> send_message + halaman hasil; POST form + file gambar ->
      send_photo dengan caption; POST form + URL gambar -> send_photo
      dengan URL; caption >1024 dengan gambar / pesan kosong / file bukan
-     gambar / token salah -> 400/404 tanpa ada yang terkirim
+     gambar / token salah -> 400/404 tanpa ada yang terkirim; POST form
+     tanpa cookie -> 303 /admin/login tanpa ada yang terkirim
    - Analitik repo (Sky, 5 Des 2026): GET /r/<nama> -> 302 ke URL asli +
      1 click tercatat (rewrite ?r= juga jalan); repo tidak dikenal -> 404;
      /skill detail -> 1 view tercatat setelah balasan terkirim (gagal
      mencatat tidak merusak balasan); semua link repo memakai redirect
-     /r/<nama> dengan label tetap GitHub/Drive/Link; halaman admin memuat
+     /r/<nama> dengan label tetap GitHub/Drive/Link; /admin/stats memuat
      seksi Repo Terpopuler (top 20 all-time + top 10 7 hari, agregat saja)
+     + catatan data mulai dari 0
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -640,10 +650,34 @@ class WebhookTest(unittest.TestCase):
     # --- /admin: secret path + login form + rate limit + daftar user ---
     # (hash-only, tanpa password/token plaintext; token tes di-patch di atas)
 
-    def test_admin_get_without_token_404(self):
-        status, _, body = self._req_raw("GET", "/admin")
-        self.assertEqual(status, 404)
-        self.assertNotIn("<form", body)
+    def test_admin_get_clean_login_form(self):
+        """GET /admin dan /admin/login (tanpa sesi) -> 200 form login."""
+        for path in ("/admin", "/admin/login"):
+            with self.subTest(path=path):
+                status, _, body = self._req_raw("GET", path)
+                self.assertEqual(status, 200)
+                self.assertIn("<form", body)
+                self.assertIn('type="password"', body)
+                self.assertIn('<form method="post">', body)
+                self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+                self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+                self.assertNotIn("admin_session=", body)
+                self.assertNotIn("Daftar User", body)
+
+    def test_admin_get_clean_login_via_rewrite_query(self):
+        """Simulasi rewrite Vercel: /api/index.py?admin_page=login."""
+        status, _, body = self._req_raw("GET", "/api/index.py?admin_page=login")
+        self.assertEqual(status, 200)
+        self.assertIn("<form", body)
+        self.assertIn('type="password"', body)
+
+    def test_admin_get_unknown_subpath_404(self):
+        """Path /admin yang bukan halaman bersih & bukan token -> 404."""
+        for path in ("/admin/xyz", "/admin/member/extra", "/admin/" + "b" * 63):
+            with self.subTest(path=path):
+                status, _, body = self._req_raw("GET", path)
+                self.assertEqual(status, 404)
+                self.assertNotIn("<form", body)
 
     def test_admin_get_wrong_token_404(self):
         status, _, body = self._req_raw("GET", "/admin/" + "b" * 64)
@@ -745,8 +779,64 @@ class WebhookTest(unittest.TestCase):
         finally:
             webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_LOCKOUT))
 
+    def test_admin_legacy_get_with_valid_session_redirects_to_member(self):
+        """GET /admin/<token> lama + cookie valid -> 303 /admin/member
+        + Set-Cookie sesi (Path=/admin). Pintu masuk lama tetap jalan."""
+        cookie = webhook._admin_session_value()
+        status, headers, body = self._req_raw(
+            "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("location"), "/admin/member")
+        set_cookie = headers.get("set-cookie", "")
+        self.assertIn("admin_session=", set_cookie)
+        self.assertIn("Path=/admin", set_cookie)
+        self.assertNotIn(TEST_ADMIN_TOKEN, body)
+
+    def test_admin_clean_pages_without_session_redirect_to_login(self):
+        """Halaman bersih tanpa cookie -> 303 /admin/login."""
+        for path in ("/admin/member", "/admin/broadcast", "/admin/stats"):
+            with self.subTest(path=path):
+                status, headers, body = self._req_raw("GET", path)
+                self.assertEqual(status, 303)
+                self.assertEqual(headers.get("location"), "/admin/login")
+                self.assertNotIn("Daftar User", body)
+
+    def test_admin_clean_pages_with_invalid_session_redirect_to_login(self):
+        status, headers, _ = self._req_raw(
+            "GET", "/admin/member", headers={"Cookie": "admin_session=ngawur"},
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("location"), "/admin/login")
+
+    def test_admin_clean_pages_via_rewrite_query(self):
+        """Simulasi rewrite Vercel: /api/index.py?admin_page=<halaman>."""
+        cookie = webhook._admin_session_value()
+        headers = {"Cookie": f"admin_session={cookie}"}
+        for page, marker in (
+            ("member", "Daftar User"),
+            ("broadcast", "Kirim Pesan ke Semua User"),
+            ("stats", "Repo Terpopuler"),
+        ):
+            with self.subTest(page=page):
+                status, _, body = self._req_raw(
+                    "GET", f"/api/index.py?admin_page={page}", headers=headers,
+                )
+                self.assertEqual(status, 200, body[:200])
+                self.assertIn(marker, body)
+
+    def test_admin_login_get_with_valid_session_redirects_to_member(self):
+        """GET /admin/login saat sudah login -> 303 /admin/member."""
+        cookie = webhook._admin_session_value()
+        status, headers, _ = self._req_raw(
+            "GET", "/admin/login", headers={"Cookie": f"admin_session={cookie}"},
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("location"), "/admin/member")
+
     def test_admin_get_with_valid_session_shows_users(self):
-        """Cookie sesi diturunkan dari digest (bukan dari password asli)."""
+        """GET /admin/member + cookie sesi valid -> 200 daftar user
+        (hanya member — tanpa form broadcast / stats)."""
         async def _insert():
             await bot.init_db_pg()
             pool = await bot.get_pool()
@@ -765,7 +855,7 @@ class WebhookTest(unittest.TestCase):
         try:
             cookie = webhook._admin_session_value()
             status, _, body = self._req_raw(
-                "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+                "GET", "/admin/member", headers={"Cookie": f"admin_session={cookie}"},
             )
             self.assertEqual(status, 200, f"respons: {body[:200]}")
             self.assertIn("Daftar User", body)
@@ -779,11 +869,64 @@ class WebhookTest(unittest.TestCase):
                 self.assertIn(f'<td class="mono date">{expected}</td>', body)
             self.assertIn("Aktif", body)
             self.assertIn("Total:", body)
+            # Nav bar ke 3 halaman bersih, tapi bukan isi halaman lain.
+            self.assertIn('href="/admin/member"', body)
+            self.assertIn('href="/admin/broadcast"', body)
+            self.assertIn('href="/admin/stats"', body)
+            self.assertNotIn("Kirim Pesan ke Semua User", body)
+            self.assertNotIn("Repo Terpopuler", body)
             self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
             self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
             self.assertNotIn(TEST_ADMIN_TOKEN, body)
         finally:
             webhook._run(_cleanup_user(555444333))
+
+    def test_admin_login_post_correct_password_redirects_to_member(self):
+        """POST /admin/login password benar -> 303 /admin/member + cookie
+        sesi Path=/admin. Digest di-patch ke password tes (password asli
+        tidak pernah ada di tes)."""
+        orig_digest = webhook._ADMIN_PASSWORD_DIGEST
+        test_password = "tes-login-ok-123"
+        webhook._ADMIN_PASSWORD_DIGEST = hashlib.pbkdf2_hmac(
+            "sha256",
+            test_password.encode("utf-8"),
+            webhook._ADMIN_PBKDF2_SALT,
+            webhook._ADMIN_PBKDF2_ITERATIONS,
+        )
+        try:
+            status, headers, _ = self._req_raw(
+                "POST", "/admin/login",
+                f"password={test_password}",
+                {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Forwarded-For": "203.0.113.77",
+                },
+            )
+            self.assertEqual(status, 303)
+            self.assertEqual(headers.get("location"), "/admin/member")
+            set_cookie = headers.get("set-cookie", "")
+            self.assertIn("admin_session=", set_cookie)
+            self.assertIn("Path=/admin", set_cookie)
+            self.assertIn("HttpOnly", set_cookie)
+        finally:
+            webhook._ADMIN_PASSWORD_DIGEST = orig_digest
+            webhook._run(_cleanup_admin_ip("203.0.113.77"))
+
+    def test_admin_login_post_wrong_password_401(self):
+        """POST /admin/login password salah -> 401 (lockout tetap berlaku)."""
+        try:
+            status, _, body = self._req_raw(
+                "POST", "/admin/login", "password=salah123",
+                {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
+                },
+            )
+            self.assertEqual(status, 401)
+            self.assertIn("Password salah", body)
+            self.assertNotIn("Daftar User", body)
+        finally:
+            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
 
     # --- Broadcast sekali-kirim (Sky, 5 Des 2026) ---
     _BROADCAST_USERS = [111222333, 222333444, 333444555]
@@ -829,6 +972,13 @@ class WebhookTest(unittest.TestCase):
 
     def _multipart_headers(self):
         return {"Content-Type": f"multipart/form-data; boundary={self._MULTIPART_BOUNDARY}"}
+
+    def _multipart_headers_authed(self):
+        """Header form broadcast: multipart + cookie sesi admin valid."""
+        return {
+            **self._multipart_headers(),
+            "Cookie": f"admin_session={webhook._admin_session_value()}",
+        }
 
     def test_broadcast_social_message_matches_approved_text(self):
         """Teks broadcast = persis yang di-approve Sky, username berupa link."""
@@ -973,12 +1123,13 @@ class WebhookTest(unittest.TestCase):
         )
         self.assertEqual(status, 400)
 
-    # --- UI broadcast di halaman admin (Sky, 5 Des 2026) ---
+    # --- UI broadcast di /admin/broadcast (Sky, 5 Des 2026) ---
     def test_admin_page_shows_broadcast_compose(self):
-        """Halaman admin (sesi valid) memuat form compose broadcast."""
+        """Halaman /admin/broadcast (sesi valid) memuat form compose broadcast
+        (hanya broadcast — tanpa daftar user / stats)."""
         cookie = webhook._admin_session_value()
         status, _, body = self._req_raw(
-            "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+            "GET", "/admin/broadcast", headers={"Cookie": f"admin_session={cookie}"},
         )
         self.assertEqual(status, 200, body[:200])
         for marker in (
@@ -1001,6 +1152,22 @@ class WebhookTest(unittest.TestCase):
         ):
             self.assertIn(marker, body, marker)
         self.assertNotIn(TEST_ADMIN_TOKEN, body)
+        self.assertIn('href="/admin/member"', body)
+        self.assertIn('href="/admin/stats"', body)
+        self.assertNotIn("Daftar User", body)
+        self.assertNotIn("Repo Terpopuler", body)
+
+    def test_broadcast_form_without_session_redirects_to_login(self):
+        """POST form ke /admin/broadcast tanpa cookie -> 303 /admin/login,
+        tidak ada pesan terkirim."""
+        before_msg = self._send_count()
+        body = self._multipart_body({"message": "halo"})
+        status, headers, _ = self._req_raw(
+            "POST", "/admin/broadcast", body, self._multipart_headers(),
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers.get("location"), "/admin/login")
+        self.assertEqual(self._send_count(), before_msg)
 
     def test_broadcast_form_text_only_sends(self):
         """POST form tanpa gambar -> send_message ke semua user + halaman hasil."""
@@ -1012,7 +1179,7 @@ class WebhookTest(unittest.TestCase):
             before_photo = self._photo_count()
             body = self._multipart_body({"message": "Halo <b>semua</b>!"})
             status, _, html_body = self._req_raw(
-                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+                "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
             )
             self.assertEqual(status, 200, html_body[:300])
             self.assertIn("Hasil Broadcast", html_body)
@@ -1036,7 +1203,7 @@ class WebhookTest(unittest.TestCase):
                 {"photo": ("foto.png", "image/png", png)},
             )
             status, _, html_body = self._req_raw(
-                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+                "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
             )
             self.assertEqual(status, 200, html_body[:300])
             self.assertEqual(self._photo_count() - before_photo, base)
@@ -1061,7 +1228,7 @@ class WebhookTest(unittest.TestCase):
                 "photo_url": "https://example.com/foto.jpg",
             })
             status, _, _ = self._req_raw(
-                "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+                "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
             )
             self.assertEqual(status, 200)
             self.assertEqual(self._photo_count() - before_photo, base)
@@ -1082,7 +1249,7 @@ class WebhookTest(unittest.TestCase):
             {"photo": ("foto.png", "image/png", png)},
         )
         status, _, html_body = self._req_raw(
-            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
         )
         self.assertEqual(status, 400)
         self.assertIn("1024", html_body)
@@ -1093,7 +1260,7 @@ class WebhookTest(unittest.TestCase):
         before_msg = self._send_count()
         body = self._multipart_body({"message": "   "})
         status, _, _ = self._req_raw(
-            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
         )
         self.assertEqual(status, 400)
         self.assertEqual(self._send_count(), before_msg)
@@ -1107,7 +1274,7 @@ class WebhookTest(unittest.TestCase):
             {"photo": ("evil.txt", "text/plain", b"not an image")},
         )
         status, _, _ = self._req_raw(
-            "POST", TEST_ADMIN_PATH, body, self._multipart_headers(),
+            "POST", "/admin/broadcast", body, self._multipart_headers_authed(),
         )
         self.assertEqual(status, 400)
         self.assertEqual(self._send_count(), before_msg)
@@ -1239,8 +1406,9 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(len(self._repo_events("tidak-ada-repo-xyz")), 0)
 
     def test_admin_page_shows_top_repos(self):
-        """Halaman admin memuat seksi Repo Terpopuler: top 20 sepanjang waktu
-        + top 10 dalam 7 hari terakhir, agregat saja."""
+        """Halaman /admin/stats memuat seksi Repo Terpopuler: top 20 sepanjang
+        waktu + top 10 dalam 7 hari terakhir, agregat saja, + catatan data
+        mulai dari 0 (hanya stats — tanpa daftar user / form broadcast)."""
         self._repo_events()
         try:
             for _ in range(5):
@@ -1261,12 +1429,17 @@ class WebhookTest(unittest.TestCase):
             webhook._run(_seed_old())
             cookie = webhook._admin_session_value()
             status, _, body = self._req_raw(
-                "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
+                "GET", "/admin/stats", headers={"Cookie": f"admin_session={cookie}"},
             )
             self.assertEqual(status, 200, body[:200])
             self.assertIn("Repo Terpopuler", body)
             self.assertIn("Sepanjang waktu (top 20)", body)
             self.assertIn("7 hari terakhir (top 10)", body)
+            self.assertIn(
+                "Data mulai dicatat 5 Des 2026, mulai dari 0 — "
+                "hanya klik/buka asli lewat bot, tanpa data buatan.",
+                body,
+            )
             # All-time: old-repo (9 klik) di atas penthera (5 klik).
             self.assertLess(body.index("old-repo"), body.index("penthera"))
             self.assertIn('<td class="mono">penthera</td><td>5</td><td>2</td>', body)
@@ -1276,6 +1449,10 @@ class WebhookTest(unittest.TestCase):
             self.assertEqual(body.count("old-repo"), 1)
             self.assertEqual(body.count("penthera"), 2)
             self.assertNotIn(TEST_ADMIN_TOKEN, body)
+            self.assertIn('href="/admin/member"', body)
+            self.assertIn('href="/admin/broadcast"', body)
+            self.assertNotIn("Daftar User", body)
+            self.assertNotIn("Kirim Pesan ke Semua User", body)
         finally:
             self._cleanup_repo_events("penthera", "hack-skills", "old-repo")
 

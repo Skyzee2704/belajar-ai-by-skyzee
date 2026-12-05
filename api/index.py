@@ -12,6 +12,15 @@ HASH PBKDF2 passwordnya dan SHA-256 token path, bukan password/token itu
 sendiri; sesi berupa cookie HMAC HttpOnly + Secure; 5x login gagal dari
 satu IP -> kunci 15 menit (tabel admin_login_attempts di Neon).
 
+Admin dipecah jadi 3 halaman bersih TANPA hash/token di URL (Sky,
+5 Des 2026): /admin/member (daftar user), /admin/broadcast (form kirim
+pesan), /admin/stats (ranking repo terpopuler). Ketiganya dilindungi
+SESSION COOKIE 7 hari yang sama — login sekali di /admin atau
+/admin/login (password + lockout IP seperti di atas), lalu cookie yang
+menjaga sesi. URL lama /admin/<token> tetap jalan sebagai pintu masuk:
+GET ke sana memverifikasi token, lalu set cookie sesi + redirect 302 ke
+/admin/member.
+
 GET /go (atau /api/index.py?go=1): redirect Shopee bertanda tangan,
 catat klik di Postgres sebelum mengirim respons 302.
 Mode polling lokal tetap jalan lewat `python bot.py`.
@@ -19,14 +28,15 @@ Mode polling lokal tetap jalan lewat `python bot.py`.
 POST /admin/<token-64-hex>/broadcast: broadcast sekali-kirim ke semua user
 Neon (body JSON {"send_id", "message", "parse_mode": "HTML"}; send_id sama
 tidak pernah dikirim dua kali — tabel `broadcasts`). UI compose-nya ada di
-halaman admin (form multipart ke URL admin saat ini): textarea + toolbar
+/admin/broadcast (form multipart ke URL itu): textarea + toolbar
 format HTML Telegram + preview live + gambar opsional (file upload atau URL;
 pesan jadi caption, maks 1024 karakter; file maks 4 MB).
 
 GET /r/<nama-repo>: redirect analitik repo (Sky, 5 Des 2026) — catat 1 click
 event di tabel `repo_events` lalu 302 ke URL asli entri. Ranking repo
-terpopuler (top 20 sepanjang waktu + top 10 dalam 7 hari, agregat saja)
-tampil di halaman admin.
+terpopuler (top 20 sepanjang waktu + top 10 dalam 7 hari, agregat saja —
+hanya membaca `repo_events`, tanpa data seed/buatan) tampil di /admin/stats.
+Data mulai dicatat 5 Des 2026, mulai dari 0.
 """
 
 from __future__ import annotations
@@ -201,6 +211,38 @@ def _admin_cookie_value(headers) -> str | None:
         name, _, val = part.strip().partition("=")
         if name == _ADMIN_COOKIE:
             return val.strip() or None
+    return None
+
+
+def _admin_session_cookie_header() -> str:
+    """Header Set-Cookie sesi admin: Path=/admin supaya satu cookie
+    berlaku untuk /admin/member, /admin/broadcast, dan /admin/stats."""
+    return (
+        f"{_ADMIN_COOKIE}={_admin_session_value()}; HttpOnly; Secure; "
+        f"SameSite=Lax; Path=/admin; Max-Age={_ADMIN_COOKIE_MAX_AGE}"
+    )
+
+
+# Halaman admin bersih (Sky, 5 Des 2026): tanpa hash/token di URL,
+# dilindungi cookie sesi yang sama.
+_ADMIN_CLEAN_PAGES = ("login", "member", "broadcast", "stats")
+
+
+def _admin_clean_page(path: str, query: str) -> str | None:
+    """Nama halaman admin bersih dari request, atau None.
+
+    Dua bentuk: path langsung /admin/<halaman> (juga /admin = login),
+    dan — lewat rewrite Vercel — /api/index.py?admin_page=<halaman>.
+    """
+    parts = path.split("/")
+    if len(parts) == 3 and parts[1] == "admin" and parts[2] in _ADMIN_CLEAN_PAGES:
+        return parts[2]
+    if path == "/admin":
+        return "login"
+    if path == "/api/index.py":
+        vals = parse_qs(query).get("admin_page") or []
+        if vals and vals[0] in _ADMIN_CLEAN_PAGES:
+            return vals[0]
     return None
 
 
@@ -614,7 +656,7 @@ _ADMIN_STYLE = r"""
 .login-card button{width:100%;margin-top:16px}
 .login-card .muted{font-size:12px;margin:14px 0 0}
 .shell-nav .brand{margin:0}
-.shell-nav .brand span{color:var(--orange)}
+.shell-nav .brand span{color:var(--orange)}.admin-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.admin-nav a{text-decoration:none}.admin-nav a.pill:hover{color:var(--orange);border-color:var(--orange)}
 .admin-heading{margin-bottom:24px}
 .admin-heading h1{margin:12px 0 8px}
 .admin-heading p{color:var(--cream-dim);margin:0}
@@ -639,6 +681,28 @@ _ADMIN_STYLE = r"""
 #bcast-form textarea{min-height:120px}
 #bcast-form .bcast-submit{margin-top:16px}
 """
+
+
+_ADMIN_NAV_ITEMS = (
+    ("member", "👥 Member"),
+    ("broadcast", "📣 Broadcast"),
+    ("stats", "📊 Stats"),
+)
+
+
+def _admin_header(active: str = "") -> str:
+    """Header + nav bar admin (link ke 3 halaman bersih)."""
+    links = []
+    for page, label in _ADMIN_NAV_ITEMS:
+        cls = "pill accent" if page == active else "pill"
+        links.append(
+            f'<a class="{cls}" href="/admin/{page}">{label}</a>'
+        )
+    return (
+        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
+        '</div><nav class="admin-nav" aria-label="Admin">' + "".join(links) + '</nav>'
+        '<div class="spacer"></div><span class="pill accent">Admin</span></header>'
+    )
 
 
 def _admin_page(title: str, content: str) -> str:
@@ -689,7 +753,8 @@ def _admin_time_wita(value: datetime | None) -> str:
     return f"{local:%d} {_ADMIN_MONTHS_ID[local.month - 1]} {local:%Y, %H:%M} WITA"
 
 
-def _admin_list_html(users: list[dict[str, Any]], top_repos: dict[str, list[dict[str, Any]]] | None = None) -> str:
+def _admin_list_html(users: list[dict[str, Any]]) -> str:
+    """Halaman /admin/member: daftar user saja."""
     now = datetime.now(timezone.utc)
     rows = []
     for u in users:
@@ -713,9 +778,8 @@ def _admin_list_html(users: list[dict[str, Any]], top_repos: dict[str, list[dict
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
     return _admin_page(
         "Admin — Daftar User",
-        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
-        '</div><div class="spacer"></div><span class="pill accent">Admin</span></header>'
-        '<main class="app"><div class="admin-heading">'
+        _admin_header("member")
+        + '<main class="app"><div class="admin-heading">'
         '<span class="pill accent">Belajar AI · Admin</span>'
         '<h1>Daftar User</h1><p>Daftar akses belajar pengguna Telegram.</p></div>'
         '<section class="card" aria-labelledby="users-title">'
@@ -727,8 +791,7 @@ def _admin_list_html(users: list[dict[str, Any]], top_repos: dict[str, list[dict
         '<th scope="col">Mulai</th><th scope="col">Berakhir</th>'
         '<th scope="col">Status</th></tr></thead><tbody>'
         + "".join(rows) + '</tbody></table></div></section>'
-        + _admin_broadcast_html(len(users))
-        + _admin_top_repos_html(top_repos) + '</main>',
+        + '</main>',
     )
 
 
@@ -763,12 +826,12 @@ update();
 
 
 def _admin_broadcast_html(user_count: int) -> str:
-    """Seksi compose broadcast di halaman admin: form multipart + toolbar
-    format HTML Telegram + preview live + gambar opsional.
+    """Seksi compose broadcast di halaman /admin/broadcast: form multipart
+    + toolbar format HTML Telegram + preview live + gambar opsional.
 
-    Form tidak punya action (submit ke URL halaman saat ini) supaya token
-    admin tidak tertulis di HTML — routing membedakan form ini dari login
-    lewat Content-Type multipart.
+    Form tidak punya action (submit ke URL halaman saat ini) supaya tidak
+    ada URL yang tertulis di HTML — routing membedakan form ini dari login
+    lewat halaman + Content-Type multipart.
     """
     return (
         '<section class="card" aria-labelledby="broadcast-title">'
@@ -811,6 +874,18 @@ def _admin_broadcast_html(user_count: int) -> str:
     )
 
 
+def _admin_broadcast_page_html(user_count: int) -> str:
+    """Halaman /admin/broadcast: form kirim pesan saja."""
+    return _admin_page(
+        "Admin — Kirim Pesan",
+        _admin_header("broadcast")
+        + '<main class="app"><div class="admin-heading">'
+        '<span class="pill accent">Belajar AI · Admin</span>'
+        '<h1>Kirim Pesan</h1><p>Kirim satu pesan ke semua user Telegram.</p></div>'
+        + _admin_broadcast_html(user_count) + '</main>',
+    )
+
+
 def _admin_top_repos_table(rows: list[dict[str, Any]], caption: str) -> str:
     """Satu tabel ranking (peringkat, repo, klik, dibuka)."""
     body_rows = []
@@ -837,7 +912,14 @@ def _admin_top_repos_table(rows: list[dict[str, Any]], caption: str) -> str:
 
 
 def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
-    """Seksi ranking repo terpopuler di halaman admin (agregat saja)."""
+    """Seksi ranking repo terpopuler (agregat saja).
+
+    Angka di sini HANYA dari tabel `repo_events` (query agregat GROUP BY di
+    `_fetch_top_repos`) — tidak ada data seed/buatan di mana pun. Klik
+    berasal dari redirect /r/<nama> (1 tap = 1 baris click), buka dari
+    kartu detail /skill. Tabel mulai kosong (0) sejak tracking dipasang
+    5 Des 2026 — tidak ada histori sebelum itu.
+    """
     rows_all = (top or {}).get("all") or []
     rows_week = (top or {}).get("week") or []
     return (
@@ -845,11 +927,25 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
         '<h2 id="top-repos-title">📊 Repo Terpopuler</h2>'
         '<p class="muted">Repo yang paling sering diklik dan dibuka user. '
         'Hanya angka agregat per repo — tanpa riwayat klik per user.</p>'
+        '<p class="muted">Data mulai dicatat 5 Des 2026, mulai dari 0 — '
+        'hanya klik/buka asli lewat bot, tanpa data buatan.</p>'
         '<h3>Sepanjang waktu (top 20)</h3>'
         + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
         + '<h3>7 hari terakhir (top 10)</h3>'
         + _admin_top_repos_table(rows_week, "Top 10 dalam 7 hari terakhir")
         + '</section>'
+    )
+
+
+def _admin_stats_page_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
+    """Halaman /admin/stats: statistik repo saja."""
+    return _admin_page(
+        "Admin — Statistik Repo",
+        _admin_header("stats")
+        + '<main class="app"><div class="admin-heading">'
+        '<span class="pill accent">Belajar AI · Admin</span>'
+        '<h1>Statistik Repo</h1><p>Repo yang paling sering diklik dan dibuka user.</p></div>'
+        + _admin_top_repos_html(top) + '</main>',
     )
 
 
@@ -877,9 +973,8 @@ def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
         fail_block = '<p class="ok">Semua user berhasil menerima pesan.</p>'
     return _admin_page(
         "Admin — Hasil Broadcast",
-        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
-        '</div><div class="spacer"></div><span class="pill accent">Admin</span></header>'
-        '<main class="app"><div class="admin-heading">'
+        _admin_header("broadcast")
+        + '<main class="app"><div class="admin-heading">'
         '<span class="pill accent">Belajar AI · Admin</span>'
         '<h1>Hasil Broadcast</h1><p>Pesan sudah dikirim ke semua user.</p></div>'
         '<section class="card" aria-labelledby="result-title">'
@@ -889,7 +984,7 @@ def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
         '<div class="kv"><b>Terkirim</b>' + str(int(result.get("sent", 0))) + '</div>'
         '<div class="kv"><b>Gagal</b>' + str(int(result.get("failed", 0))) + '</div>'
         '</div>' + fail_block +
-        '<p><button type="button" onclick="history.back()">← Kembali ke Admin</button></p>'
+        '<p><a class="btn ghost" href="/admin/broadcast">← Kembali ke Broadcast</a></p>'
         '</section></main>',
     )
 
@@ -898,14 +993,13 @@ def _admin_broadcast_error_html(message: str) -> str:
     """Halaman error pengiriman broadcast dari UI admin."""
     return _admin_page(
         "Admin — Gagal Kirim",
-        '<header class="shell-nav"><div class="brand">SkyBOT <span>Belajar AI</span>'
-        '</div><div class="spacer"></div><span class="pill accent">Admin</span></header>'
-        '<main class="app"><div class="admin-heading">'
+        _admin_header("broadcast")
+        + '<main class="app"><div class="admin-heading">'
         '<span class="pill accent">Belajar AI · Admin</span>'
         '<h1>Gagal Mengirim</h1></div>'
         '<section class="card"><p class="err" role="alert">'
         + html.escape(message) +
-        '</p><p><button type="button" onclick="history.back()">← Kembali</button></p>'
+        '</p><p><a class="btn ghost" href="/admin/broadcast">← Kembali ke Broadcast</a></p>'
         '</section></main>',
     )
 
@@ -958,30 +1052,79 @@ class handler(BaseHTTPRequestHandler):
             return xff.split(",")[0].strip()
         return self.client_address[0]
 
-    def _handle_admin_get(self, token: str) -> None:
+    def _handle_admin_legacy_get(self, token: str) -> None:
+        """GET /admin/<token> lama — pintu masuk backward compat.
+
+        Token valid + sesi ada -> set cookie sesi (Path=/admin) + 303 ke
+        /admin/member. Token valid tanpa sesi -> form login (seperti dulu).
+        """
         admin_path = f"/admin/{token}"
         if _admin_session_valid(_admin_cookie_value(self.headers)):
-            try:
-                users = _run(_fetch_admin_users())
-            except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
-                bot_module.logger.exception("Gagal memuat daftar user admin")
-                self._send_html(
-                    500,
-                    "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
-                    "</body></html>",
-                )
-                return
-            try:
-                top_repos = _run(_fetch_top_repos())
-            except Exception:  # noqa: BLE001 - ranking gagal != halaman admin mati
-                bot_module.logger.exception("Gagal memuat ranking repo admin")
-                top_repos = None
-            self._send_html(200, _admin_list_html(users, top_repos))
+            self._send_redirect(
+                "/admin/member",
+                {"Set-Cookie": _admin_session_cookie_header()},
+            )
         else:
             self._send_html(200, _admin_login_html(admin_path))
 
-    def _handle_admin_post(self, raw: bytes, token: str) -> None:
-        admin_path = f"/admin/{token}"
+    def _handle_admin_login_get(self) -> None:
+        """GET /admin atau /admin/login: form login (atau ke /admin/member
+        kalau sesi sudah valid)."""
+        if _admin_session_valid(_admin_cookie_value(self.headers)):
+            self._send_redirect("/admin/member")
+        else:
+            self._send_html(200, _admin_login_html("/admin/login"))
+
+    def _handle_admin_member_get(self) -> None:
+        """GET /admin/member: daftar user (cookie sesi wajib)."""
+        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+            self._send_redirect("/admin/login")
+            return
+        try:
+            users = _run(_fetch_admin_users())
+        except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
+            bot_module.logger.exception("Gagal memuat daftar user admin")
+            self._send_html(
+                500,
+                "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
+                "</body></html>",
+            )
+            return
+        self._send_html(200, _admin_list_html(users))
+
+    def _handle_admin_broadcast_get(self) -> None:
+        """GET /admin/broadcast: form kirim pesan (cookie sesi wajib)."""
+        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+            self._send_redirect("/admin/login")
+            return
+        try:
+            users = _run(_fetch_admin_users())
+        except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
+            bot_module.logger.exception("Gagal memuat daftar user admin")
+            self._send_html(
+                500,
+                "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
+                "</body></html>",
+            )
+            return
+        self._send_html(200, _admin_broadcast_page_html(len(users)))
+
+    def _handle_admin_stats_get(self) -> None:
+        """GET /admin/stats: ranking repo (cookie sesi wajib)."""
+        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+            self._send_redirect("/admin/login")
+            return
+        try:
+            top_repos = _run(_fetch_top_repos())
+        except Exception:  # noqa: BLE001 - ranking gagal != halaman admin mati
+            bot_module.logger.exception("Gagal memuat ranking repo admin")
+            top_repos = None
+        self._send_html(200, _admin_stats_page_html(top_repos))
+
+    def _handle_admin_login_post(self, raw: bytes) -> None:
+        """POST login password — dipakai /admin/<token> lama, /admin, dan
+        /admin/login. Sukses: cookie sesi (Path=/admin) + 303 /admin/member.
+        Gagal: 401 form login + pesan generik. Lockout tetap seperti dulu."""
         ip = self._client_ip()
         # 1. Lockout dicek SEBELUM verifikasi password (tanpa bocoran).
         try:
@@ -1012,11 +1155,10 @@ class handler(BaseHTTPRequestHandler):
                 _run(_admin_clear_attempts(ip))
             except Exception:  # noqa: BLE001 - login tetap jalan
                 bot_module.logger.exception("Gagal hapus catatan login admin")
-            cookie = (
-                f"{_ADMIN_COOKIE}={_admin_session_value()}; HttpOnly; Secure; "
-                f"SameSite=Lax; Path={admin_path}; Max-Age={_ADMIN_COOKIE_MAX_AGE}"
+            self._send_redirect(
+                "/admin/member",
+                {"Set-Cookie": _admin_session_cookie_header()},
             )
-            self._send_redirect(admin_path, {"Set-Cookie": cookie})
         else:
             try:
                 _run(_admin_record_failure(ip))
@@ -1030,7 +1172,7 @@ class handler(BaseHTTPRequestHandler):
                     "</body></html>",
                 )
                 return
-            self._send_html(401, _admin_login_html(admin_path, error=True))
+            self._send_html(401, _admin_login_html("/admin/login", error=True))
 
     def _handle_admin_broadcast(self, raw: bytes) -> None:
         """POST /admin/<token>/broadcast: kirim satu pesan ke semua user.
@@ -1281,13 +1423,28 @@ class handler(BaseHTTPRequestHandler):
         if _admin_broadcast_token(path, split.query) is not None:
             self._send_json(404, {"ok": False, "error": "not found"})
             return
-        # /admin HANYA di path rahasia; tanpa token / token salah -> 404.
+        # /admin/<token> lama: pintu masuk backward compat — token valid
+        # tanpa sesi -> form login; token valid + sesi -> 302 /admin/member.
+        # Tanpa token / token salah -> 404 (endpoint tetap tersembunyi).
         token = _admin_request_token(path, split.query)
         if token is not None:
             if _admin_path_token_valid(token):
-                self._handle_admin_get(token)
+                self._handle_admin_legacy_get(token)
             else:
                 self._send_json(404, {"ok": False, "error": "not found"})
+            return
+        # Halaman admin bersih (tanpa hash/token): /admin, /admin/login,
+        # /admin/member, /admin/broadcast, /admin/stats.
+        clean_page = _admin_clean_page(path, split.query)
+        if clean_page is not None:
+            if clean_page == "login":
+                self._handle_admin_login_get()
+            elif clean_page == "member":
+                self._handle_admin_member_get()
+            elif clean_page == "broadcast":
+                self._handle_admin_broadcast_get()
+            elif clean_page == "stats":
+                self._handle_admin_stats_get()
             return
         if path in ("/", "/api/index.py"):
             self._send_json(200, {
@@ -1332,7 +1489,26 @@ class handler(BaseHTTPRequestHandler):
                     raw, self.headers.get("Content-Type") or ""
                 )
                 return
-            self._handle_admin_post(raw, token)
+            self._handle_admin_login_post(raw)
+            return
+        # Halaman admin bersih: login POST di /admin dan /admin/login;
+        # form broadcast multipart di /admin/broadcast (cookie sesi wajib).
+        clean_page = _admin_clean_page(path, split.query)
+        if clean_page is not None:
+            if clean_page == "login":
+                self._handle_admin_login_post(raw)
+                return
+            if clean_page == "broadcast":
+                if not _admin_session_valid(_admin_cookie_value(self.headers)):
+                    self._send_redirect("/admin/login")
+                    return
+                ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
+                if ctype == "multipart/form-data":
+                    self._handle_admin_broadcast_form(
+                        raw, self.headers.get("Content-Type") or ""
+                    )
+                    return
+            self._send_json(404, {"ok": False, "error": "not found"})
             return
         if path not in ("/", "/api/index.py", "/api/telegram/webhook"):
             self._send_json(404, {"ok": False, "error": "not found"})

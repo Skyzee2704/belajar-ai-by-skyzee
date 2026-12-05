@@ -679,6 +679,22 @@ class WebhookTest(unittest.TestCase):
                 self.assertEqual(status, 404)
                 self.assertNotIn("<form", body)
 
+    def test_admin_get_malformed_query_token_404(self):
+        """Simulasi rewrite /admin/:token dengan segmen bukan 64-hex
+        (mis. /admin/xyz live): /api/index.py?admin_token=xyz -> 404,
+        bukan health JSON."""
+        status, data = self._req("GET", "/api/index.py?admin_token=xyz")
+        self.assertEqual(status, 404)
+        self.assertFalse(data.get("ok"))
+
+    def test_admin_post_malformed_query_token_404(self):
+        """POST lewat rewrite token bukan 64-hex -> 404, bukan webhook."""
+        status, _ = self._req(
+            "POST", "/api/index.py?admin_token=xyz", FAKE_UPDATE,
+            {"X-Telegram-Bot-Api-Secret-Token": self.secret},
+        )
+        self.assertEqual(status, 404)
+
     def test_admin_get_wrong_token_404(self):
         status, _, body = self._req_raw("GET", "/admin/" + "b" * 64)
         self.assertEqual(status, 404)

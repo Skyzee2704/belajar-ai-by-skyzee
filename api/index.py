@@ -1433,6 +1433,11 @@ class handler(BaseHTTPRequestHandler):
             else:
                 self._send_json(404, {"ok": False, "error": "not found"})
             return
+        # Lewat rewrite /admin/:token dengan token yang bukan 64-hex
+        # (mis. /admin/xyz): 404, jangan jatuh ke health.
+        if path == "/api/index.py" and "admin_token" in parse_qs(split.query):
+            self._send_json(404, {"ok": False, "error": "not found"})
+            return
         # Halaman admin bersih (tanpa hash/token): /admin, /admin/login,
         # /admin/member, /admin/broadcast, /admin/stats.
         clean_page = _admin_clean_page(path, split.query)
@@ -1490,6 +1495,11 @@ class handler(BaseHTTPRequestHandler):
                 )
                 return
             self._handle_admin_login_post(raw)
+            return
+        # Lewat rewrite /admin/:token dengan token yang bukan 64-hex: 404,
+        # jangan sampai diproses sebagai update webhook.
+        if path == "/api/index.py" and "admin_token" in parse_qs(split.query):
+            self._send_json(404, {"ok": False, "error": "not found"})
             return
         # Halaman admin bersih: login POST di /admin dan /admin/login;
         # form broadcast multipart di /admin/broadcast (cookie sesi wajib).

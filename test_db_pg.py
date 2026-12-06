@@ -8,6 +8,7 @@ membersihkan barisnya sendiri — aman dijalankan berulang.
 """
 
 import os
+import asyncio
 import html
 import sys
 import unittest
@@ -68,6 +69,7 @@ class PgRepoAnalyticsTest(unittest.IsolatedAsyncioTestCase):
         pool = await bot.get_pool()
         async with pool.acquire() as conn:
             await conn.execute("DELETE FROM repo_events WHERE repo_name = $1", self.REPO)
+            await conn.execute("DELETE FROM repo_click_dedup WHERE repo_name = $1", self.REPO)
 
     async def test_clicks_persist_with_server_time_and_optional_user(self):
         before = bot._utc_now()
@@ -106,6 +108,139 @@ class PgRepoAnalyticsTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ConnectionError):
                 await bot.record_repo_event(self.REPO, "click")
 
+    async def test_v2_dedup_is_atomic_across_independent_pools(self):
+        first_pool = await bot.get_pool()
+        second_pool = await bot.asyncpg.create_pool(
+            bot._sanitize_database_url(bot.DATABASE_URL), min_size=1, max_size=2,
+        )
+        try:
+            # Dua pool mewakili koneksi instance serverless yang berbeda.
+            with patch.object(bot, "init_db_pg", AsyncMock()), patch.object(
+                bot, "get_pool", AsyncMock(side_effect=[first_pool, second_pool] * 5),
+            ):
+                results = await asyncio.gather(*(
+                    bot.record_repo_event(self.REPO, "click", method="v2", fingerprint="a" * 64)
+                    for _ in range(10)
+                ))
+            self.assertEqual(sum(results), 1)
+            async with first_pool.acquire() as conn:
+                self.assertEqual(await conn.fetchval(
+                    "SELECT count(*) FROM repo_events WHERE repo_name = $1 AND method = 'v2'", self.REPO,
+                ), 1)
+                self.assertEqual(await conn.fetchval(
+                    "SELECT count(*) FROM repo_click_dedup WHERE repo_name = $1", self.REPO,
+                ), 1)
+        finally:
+            await second_pool.close()
+
+    async def test_v2_sliding_window_across_bucket_boundary_then_expires(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO repo_click_dedup VALUES "
+                "($1, $2, floor(extract(epoch FROM clock_timestamp()))::bigint - 1, "
+                "clock_timestamp() - interval '0.2 seconds')", self.REPO, "a" * 64,
+            )
+        self.assertFalse(await bot.record_repo_event(
+            self.REPO, "click", method="v2", fingerprint="a" * 64,
+        ))
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE repo_click_dedup SET claimed_at = clock_timestamp() - interval '2 seconds', "
+                "second_bucket = floor(extract(epoch FROM clock_timestamp()))::bigint - 2 "
+                "WHERE repo_name = $1", self.REPO,
+            )
+        self.assertTrue(await bot.record_repo_event(
+            self.REPO, "click", method="v2", fingerprint="a" * 64,
+        ))
+
+    async def test_v2_bucket_conflict_skips_event(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            # Future bucket guarantees INSERT conflict for this short test;
+            # timestamp older than window bypasses the sliding-window SELECT.
+            await conn.execute(
+                "INSERT INTO repo_click_dedup "
+                "SELECT $1, $2, floor(extract(epoch FROM clock_timestamp()))::bigint + n, "
+                "clock_timestamp() - interval '2 seconds' FROM generate_series(0, 5) n",
+                self.REPO, "a" * 64,
+            )
+        self.assertFalse(await bot.record_repo_event(
+            self.REPO, "click", method="v2", fingerprint="a" * 64,
+        ))
+        async with pool.acquire() as conn:
+            self.assertEqual(await conn.fetchval(
+                "SELECT count(*) FROM repo_events WHERE repo_name = $1", self.REPO,
+            ), 0)
+
+    async def test_v2_cleanup_removes_only_dedup_older_than_60_seconds(self):
+        await bot.record_repo_event(self.REPO, "click")
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO repo_click_dedup VALUES "
+                "($1, 'expired', 1, clock_timestamp() - interval '61 seconds'), "
+                "($1, 'recent', 2, clock_timestamp() - interval '30 seconds')", self.REPO,
+            )
+        await bot.record_repo_event(self.REPO, "click", method="v2", fingerprint="a" * 64)
+        async with pool.acquire() as conn:
+            fingerprints = await conn.fetch(
+                "SELECT fingerprint FROM repo_click_dedup WHERE repo_name = $1", self.REPO,
+            )
+            self.assertEqual({r["fingerprint"] for r in fingerprints}, {"recent", "a" * 64})
+            self.assertEqual(await conn.fetchval(
+                "SELECT count(*) FROM repo_events WHERE repo_name = $1", self.REPO,
+            ), 2)
+
+    async def test_v2_event_failure_rolls_back_claim_so_retry_can_count(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "ALTER TABLE repo_events ADD CONSTRAINT test_v2_insert_failure "
+                "CHECK (repo_name <> 'test-click-only-analytics') NOT VALID"
+            )
+        try:
+            with self.assertRaises(bot.asyncpg.CheckViolationError):
+                await bot.record_repo_event(self.REPO, "click", method="v2", fingerprint="a" * 64)
+            async with pool.acquire() as conn:
+                self.assertEqual(await conn.fetchval(
+                    "SELECT count(*) FROM repo_click_dedup WHERE repo_name = $1", self.REPO,
+                ), 0)
+        finally:
+            async with pool.acquire() as conn:
+                await conn.execute("ALTER TABLE repo_events DROP CONSTRAINT test_v2_insert_failure")
+        self.assertTrue(await bot.record_repo_event(
+            self.REPO, "click", method="v2", fingerprint="a" * 64,
+        ))
+
+    async def test_legacy_schema_migrates_idempotently_without_losing_rows(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            tx = conn.transaction()
+            await tx.start()
+            try:
+                await conn.execute(
+                    "CREATE SCHEMA test_v2_legacy; SET LOCAL search_path TO test_v2_legacy; "
+                    "CREATE TABLE repo_events (id SERIAL PRIMARY KEY, repo_name TEXT NOT NULL, "
+                    "event_type TEXT NOT NULL, user_id BIGINT, "
+                    "created_at TIMESTAMPTZ NOT NULL DEFAULT now()); "
+                    "INSERT INTO repo_events (repo_name, event_type) VALUES ('legacy', 'click')"
+                )
+                original = await conn.fetchrow("SELECT * FROM repo_events")
+                await conn.execute(bot._REPO_ANALYTICS_SCHEMA)
+                await conn.execute(bot._REPO_ANALYTICS_SCHEMA)
+                migrated = await conn.fetchrow("SELECT * FROM repo_events")
+                self.assertEqual(migrated["method"], "v1")
+                self.assertEqual({k: migrated[k] for k in original.keys()}, dict(original))
+                columns = await conn.fetch(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'test_v2_legacy' AND table_name = 'repo_click_dedup'"
+                )
+                self.assertEqual({r["column_name"] for r in columns},
+                                 {"repo_name", "fingerprint", "second_bucket", "claimed_at"})
+            finally:
+                await tx.rollback()
+
 
 class PgQuizTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -120,7 +255,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         pool = await bot.get_pool()
         async with pool.acquire() as conn:
             self.assertEqual(await conn.fetchval("SELECT 1"), 1)
-            for table in ("users", "click_logs", "quiz_state", "quiz_answers", "shopee_clicks", "broadcasts", "repo_events"):
+            for table in ("users", "click_logs", "quiz_state", "quiz_answers", "shopee_clicks", "broadcasts", "repo_events", "repo_click_dedup"):
                 exists = await conn.fetchval(
                     "SELECT count(*) FROM information_schema.tables"
                     " WHERE table_schema = 'public' AND table_name = $1",

@@ -27,7 +27,7 @@ Jalankan:  venv/bin/python test_webhook.py
      /admin/stats — tanpa cookie -> 303 /admin/login; dengan cookie valid ->
      200 halaman masing-masing + nav bar; tiap halaman HANYA memuat
      seksinya sendiri (member = daftar user; broadcast = form compose;
-     stats = Repo Terpopuler + catatan "mulai dari 0"); rewrite
+     stats = Repo Terpopuler + catatan metode v2 dan histori gabungan); rewrite
      /api/index.py?admin_page=<halaman> jalan
    - Broadcast admin (Sky, 5 Des 2026): teks follow X/Threads persis yang
      di-approve; POST /admin/<token>/broadcast token salah / GET -> 404;
@@ -51,7 +51,7 @@ Jalankan:  venv/bin/python test_webhook.py
      semua link repo memakai redirect
      /r/<nama> dengan label tetap GitHub/Drive/Link; /admin/stats memuat
      seksi Repo Terpopuler (top 20 all-time + top 10 7 hari, agregat saja)
-     + catatan data mulai dari 0, hanya menghitung klik
+     + catatan metode v2, hanya menghitung klik
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -1049,6 +1049,8 @@ class WebhookTest(unittest.TestCase):
             self.assertEqual(data.get("failed"), 0)
             self.assertFalse(data.get("duplicate"))
             self.assertEqual(self._send_count() - before, base)
+            for call in ExtBot.send_message.await_args_list[before:]:
+                self.assertTrue(call.kwargs["disable_web_page_preview"])
             # Kirim ulang send_id sama: tidak ada pesan baru.
             status, data = self._req(
                 "POST", TEST_ADMIN_PATH + "/broadcast",
@@ -1202,6 +1204,8 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("Terkirim", html_body)
             self.assertEqual(self._send_count() - before_msg, base)
             self.assertEqual(self._photo_count(), before_photo)
+            for call in ExtBot.send_message.await_args_list[before_msg:]:
+                self.assertTrue(call.kwargs["disable_web_page_preview"])
         finally:
             webhook._run(_cleanup_broadcast_form(users))
 
@@ -1356,11 +1360,11 @@ class WebhookTest(unittest.TestCase):
             async with pool.acquire() as conn:
                 if repo_name is None:
                     return await conn.fetch(
-                        "SELECT repo_name, event_type, user_id, created_at "
+                        "SELECT repo_name, event_type, user_id, created_at, method "
                         "FROM repo_events"
                     )
                 return await conn.fetch(
-                    "SELECT repo_name, event_type, user_id, created_at "
+                    "SELECT repo_name, event_type, user_id, created_at, method "
                     "FROM repo_events WHERE repo_name = $1",
                     repo_name,
                 )
@@ -1373,6 +1377,10 @@ class WebhookTest(unittest.TestCase):
             async with pool.acquire() as conn:
                 await conn.execute(
                     "DELETE FROM repo_events WHERE repo_name = ANY($1)",
+                    list(repo_names),
+                )
+                await conn.execute(
+                    "DELETE FROM repo_click_dedup WHERE repo_name = ANY($1)",
                     list(repo_names),
                 )
 
@@ -1395,8 +1403,12 @@ class WebhookTest(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["event_type"], "click")
             self.assertIsNone(events[0]["user_id"])
+            self.assertEqual(events[0]["method"], "v2")
             # Rewrite Vercel: /r/:name -> /api/index.py?r=:name
-            status, headers, _ = self._req_raw("GET", "/api/index.py?r=penthera")
+            status, headers, _ = self._req_raw(
+                "GET", "/api/index.py?r=penthera",
+                headers={"X-Forwarded-For": "203.0.113.2"},
+            )
             self.assertEqual(status, 302)
             self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
             self.assertEqual(len(self._repo_events("penthera")), 2)
@@ -1420,6 +1432,104 @@ class WebhookTest(unittest.TestCase):
                     self.assertEqual(body, "not found")
             record.assert_not_awaited()
         self.assertEqual(len(self._repo_events("tidak-ada-repo-xyz")), 0)
+
+    def test_repo_bot_preview_crawler_redirect_without_click_or_raw_ua_log(self):
+        self._repo_events()
+        self._cleanup_repo_events("penthera")
+        try:
+            with patch.object(bot, "record_repo_event", AsyncMock()) as record:
+                for ua in (
+                    "TelegramBot", "TelegramBot (like TwitterBot)",
+                    "Slackbot-LinkExpanding 1.0", "facebookexternalhit/1.1",
+                    "Twitterbot/1.0", "Discordbot/2.0", "Googlebot/2.1",
+                    "CustomBOT/1.0", "ExampleCrawler/1", "ExampleSpider/1",
+                    "LinkPreview/1",
+                ):
+                    for path in ("/r/penthera", "/api/index.py?r=penthera"):
+                        with self.subTest(ua=ua, path=path):
+                            private_ua = ua + " private-marker"
+                            with self.assertLogs(bot.logger, level="INFO") as logs:
+                                status, headers, _ = self._req_raw(
+                                    "GET", path, headers={"User-Agent": private_ua},
+                                )
+                            self.assertEqual(status, 302)
+                            self.assertEqual(headers["location"], bot.find_repo_by_name("penthera")["url"])
+                            self.assertTrue(any("disaring" in r.getMessage() for r in logs.records))
+                            self.assertNotIn("private-marker", " ".join(logs.output))
+                record.assert_not_awaited()
+            self.assertEqual(len(self._repo_events("penthera")), 0)
+        finally:
+            self._cleanup_repo_events("penthera")
+
+    def test_repo_human_browsers_telegram_and_empty_ua_count(self):
+        self._repo_events()
+        try:
+            for ua in (
+                "Mozilla/5.0 Chrome/130.0 Safari/537.36",
+                "Mozilla/5.0 Version/18.0 Safari/605.1 Telegram-iOS/11.0",
+                "Telegram-Android/11.0", "", None,
+            ):
+                with self.subTest(ua=ua):
+                    self._cleanup_repo_events("penthera")
+                    headers = {} if ua is None else {"User-Agent": ua}
+                    status, _, _ = self._req_raw("GET", "/r/penthera", headers=headers)
+                    self.assertEqual(status, 302)
+                    events = self._repo_events("penthera")
+                    self.assertEqual(len(events), 1)
+                    self.assertEqual(events[0]["method"], "v2")
+        finally:
+            self._cleanup_repo_events("penthera")
+
+    def test_repo_double_get_same_fingerprint_across_routes_deduplicated(self):
+        self._repo_events()
+        self._cleanup_repo_events("penthera")
+        try:
+            # Browser version and proxy tail differ; first XFF + family agree.
+            requests = (
+                ("/r/penthera", "203.0.113.8, 10.0.0.1", "Chrome/130.0"),
+                ("/api/index.py?r=PENTHERA", "203.0.113.8, 10.0.0.2", "Chrome/131.0"),
+            )
+            with patch.object(bot, "init_db_pg", AsyncMock()):
+                for path, xff, ua in requests:
+                    status, _, _ = self._req_raw(
+                        "GET", path, headers={"X-Forwarded-For": xff, "User-Agent": ua},
+                    )
+                    self.assertEqual(status, 302)
+            self.assertEqual(len(self._repo_events("penthera")), 1)
+        finally:
+            self._cleanup_repo_events("penthera")
+
+    def test_repo_distinct_fingerprints_or_repos_count_separately(self):
+        self._repo_events()
+        self._cleanup_repo_events("penthera", "hack-skills")
+        try:
+            for repo, ip, ua in (
+                ("penthera", "203.0.113.8", "Chrome/130.0"),
+                ("penthera", "203.0.113.9", "Chrome/130.0"),
+                ("penthera", "203.0.113.9", "Firefox/130.0"),
+                ("hack-skills", "203.0.113.9", "Firefox/130.0"),
+            ):
+                status, _, _ = self._req_raw(
+                    "GET", "/r/" + repo,
+                    headers={"X-Forwarded-For": ip, "User-Agent": ua},
+                )
+                self.assertEqual(status, 302)
+            self.assertEqual(len(self._repo_events("penthera")), 3)
+            self.assertEqual(len(self._repo_events("hack-skills")), 1)
+        finally:
+            self._cleanup_repo_events("penthera", "hack-skills")
+
+    def test_repo_fingerprint_uses_family_and_client_ip_fallback(self):
+        self.assertEqual(webhook._repo_ua_family("Telegram-iOS Safari/605.1"), "safari")
+        self.assertEqual(webhook._repo_ua_family("Telegram-Android/11.0"), "telegram")
+        fake = SimpleNamespace(headers={}, client_address=("203.0.113.1", 12345))
+        self.assertEqual(webhook.handler._client_ip(fake), "203.0.113.1")
+        fake.headers = {"X-Forwarded-For": " 203.0.113.2, 10.0.0.1"}
+        self.assertEqual(webhook.handler._client_ip(fake), "203.0.113.2")
+        self.assertEqual(
+            webhook._repo_click_fingerprint("203.0.113.1", "Chrome/130.0"),
+            webhook._repo_click_fingerprint("203.0.113.1", "Chrome/131.0"),
+        )
 
     def test_category_and_search_links_record_click_only_when_followed(self):
         """Link dari handler kategori/Cari Repo benar-benar mencapai redirect."""
@@ -1453,7 +1563,10 @@ class WebhookTest(unittest.TestCase):
                     self.assertIn(f'href="{link}"', text)
                     self.assertNotIn(item["url"], text)
                     self.assertEqual(len(self._repo_events("penthera")), expected_before)
-                    status, headers, _ = self._req_raw("GET", urlsplit(link).path)
+                    status, headers, _ = self._req_raw(
+                        "GET", urlsplit(link).path,
+                        headers={"X-Forwarded-For": f"203.0.113.{expected_before + 10}"},
+                    )
                     self.assertEqual(status, 302)
                     self.assertEqual(headers.get("location"), item["url"])
                     events = self._repo_events("penthera")
@@ -1470,7 +1583,10 @@ class WebhookTest(unittest.TestCase):
                 with patch.object(bot, "record_repo_event", AsyncMock(side_effect=error)) as record:
                     with self.assertLogs(bot.logger, level="ERROR") as logs:
                         status, headers, body = self._req_raw("GET", path)
-                record.assert_awaited_once_with("penthera", "click")
+                record.assert_awaited_once_with(
+                    "penthera", "click", method="v2",
+                    fingerprint=webhook._repo_click_fingerprint("127.0.0.1", ""),
+                )
                 self.assertEqual(status, 302)
                 self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
                 self.assertEqual(headers.get("cache-control"), "no-store")
@@ -1482,16 +1598,25 @@ class WebhookTest(unittest.TestCase):
     def test_admin_page_shows_top_repos(self):
         """Halaman /admin/stats memuat seksi Repo Terpopuler: top 20 sepanjang
         waktu + top 10 dalam 7 hari terakhir, agregat saja, + catatan data
-        mulai dari 0 (hanya stats — tanpa daftar user / form broadcast)."""
+        metode v2 + histori gabungan (hanya stats — tanpa daftar user / form broadcast)."""
         self._repo_events()
+        self._cleanup_repo_events("penthera", "hack-skills", "old-repo", "view-only")
         try:
-            for _ in range(5):
+            for _ in range(3):
                 webhook._run(bot.record_repo_event("penthera", "click"))
+            webhook._run(bot.record_repo_event(
+                "penthera", "click", method="v2", fingerprint="a" * 64,
+            ))
             webhook._run(bot.record_repo_event("hack-skills", "click"))
 
             async def _seed_old():
                 pool = await bot.get_pool()
                 async with pool.acquire() as conn:
+                    # NULL juga histori lama; total penthera = 3 v1 + 1 NULL + 1 v2.
+                    await conn.execute(
+                        "INSERT INTO repo_events (repo_name, event_type, method) "
+                        "VALUES ('penthera', 'click', NULL)"
+                    )
                     await conn.execute(
                         "INSERT INTO repo_events (repo_name, event_type, user_id, created_at) "
                         "SELECT 'old-repo', 'click', NULL, now() - interval '10 days' "
@@ -1514,8 +1639,8 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("Sepanjang waktu (top 20)", body)
             self.assertIn("7 hari terakhir (top 10)", body)
             self.assertIn(
-                "Data mulai dicatat 5 Des 2026, mulai dari 0 — "
-                "hanya klik asli lewat bot, tanpa data buatan.",
+                "Metode v2 sejak 6 Des 2026: klik setelah filter bot/preview "
+                "dan dedup 1 detik. Data lama tetap digabung.",
                 body,
             )
             # All-time: old-repo (9 klik) di atas penthera (5 klik).

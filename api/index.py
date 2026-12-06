@@ -36,7 +36,7 @@ GET /r/<nama-repo>: redirect analitik repo (Sky, 5 Des 2026) — catat 1 click
 event di tabel `repo_events` lalu 302 ke URL asli entri. Ranking repo
 terpopuler (top 20 sepanjang waktu + top 10 dalam 7 hari, agregat saja —
 hanya membaca `repo_events`, tanpa data seed/buatan) tampil di /admin/stats.
-Data mulai dicatat 5 Des 2026, mulai dari 0.
+Metode v2 sejak 6 Des 2026: filter bot/preview dan dedup; histori tetap digabung.
 """
 
 from __future__ import annotations
@@ -50,6 +50,7 @@ import hmac
 import html
 import json
 import os
+import re
 import sys
 import threading
 import uuid
@@ -257,20 +258,38 @@ async def _fetch_admin_users() -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+_REPO_AUTOMATED_UA = re.compile(
+    r"bot|crawler|spider|preview|facebookexternalhit", re.IGNORECASE,
+)
+
+
+def _repo_ua_family(user_agent: str) -> str:
+    """Keluarga browser saja, tanpa versi atau UA lengkap."""
+    ua = user_agent.lower()
+    for family, markers in (
+        ("edge", ("edg/", "edga/", "edgios/")),
+        ("opera", ("opr/", "opera")),
+        ("firefox", ("firefox/", "fxios/")),
+        ("chrome", ("chrome/", "crios/", "chromium/")),
+        ("safari", ("safari/",)),
+        ("telegram", ("telegram",)),
+    ):
+        if any(marker in ua for marker in markers):
+            return family
+    return "other" if ua.strip() else "empty"
+
+
+def _repo_click_fingerprint(ip: str, user_agent: str) -> str:
+    return hashlib.sha256(
+        (ip + "\0" + _repo_ua_family(user_agent)).encode("utf-8")
+    ).hexdigest()
+
+
 async def _repo_events_ensure_table() -> None:
     """Tabel analitik repo (juga dibuat di init_db_pg; pengaman cold start)."""
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
-        await conn.execute(
-            "CREATE TABLE IF NOT EXISTS repo_events ("
-            "id SERIAL PRIMARY KEY, "
-            "repo_name TEXT NOT NULL, "
-            "event_type TEXT NOT NULL, "
-            "user_id BIGINT, "
-            "created_at TIMESTAMPTZ NOT NULL DEFAULT now()); "
-            "CREATE INDEX IF NOT EXISTS repo_events_ranking "
-            "ON repo_events (repo_name, event_type, created_at)"
-        )
+        await conn.execute(bot_module._REPO_ANALYTICS_SCHEMA)
 
 
 async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
@@ -539,7 +558,8 @@ async def _broadcast_send(
                 )
             else:
                 await application.bot.send_message(
-                    chat_id=user_id, text=message, parse_mode=parse_mode
+                    chat_id=user_id, text=message, parse_mode=parse_mode,
+                    disable_web_page_preview=True,
                 )
             sent += 1
         except Exception as exc:  # noqa: BLE001 - satu user gagal != batal
@@ -914,9 +934,8 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
 
     Angka di sini HANYA dari tabel `repo_events` (query agregat GROUP BY di
     `_fetch_top_repos`) — tidak ada data seed/buatan di mana pun. Klik
-    berasal dari redirect /r/<nama> (1 tap = 1 baris click).
-    Tabel mulai kosong (0) sejak tracking dipasang
-    5 Des 2026 — tidak ada histori sebelum itu.
+    berasal dari redirect /r/<nama>, setelah filter UA dan dedup v2.
+    Histori metode lama tetap digabung, tanpa reset data.
     """
     rows_all = (top or {}).get("all") or []
     rows_week = (top or {}).get("week") or []
@@ -925,8 +944,8 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
         '<h2 id="top-repos-title">📊 Repo Terpopuler</h2>'
         '<p class="muted">Repo yang paling sering diklik user. '
         'Hanya angka agregat per repo — tanpa riwayat klik per user.</p>'
-        '<p class="muted">Data mulai dicatat 5 Des 2026, mulai dari 0 — '
-        'hanya klik asli lewat bot, tanpa data buatan.</p>'
+        '<p class="muted">Metode v2 sejak 6 Des 2026: klik setelah filter '
+        'bot/preview dan dedup 1 detik. Data lama tetap digabung.</p>'
         '<h3>Sepanjang waktu (top 20)</h3>'
         + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
         + '<h3>7 hari terakhir (top 10)</h3>'
@@ -1372,9 +1391,9 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def _handle_repo_go(self, query: str, path: str = "") -> None:
-        """Redirect /r/<nama-repo> (analitik klik, Sky 5 Des 2026).
+        """Redirect /r/<nama-repo> (analitik v2, Sky 6 Des 2026).
 
-        Nama dicari di katalog; ketemu -> catat 1 click event -> 302 ke URL
+        Nama dicari di katalog; ketemu -> filter UA + dedup DB -> 302 ke URL
         asli entri. Tidak ketemu -> 404. Gagal mencatat TIDAK menghalangi
         redirect (analitik tidak boleh merusak link), tetapi wajib dicatat
         sebagai ERROR beserta traceback agar kegagalan insert terlihat.
@@ -1392,10 +1411,18 @@ class handler(BaseHTTPRequestHandler):
         if item is None:
             self._send_html(404, "not found", {"Cache-Control": "no-store"})
             return
-        try:
-            _run(bot_module.record_repo_event(item["name"], "click"))
-        except Exception:  # noqa: BLE001 - gagal mencatat != link mati
-            bot_module.logger.exception("Gagal mencatat klik repo %s", item["name"])
+        user_agent = self.headers.get("User-Agent") or ""
+        if _REPO_AUTOMATED_UA.search(user_agent):
+            # Jangan tulis UA lengkap, IP, atau fingerprint ke log.
+            bot_module.logger.info("Klik repo %s disaring: bot/preview/crawler", item["name"])
+        else:
+            try:
+                _run(bot_module.record_repo_event(
+                    item["name"], "click", method="v2",
+                    fingerprint=_repo_click_fingerprint(self._client_ip(), user_agent),
+                ))
+            except Exception:  # noqa: BLE001 - gagal mencatat != link mati
+                bot_module.logger.exception("Gagal mencatat klik repo %s", item["name"])
         self.send_response(302)
         self.send_header("Location", item["url"])
         self.send_header("Cache-Control", "no-store")

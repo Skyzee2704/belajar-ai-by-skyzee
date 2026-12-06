@@ -361,6 +361,29 @@ async def close_pool() -> None:
         _pool_loop = None
 
 
+_REPO_ANALYTICS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS repo_events (
+    id SERIAL PRIMARY KEY,
+    repo_name TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    user_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    method TEXT DEFAULT 'v1'
+);
+ALTER TABLE repo_events ADD COLUMN IF NOT EXISTS method TEXT DEFAULT 'v1';
+CREATE INDEX IF NOT EXISTS repo_events_ranking
+    ON repo_events (repo_name, event_type, created_at);
+CREATE TABLE IF NOT EXISTS repo_click_dedup (
+    repo_name TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    second_bucket BIGINT NOT NULL,
+    claimed_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (repo_name, fingerprint, second_bucket)
+);
+CREATE INDEX IF NOT EXISTS repo_click_dedup_expiry ON repo_click_dedup (claimed_at);
+"""
+
+
 async def init_db_pg() -> None:
     """Inisialisasi schema yang sama dalam satu round trip per cold instance."""
     global _last_schema_init_ms
@@ -423,17 +446,9 @@ CREATE TABLE IF NOT EXISTS broadcasts (
                 status TEXT NOT NULL DEFAULT 'sending',
                 failures JSONB NOT NULL DEFAULT '[]'::jsonb
             );
-CREATE TABLE IF NOT EXISTS repo_events (
-                id SERIAL PRIMARY KEY,
-                repo_name TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                user_id BIGINT,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-            );
-CREATE INDEX IF NOT EXISTS repo_events_ranking
-            ON repo_events (repo_name, event_type, created_at);
             """
         )
+        await conn.execute(_REPO_ANALYTICS_SCHEMA)
         # Migrasi tabel lama (Neon sudah punya quiz_state tanpa kolom ini):
         # tandai apakah user sudah mengetuk tombol "Buka Link Shopee" soal aktifnya.
         await conn.execute(
@@ -727,23 +742,57 @@ def find_repo_by_name(name: str) -> dict[str, Any] | None:
 
 
 async def record_repo_event(
-    repo_name: str, event_type: str, user_id: int | None = None
-) -> None:
+    repo_name: str, event_type: str, user_id: int | None = None,
+    *, method: str = "v1", fingerprint: str | None = None,
+) -> bool:
     """Catat 1 event klik repo di tabel repo_events.
 
     Click dari redirect tidak kenal user (GET polos dari client Telegram)
-    jadi user_id boleh None.
+    jadi user_id boleh None. V2 mengklaim dedup dan menyimpan event dalam
+    satu transaksi; False berarti duplikat. Tidak menyimpan IP/UA mentah.
     """
     if event_type != "click":
         raise ValueError("Analitik repo hanya menerima event click.")
+    if method == "v2" and not fingerprint:
+        raise ValueError("Klik v2 memerlukan fingerprint.")
     await init_db_pg()
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO repo_events (repo_name, event_type, user_id) "
-            "VALUES ($1, $2, $3)",
-            repo_name, event_type, user_id,
-        )
+        async with conn.transaction():
+            if fingerprint is not None:
+                # Lock lintas instance per repo + fingerprint. Periksa waktu
+                # setelah lock agar request paralel/batas bucket tetap aman.
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                    repo_name + ":" + fingerprint,
+                )
+                claimed_at = await conn.fetchval("SELECT clock_timestamp()")
+                await conn.execute(
+                    "DELETE FROM repo_click_dedup "
+                    "WHERE claimed_at < $1::timestamptz - interval '60 seconds'", claimed_at,
+                )
+                if await conn.fetchval(
+                    "SELECT EXISTS (SELECT 1 FROM repo_click_dedup "
+                    "WHERE repo_name = $1 AND fingerprint = $2 "
+                    "AND claimed_at > $3::timestamptz - interval '1 second')",
+                    repo_name, fingerprint, claimed_at,
+                ):
+                    return False
+                claimed = await conn.fetchval(
+                    "INSERT INTO repo_click_dedup "
+                    "(repo_name, fingerprint, second_bucket, claimed_at) "
+                    "VALUES ($1, $2, floor(extract(epoch FROM $3::timestamptz))::bigint, $3) "
+                    "ON CONFLICT (repo_name, fingerprint, second_bucket) DO NOTHING "
+                    "RETURNING 1", repo_name, fingerprint, claimed_at,
+                )
+                if claimed is None:
+                    return False
+            await conn.execute(
+                "INSERT INTO repo_events (repo_name, event_type, user_id, method) "
+                "VALUES ($1, $2, $3, $4)",
+                repo_name, event_type, user_id, method,
+            )
+    return True
 
 
 async def has_verified_shopee_click(

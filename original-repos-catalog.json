@@ -425,6 +425,47 @@
             ]
           },
           "note": ""
+        },
+        {
+          "name": "gsap-skills",
+          "repo": "greensock/gsap-skills",
+          "author": "greensock",
+          "url": "https://github.com/greensock/gsap-skills",
+          "description_id": "Kumpulan 8 skill resmi GSAP yang mengajari agent AI memakai GSAP dengan benar — best practice, pola animasi umum, dan pemakaian plugin.",
+          "description_original": "Official AI skills for GSAP. These skills teach AI coding agents how to correctly use GSAP (GreenSock Animation Platform), including best practices, common animation patterns, and plugin usage.",
+          "license": "MIT",
+          "stars": 19588,
+          "skills_from_this_repo": {
+            "count": 8,
+            "examples": [
+              "gsap-core",
+              "gsap-frameworks",
+              "gsap-performance",
+              "gsap-plugins",
+              "gsap-react",
+              "gsap-scrolltrigger",
+              "gsap-timeline",
+              "gsap-utils"
+            ]
+          },
+          "note": ""
+        },
+        {
+          "name": "motion-design-skill",
+          "repo": "LottieFiles/motion-design-skill",
+          "author": "LottieFiles",
+          "url": "https://github.com/LottieFiles/motion-design-skill",
+          "description_id": "Skill motion design universal untuk agent AI — timing, easing, koreografi, dan 12 prinsip animasi Disney yang diadaptasi untuk UI.",
+          "description_original": "Universal motion design principles for AI agents — timing, easing, choreography, and Disney animation principles adapted for UI",
+          "license": "MIT",
+          "stars": 4188,
+          "skills_from_this_repo": {
+            "count": 1,
+            "examples": [
+              "motion-design"
+            ]
+          },
+          "note": ""
         }
       ]
     },
@@ -498,6 +539,46 @@
             ]
           },
           "note": ""
+        },
+        {
+          "name": "anatomy",
+          "repo": "wheresryan22/anatomy",
+          "author": "wheresryan22",
+          "url": "https://skills.wheresryan.sh/anatomy",
+          "description_id": "Skill agent untuk membuat ilustrasi isometrik interaktif yang detail dari mesin dan sistem kompleks di dunia nyata, sebagai SVG yang rapi.",
+          "description_original": "An agent skill for creating detailed, interactive isometric illustrations of real-world machines and complex systems. Generates polished SVGs with optional WebGL shaders and 3D effects.",
+          "license": "MIT",
+          "stars": 30555,
+          "skills_from_this_repo": {
+            "count": 1,
+            "examples": [
+              "anatomy"
+            ]
+          },
+          "note": "Situs skill: https://skills.wheresryan.sh/anatomy — sumber repo: github.com/wheresryan22/anatomy."
+        },
+        {
+          "name": "ui-ux-pro-max-skill",
+          "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+          "author": "nextlevelbuilder",
+          "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+          "description_id": "Skill AI yang memberi kecerdasan desain untuk membangun UI/UX profesional di berbagai platform.",
+          "description_original": "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.",
+          "license": "MIT",
+          "stars": 159552,
+          "skills_from_this_repo": {
+            "count": 13,
+            "examples": [
+              "banner-design",
+              "brand",
+              "design",
+              "design-system",
+              "slides",
+              "ui-styling",
+              "ui-ux-pro-max"
+            ]
+          },
+          "note": "13 berkas SKILL.md dengan 7 nama skill berbeda — 6 nama muncul di .claude/skills dan cli/assets/skills."
         }
       ]
     },
@@ -1056,6 +1137,30 @@
             "examples": []
           },
           "note": "Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+        },
+        {
+          "name": "blender-skills",
+          "repo": "EL4CTEO/blender-skills",
+          "author": "EL4CTEO",
+          "url": "https://github.com/EL4CTEO/blender-skills",
+          "description_id": "Kumpulan 28 skill alur kerja Blender 5.3 profesional untuk agent AI — modeling, UV, PBR, baking, rigging, animasi, export, dan QA.",
+          "description_original": "Professional Blender 5.3 workflows as Agent Skills for Claude Code, Codex, Gemini CLI, Copilot and Cursor: modeling, UVs, PBR, baking, rigging, animation, export and QA.",
+          "license": "MIT",
+          "stars": 4955,
+          "skills_from_this_repo": {
+            "count": 28,
+            "examples": [
+              "blender-addon-development",
+              "blender-animation",
+              "blender-asset-qa",
+              "blender-character-rigging",
+              "blender-clothing",
+              "blender-core",
+              "blender-environment-kits",
+              "blender-export-pipelines"
+            ]
+          },
+          "note": ""
         }
       ]
     },
@@ -1099,8 +1204,8 @@
     }
   ],
   "stats": {
-    "total_repositories": 62,
-    "total_skills_attributed": 417,
+    "total_repositories": 67,
+    "total_skills_attributed": 468,
     "total_skills_in_old_catalog": 464,
     "local_only_skills_not_in_catalog": 88
   },

@@ -3,7 +3,7 @@
 Jalankan:  venv/bin/python test_webhook.py
 
 1) WebhookTest (16 test HTTP lokal):
-   - GET / -> 200 health (catalog_repositories=62, catalog_categories=9)
+   - GET / -> 200 health (catalog_repositories=67, catalog_categories=9)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
    - POST /start palsu + secret benar -> 200 DAN baris quiz_state tercatat
@@ -62,7 +62,7 @@ Jalankan:  venv/bin/python test_webhook.py
    - Navigasi 1 bubble: semua perpindahan menu memakai edit_message_text, bukan reply_text baru
    - Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah gabung
      ke katalog baru — tidak ada lagi menu:repos
-   - Pure helpers: index repo lokal (62 repo / 9 kategori), batas 4096 char,
+   - Pure helpers: index repo lokal (67 repo / 9 kategori), batas 4096 char,
      menu utama 2 baris (termasuk tombol Tutorial) & command tanpa /tutorial & /cari
    - Menu Tutorial inline: gate kuis saat terkunci, daftar 2 tutorial,
      detail terisi (Muse) + placeholder (3B token) + Back (1 bubble)
@@ -424,8 +424,8 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog baru: 62 repo dalam 9 kategori (bukan 464 skill lama).
-        self.assertEqual(data.get("catalog_repositories"), 62)
+        # Katalog baru: 67 repo dalam 9 kategori (bukan 464 skill lama).
+        self.assertEqual(data.get("catalog_repositories"), 67)
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
@@ -1722,7 +1722,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         main_text = upd_main.callback_query.edit_message_text.call_args.args[0]
         self.assertIn("Menu Utama", main_text)
 
-        # Halaman Games Building: 2 repo, urut alfabetis
+        # Halaman Games Building: 7 repo, urut alfabetis
         page_text, page_kb = bot.build_category_skills_page(
             "games-building", bot.REPO_INDEX, 0
         )
@@ -1751,13 +1751,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_category_pagination_animation_development_and_clamping(self):
-        """Paginasi kategori (6/halaman): Animation 18 repo = 3 halaman,
+        """Paginasi kategori (6/halaman): Animation 20 repo = 4 halaman,
         Development 11 repo = 2 halaman, Bug Bounty 6 repo = 1 halaman
         (tanpa tombol nav); page di luar jangkauan dijepit ke halaman valid."""
-        # Animation halaman 1 dari 3: 6 repo pertama (urut alfabetis)
+        # Animation halaman 1 dari 4: 6 repo pertama (urut alfabetis)
         text0, kb0 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
-        self.assertIn("Halaman 1 dari 3", text0)
-        for name in ("anime", "bang-motion", "claude-animated-shorts", "claude-shorts-skills", "gifenc", "konva"):
+        self.assertIn("Halaman 1 dari 4", text0)
+        for name in ("anime", "bang-motion", "claude-animated-shorts", "claude-shorts-skills", "gifenc", "gsap-skills"):
             self.assertIn(name, text0)
         self.assertNotIn("two.js", text0)
         self.assertEqual(
@@ -1766,10 +1766,10 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cat:animation:1", _collect_callbacks(kb0))
         self.assertIn("menu:kategori", _collect_callbacks(kb0))
 
-        # Animation halaman 2 dari 3: ada prev + next
+        # Animation halaman 2 dari 4: ada prev + next
         text1, kb1 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 1)
-        self.assertIn("Halaman 2 dari 3", text1)
-        for name in ("lottie-web", "lume", "manim", "motion", "motion-canvas", "ola"):
+        self.assertIn("Halaman 2 dari 4", text1)
+        for name in ("konva", "lottie-web", "lume", "manim", "motion", "motion-canvas"):
             self.assertIn(name, text1)
         self.assertNotIn("anime", text1)
         self.assertEqual(
@@ -1778,23 +1778,34 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cat:animation:0", _collect_callbacks(kb1))
         self.assertIn("cat:animation:2", _collect_callbacks(kb1))
 
-        # Animation halaman 3 dari 3: hanya prev, 6 repo terakhir
+        # Animation halaman 3 dari 4: ada prev + next
         text2, kb2 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 2)
-        self.assertIn("Halaman 3 dari 3", text2)
-        for name in ("Proton", "remotion-create", "remotion-skills", "shifty", "TweenJS", "two.js"):
+        self.assertIn("Halaman 3 dari 4", text2)
+        for name in ("motion-design-skill", "ola", "Proton", "remotion-create", "remotion-skills", "shifty"):
             self.assertIn(name, text2)
         self.assertEqual(
-            [b.text for b in kb2.inline_keyboard[0]], ["⬅️"]
+            [b.text for b in kb2.inline_keyboard[0]], ["⬅️", "➡️"]
         )
         self.assertIn("cat:animation:1", _collect_callbacks(kb2))
-        self.assertNotIn("cat:animation:3", _collect_callbacks(kb2))
+        self.assertIn("cat:animation:3", _collect_callbacks(kb2))
+
+        # Animation halaman 4 dari 4: hanya prev, 2 repo terakhir
+        text3, kb3 = bot.build_category_skills_page("animation", bot.REPO_INDEX, 3)
+        self.assertIn("Halaman 4 dari 4", text3)
+        for name in ("TweenJS", "two.js"):
+            self.assertIn(name, text3)
+        self.assertEqual(
+            [b.text for b in kb3.inline_keyboard[0]], ["⬅️"]
+        )
+        self.assertIn("cat:animation:2", _collect_callbacks(kb3))
+        self.assertNotIn("cat:animation:4", _collect_callbacks(kb3))
 
         # Page di luar jangkauan dijepit: 99 -> halaman terakhir, -5 -> pertama
         text99, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, 99)
-        self.assertIn("Halaman 3 dari 3", text99)
+        self.assertIn("Halaman 4 dari 4", text99)
         self.assertIn("two.js", text99)
         text_neg, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, -5)
-        self.assertIn("Halaman 1 dari 3", text_neg)
+        self.assertIn("Halaman 1 dari 4", text_neg)
         self.assertIn("anime", text_neg)
 
         # Development 11 repo = 2 halaman (agent-sync urut pertama)
@@ -1820,17 +1831,17 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         await bot.cb_category_skills(upd, ctx)
         upd.callback_query.edit_message_text.assert_awaited_once()
         sent = upd.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("Halaman 2 dari 3", sent)
+        self.assertIn("Halaman 2 dari 4", sent)
         self.assertIn("manim", sent)
 
     def test_helpers_repo_index_limit_and_removed_commands(self):
-        """Pure helpers: index repo lokal 62/9, tiap repo tepat 1x (gabung,
+        """Pure helpers: index repo lokal 67/9, tiap repo tepat 1x (gabung,
         jangan dobel), batas 4096 char, menu utama 2 baris (termasuk tombol
         Tutorial) & command tanpa /tutorial & /cari."""
-        # Index repo: 62 repo, 9 kategori, jumlah per kategori cocok
-        self.assertEqual(len(bot.REPO_INDEX), 62)
+        # Index repo: 67 repo, 9 kategori, jumlah per kategori cocok
+        self.assertEqual(len(bot.REPO_INDEX), 67)
         self.assertEqual(len(bot.REPO_CATEGORIES), 9)
-        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 62)
+        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 67)
         names = [r["name"] for r in bot.REPO_INDEX]
         self.assertEqual(len(names), len(set(names)))
         # Repo Berguna lama sudah gabung ke katalog — tepat 1x, bukan dobel
@@ -2174,14 +2185,14 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(webhook._application)
         app.shutdown.assert_awaited_once()
 
-    async def test_catalog_loads_62_repos_9_categories_locally(self):
-        """Katalog baru dimuat lokal (tanpa fetch): 62 repo, 9 kategori, jumlah cocok."""
+    async def test_catalog_loads_67_repos_9_categories_locally(self):
+        """Katalog baru dimuat lokal (tanpa fetch): 67 repo, 9 kategori, jumlah cocok."""
         repos, is_fallback = await bot.load_skill_index()
-        self.assertEqual(len(repos), 62)
+        self.assertEqual(len(repos), 67)
         self.assertFalse(is_fallback)
         categories, _ = await bot.load_categories()
         self.assertEqual(len(categories), 9)
-        self.assertEqual(sum(c["count"] for c in categories), 62)
+        self.assertEqual(sum(c["count"] for c in categories), 67)
         page, _ = bot.build_category_skills_page("bug-bounty", repos, 0)
         for name in (
             "Claude-BugHunter",

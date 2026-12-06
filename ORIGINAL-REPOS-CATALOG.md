@@ -1,8 +1,8 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill).
 
-**Total: 62 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) — total **417 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 67 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) — total **468 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
 ## Bug Bounty — 6 repo, 327 skill terlacak
 
@@ -60,7 +60,7 @@ Skill disiplin perilaku yang mengubah AI agent menjadi pemburu bug bounty yang m
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `bugbountyrules`
 
-## Animation — 18 repo, 17 skill terlacak
+## Animation — 20 repo, 26 skill terlacak
 
 ### [claude-shorts-skills](https://github.com/fahniazz/claude-shorts-skills) — oleh @fahniazz (★474, NOASSERTION)
 
@@ -236,7 +236,23 @@ Skill Claude gratis: short cerita animasi viral (karakter 2D di dunia 3D) dengan
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `claude-animated-shorts`
 
-## Design — 4 repo, 4 skill terlacak
+### [gsap-skills](https://github.com/greensock/gsap-skills) — oleh @greensock (★19.588, MIT)
+
+Kumpulan 8 skill resmi GSAP yang mengajari agent AI memakai GSAP dengan benar — best practice, pola animasi umum, dan pemakaian plugin.
+
+*Deskripsi asli repo: "Official AI skills for GSAP. These skills teach AI coding agents how to correctly use GSAP (GreenSock Animation Platform), including best practices, common animation patterns, and plugin usage."*
+
+**Skill Sky yang berasal dari repo ini: 8** — contoh: `gsap-core`, `gsap-frameworks`, `gsap-performance`, `gsap-plugins`, `gsap-react`, `gsap-scrolltrigger`, `gsap-timeline`, `gsap-utils`
+
+### [motion-design-skill](https://github.com/LottieFiles/motion-design-skill) — oleh @LottieFiles (★4.188, MIT)
+
+Skill motion design universal untuk agent AI — timing, easing, koreografi, dan 12 prinsip animasi Disney yang diadaptasi untuk UI.
+
+*Deskripsi asli repo: "Universal motion design principles for AI agents — timing, easing, choreography, and Disney animation principles adapted for UI"*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `motion-design`
+
+## Design — 6 repo, 18 skill terlacak
 
 ### [algorithmic-art](https://github.com/anthropics/skills/tree/main/skills/algorithmic-art) — oleh @anthropics (★203,218, NOASSERTION)
 
@@ -269,6 +285,26 @@ Toolkit memberi tema pada artefak — slide, dokumen, laporan, landing page HTML
 *Deskripsi asli skill (SKILL.md): "Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fly."*
 
 **Skill: 1** — `theme-factory` (dari repo induk anthropics/skills)
+
+### [anatomy](https://skills.wheresryan.sh/anatomy) — oleh @wheresryan22 (★30.555, MIT)
+
+Skill agent untuk membuat ilustrasi isometrik interaktif yang detail dari mesin dan sistem kompleks di dunia nyata, sebagai SVG yang rapi.
+
+*Deskripsi asli repo: "An agent skill for creating detailed, interactive isometric illustrations of real-world machines and complex systems. Generates polished SVGs with optional WebGL shaders and 3D effects."*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `anatomy`
+
+Catatan: Situs skill: https://skills.wheresryan.sh/anatomy — sumber repo: github.com/wheresryan22/anatomy.
+
+### [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) — oleh @nextlevelbuilder (★159.552, MIT)
+
+Skill AI yang memberi kecerdasan desain untuk membangun UI/UX profesional di berbagai platform.
+
+*Deskripsi asli repo: "An AI skill that provides design intelligence for building professional UI/UX across multiple platforms."*
+
+**Skill Sky yang berasal dari repo ini: 13** — contoh: `banner-design`, `brand`, `design`, `design-system`, `slides`, `ui-styling`, `ui-ux-pro-max`
+
+Catatan: 13 berkas SKILL.md dengan 7 nama skill berbeda — 6 nama muncul di .claude/skills dan cli/assets/skills.
 
 ## Dokumen — 5 repo, 5 skill terlacak
 
@@ -496,7 +532,7 @@ Script untuk mendapatkan langganan Google AI Pro.
 
 Catatan: File bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot.
 
-## Games Building — 6 repo, 49 skill terlacak
+## Games Building — 7 repo, 77 skill terlacak
 
 ### [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) — oleh @gamedev-skills (★12,621, Apache-2.0)
 
@@ -557,6 +593,14 @@ Mirror resmi Blender — software 3D open-source.
 **Skill Sky yang berasal dari repo ini: 0** — repo bermanfaat (link-only), bukan sumber skill.
 
 Catatan: Repo bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot.
+
+### [blender-skills](https://github.com/EL4CTEO/blender-skills) — oleh @EL4CTEO (★4.955, MIT)
+
+Kumpulan 28 skill alur kerja Blender 5.3 profesional untuk agent AI — modeling, UV, PBR, baking, rigging, animasi, export, dan QA.
+
+*Deskripsi asli repo: "Professional Blender 5.3 workflows as Agent Skills for Claude Code, Codex, Gemini CLI, Copilot and Cursor: modeling, UVs, PBR, baking, rigging, animation, export and QA."*
+
+**Skill Sky yang berasal dari repo ini: 28** — contoh: `blender-addon-development`, `blender-animation`, `blender-asset-qa`, `blender-character-rigging`, `blender-clothing`, `blender-core`, `blender-environment-kits`, `blender-export-pipelines` (+20 lainnya)
 
 ## Make Fun — 2 repo (repo Sky sendiri)
 

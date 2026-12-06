@@ -729,11 +729,13 @@ def find_repo_by_name(name: str) -> dict[str, Any] | None:
 async def record_repo_event(
     repo_name: str, event_type: str, user_id: int | None = None
 ) -> None:
-    """Catat 1 event analitik repo ('view'/'click') di tabel repo_events.
+    """Catat 1 event klik repo di tabel repo_events.
 
     Click dari redirect tidak kenal user (GET polos dari client Telegram)
-    jadi user_id boleh None; view dari /skill selalu membawa user_id.
+    jadi user_id boleh None.
     """
+    if event_type != "click":
+        raise ValueError("Analitik repo hanya menerima event click.")
     await init_db_pg()
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -1914,15 +1916,6 @@ async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await message.reply_text(
             text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
         )
-        # View dicatat SETELAH balasan terkirim (tanpa latency buat user);
-        # gagal mencatat tidak boleh merusak balasan yang sudah terkirim.
-        try:
-            user = update.effective_user
-            await record_repo_event(
-                item["name"], "view", user.id if user else None
-            )
-        except Exception:  # noqa: BLE001 - analitik tidak boleh merusak balasan
-            logger.exception("Gagal mencatat view repo %s", item["name"])
         return
 
     text = build_search_results_text(query_text, matches)

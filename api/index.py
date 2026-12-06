@@ -282,18 +282,17 @@ async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
     pool = await bot_module.get_pool()
     all_query = (
         "SELECT repo_name, "
-        "COUNT(*) FILTER (WHERE event_type = 'click') AS clicks, "
-        "COUNT(*) FILTER (WHERE event_type = 'view') AS views "
-        "FROM repo_events GROUP BY repo_name "
-        "ORDER BY clicks DESC, views DESC, repo_name ASC LIMIT 20"
+        "COUNT(*) AS clicks "
+        "FROM repo_events WHERE event_type = 'click' GROUP BY repo_name "
+        "ORDER BY clicks DESC, repo_name ASC LIMIT 20"
     )
     week_query = (
         "SELECT repo_name, "
-        "COUNT(*) FILTER (WHERE event_type = 'click') AS clicks, "
-        "COUNT(*) FILTER (WHERE event_type = 'view') AS views "
-        "FROM repo_events WHERE created_at >= now() - interval '7 days' "
+        "COUNT(*) AS clicks "
+        "FROM repo_events WHERE event_type = 'click' "
+        "AND created_at >= now() - interval '7 days' "
         "GROUP BY repo_name "
-        "ORDER BY clicks DESC, views DESC, repo_name ASC LIMIT 10"
+        "ORDER BY clicks DESC, repo_name ASC LIMIT 10"
     )
     async with pool.acquire() as conn:
         all_rows = await conn.fetch(all_query)
@@ -887,26 +886,25 @@ def _admin_broadcast_page_html(user_count: int) -> str:
 
 
 def _admin_top_repos_table(rows: list[dict[str, Any]], caption: str) -> str:
-    """Satu tabel ranking (peringkat, repo, klik, dibuka)."""
+    """Satu tabel ranking (peringkat, repo, klik)."""
     body_rows = []
     for rank, row in enumerate(rows, start=1):
         body_rows.append(
-            '<tr><td>{}</td><td class="mono">{}</td><td>{}</td><td>{}</td></tr>'.format(
+            '<tr><td>{}</td><td class="mono">{}</td><td>{}</td></tr>'.format(
                 rank,
                 html.escape(str(row["repo_name"])),
                 int(row["clicks"]),
-                int(row["views"]),
             )
         )
     if not body_rows:
-        body_rows.append('<tr><td colspan="4" class="empty-state">Belum ada data.</td></tr>')
+        body_rows.append('<tr><td colspan="3" class="empty-state">Belum ada data.</td></tr>')
     return (
         '<div class="table-scroll" role="region" aria-label="'
         + html.escape(caption) + '" tabindex="0">'
         '<table>'
         f'<caption>{html.escape(caption)}</caption>'
         '<thead><tr><th scope="col">#</th><th scope="col">Repo</th>'
-        '<th scope="col">Klik</th><th scope="col">Dibuka</th></tr></thead><tbody>'
+        '<th scope="col">Klik</th></tr></thead><tbody>'
         + "".join(body_rows) + '</tbody></table></div>'
     )
 
@@ -916,8 +914,8 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
 
     Angka di sini HANYA dari tabel `repo_events` (query agregat GROUP BY di
     `_fetch_top_repos`) — tidak ada data seed/buatan di mana pun. Klik
-    berasal dari redirect /r/<nama> (1 tap = 1 baris click), buka dari
-    kartu detail /skill. Tabel mulai kosong (0) sejak tracking dipasang
+    berasal dari redirect /r/<nama> (1 tap = 1 baris click).
+    Tabel mulai kosong (0) sejak tracking dipasang
     5 Des 2026 — tidak ada histori sebelum itu.
     """
     rows_all = (top or {}).get("all") or []
@@ -925,10 +923,10 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
     return (
         '<section class="card" aria-labelledby="top-repos-title">'
         '<h2 id="top-repos-title">📊 Repo Terpopuler</h2>'
-        '<p class="muted">Repo yang paling sering diklik dan dibuka user. '
+        '<p class="muted">Repo yang paling sering diklik user. '
         'Hanya angka agregat per repo — tanpa riwayat klik per user.</p>'
         '<p class="muted">Data mulai dicatat 5 Des 2026, mulai dari 0 — '
-        'hanya klik/buka asli lewat bot, tanpa data buatan.</p>'
+        'hanya klik asli lewat bot, tanpa data buatan.</p>'
         '<h3>Sepanjang waktu (top 20)</h3>'
         + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
         + '<h3>7 hari terakhir (top 10)</h3>'
@@ -944,7 +942,7 @@ def _admin_stats_page_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
         _admin_header("stats")
         + '<main class="app"><div class="admin-heading">'
         '<span class="pill accent">Belajar AI · Admin</span>'
-        '<h1>Statistik Repo</h1><p>Repo yang paling sering diklik dan dibuka user.</p></div>'
+        '<h1>Statistik Repo</h1><p>Repo yang paling sering diklik user.</p></div>'
         + _admin_top_repos_html(top) + '</main>',
     )
 
@@ -1378,7 +1376,8 @@ class handler(BaseHTTPRequestHandler):
 
         Nama dicari di katalog; ketemu -> catat 1 click event -> 302 ke URL
         asli entri. Tidak ketemu -> 404. Gagal mencatat TIDAK menghalangi
-        redirect (analitik tidak boleh merusak link).
+        redirect (analitik tidak boleh merusak link), tetapi wajib dicatat
+        sebagai ERROR beserta traceback agar kegagalan insert terlihat.
         """
         params = parse_qs(query, keep_blank_values=True)
         name = (params.get("r") or [None])[0]

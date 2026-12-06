@@ -53,6 +53,60 @@ async def _cleanup_user(user_id: int) -> None:
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
 
 
+class PgRepoAnalyticsTest(unittest.IsolatedAsyncioTestCase):
+    REPO = "test-click-only-analytics"
+
+    async def asyncSetUp(self):
+        await bot.init_db_pg()
+        await self._cleanup_events()
+
+    async def asyncTearDown(self):
+        await self._cleanup_events()
+        await bot.close_pool()
+
+    async def _cleanup_events(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("DELETE FROM repo_events WHERE repo_name = $1", self.REPO)
+
+    async def test_clicks_persist_with_server_time_and_optional_user(self):
+        before = bot._utc_now()
+        await bot.record_repo_event(self.REPO, "click")
+        await bot.record_repo_event(self.REPO, "click", USER)
+        after = bot._utc_now()
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT repo_name, event_type, user_id, created_at FROM repo_events "
+                "WHERE repo_name = $1 ORDER BY id", self.REPO,
+            )
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row["user_id"] for row in rows], [None, USER])
+        for row in rows:
+            self.assertEqual(row["repo_name"], self.REPO)
+            self.assertEqual(row["event_type"], "click")
+            self.assertLessEqual(before, row["created_at"])
+            self.assertLessEqual(row["created_at"], after)
+
+    async def test_non_click_events_rejected_before_database_access(self):
+        with patch.object(bot, "init_db_pg", AsyncMock()) as init:
+            for event_type in ("view", "open", "", "CLICK"):
+                with self.subTest(event_type=event_type):
+                    with self.assertRaisesRegex(ValueError, "hanya menerima event click"):
+                        await bot.record_repo_event(self.REPO, event_type)
+            init.assert_not_awaited()
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            self.assertEqual(await conn.fetchval(
+                "SELECT count(*) FROM repo_events WHERE repo_name = $1", self.REPO,
+            ), 0)
+
+    async def test_database_failure_propagates_to_redirect_caller(self):
+        with patch.object(bot, "get_pool", AsyncMock(side_effect=ConnectionError("fixture"))):
+            with self.assertRaises(ConnectionError):
+                await bot.record_repo_event(self.REPO, "click")
+
+
 class PgQuizTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         await bot.init_db_pg()

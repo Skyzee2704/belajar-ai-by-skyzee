@@ -47,11 +47,11 @@ Jalankan:  venv/bin/python test_webhook.py
      tanpa cookie -> 303 /admin/login tanpa ada yang terkirim
    - Analitik repo (Sky, 5 Des 2026): GET /r/<nama> -> 302 ke URL asli +
      1 click tercatat (rewrite ?r= juga jalan); repo tidak dikenal -> 404;
-     /skill detail -> 1 view tercatat setelah balasan terkirim (gagal
-     mencatat tidak merusak balasan); semua link repo memakai redirect
+     /skill detail, kategori, dan Cari Repo tidak mencatat event;
+     semua link repo memakai redirect
      /r/<nama> dengan label tetap GitHub/Drive/Link; /admin/stats memuat
      seksi Repo Terpopuler (top 20 all-time + top 10 7 hari, agregat saja)
-     + catatan data mulai dari 0
+     + catatan data mulai dari 0, hanya menghitung klik
 
 2) ButtonFlowTest (offline dengan AsyncMock, tanpa jaringan Telegram):
    - Unlocked user klik "Cari Repo" -> EDIT pesan menu jadi prompt kata kunci + set awaiting_search
@@ -1348,7 +1348,7 @@ class WebhookTest(unittest.TestCase):
         finally:
             webhook._run(_cleanup_broadcast(send_id, users))
 
-    # --- Analitik repo: views + klik (Sky, 5 Des 2026) ---
+    # --- Analitik repo: hanya klik (keputusan Sky, 5 Des 2026) ---
     def _repo_events(self, repo_name=None):
         async def fetch():
             await bot.init_db_pg()
@@ -1421,6 +1421,64 @@ class WebhookTest(unittest.TestCase):
             record.assert_not_awaited()
         self.assertEqual(len(self._repo_events("tidak-ada-repo-xyz")), 0)
 
+    def test_category_and_search_links_record_click_only_when_followed(self):
+        """Link dari handler kategori/Cari Repo benar-benar mencapai redirect."""
+        self._repo_events()
+        self._cleanup_repo_events("penthera")
+        item = bot.find_repo_by_name("penthera")
+        category = item["category"]
+        names = sorted(
+            [repo["name"] for repo in bot.REPO_INDEX if repo["category"] == category],
+            key=str.lower,
+        )
+        page = names.index("penthera") // bot.CATEGORY_PAGE_SIZE
+        link = bot.skill_redirect_url("penthera")
+
+        async def render_category():
+            update = _make_callback_update(FAKE_USER, f"cat:{category}:{page}")
+            await bot.cb_category_skills(update, _make_context())
+            return update.callback_query.edit_message_text.call_args.args[0]
+
+        async def render_search():
+            context = _make_context()
+            await bot.cb_menu_router(_make_callback_update(FAKE_USER, "menu:cari"), context)
+            await bot.msg_search_input(_make_message_update(FAKE_USER, "penthera"), context)
+            return context.bot.edit_message_text.call_args.kwargs["text"]
+
+        try:
+            for expected_before, render in enumerate((render_category, render_search)):
+                with self.subTest(source=render.__name__):
+                    with patch.object(bot, "get_unlock_status", AsyncMock(return_value={"is_unlocked": True})):
+                        text = webhook._run(render())
+                    self.assertIn(f'href="{link}"', text)
+                    self.assertNotIn(item["url"], text)
+                    self.assertEqual(len(self._repo_events("penthera")), expected_before)
+                    status, headers, _ = self._req_raw("GET", urlsplit(link).path)
+                    self.assertEqual(status, 302)
+                    self.assertEqual(headers.get("location"), item["url"])
+                    events = self._repo_events("penthera")
+                    self.assertEqual(len(events), expected_before + 1)
+                    self.assertTrue(all(event["event_type"] == "click" for event in events))
+        finally:
+            self._cleanup_repo_events("penthera")
+
+    def test_repo_redirect_insert_failure_logs_error_then_302(self):
+        """Insert gagal tetap membuka repo, dengan ERROR dan traceback."""
+        for path in ("/r/penthera", "/api/index.py?r=penthera"):
+            with self.subTest(path=path):
+                error = ConnectionError("fixture: database unavailable")
+                with patch.object(bot, "record_repo_event", AsyncMock(side_effect=error)) as record:
+                    with self.assertLogs(bot.logger, level="ERROR") as logs:
+                        status, headers, body = self._req_raw("GET", path)
+                record.assert_awaited_once_with("penthera", "click")
+                self.assertEqual(status, 302)
+                self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
+                self.assertEqual(headers.get("cache-control"), "no-store")
+                self.assertEqual(body, "")
+                self.assertEqual(len(logs.records), 1)
+                self.assertIn("Gagal mencatat klik repo penthera", logs.records[0].getMessage())
+                self.assertIs(logs.records[0].exc_info[1], error)
+
     def test_admin_page_shows_top_repos(self):
         """Halaman /admin/stats memuat seksi Repo Terpopuler: top 20 sepanjang
         waktu + top 10 dalam 7 hari terakhir, agregat saja, + catatan data
@@ -1429,8 +1487,6 @@ class WebhookTest(unittest.TestCase):
         try:
             for _ in range(5):
                 webhook._run(bot.record_repo_event("penthera", "click"))
-            for _ in range(2):
-                webhook._run(bot.record_repo_event("penthera", "view", FAKE_USER))
             webhook._run(bot.record_repo_event("hack-skills", "click"))
 
             async def _seed_old():
@@ -1440,6 +1496,12 @@ class WebhookTest(unittest.TestCase):
                         "INSERT INTO repo_events (repo_name, event_type, user_id, created_at) "
                         "SELECT 'old-repo', 'click', NULL, now() - interval '10 days' "
                         "FROM generate_series(1, 9)"
+                    )
+                    # Histori view sebelum metrik dihapus tidak boleh dihitung.
+                    await conn.execute(
+                        "INSERT INTO repo_events (repo_name, event_type) "
+                        "VALUES ('penthera', 'view'), ('penthera', 'view'), "
+                        "('view-only', 'view')"
                     )
 
             webhook._run(_seed_old())
@@ -1453,13 +1515,17 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("7 hari terakhir (top 10)", body)
             self.assertIn(
                 "Data mulai dicatat 5 Des 2026, mulai dari 0 — "
-                "hanya klik/buka asli lewat bot, tanpa data buatan.",
+                "hanya klik asli lewat bot, tanpa data buatan.",
                 body,
             )
             # All-time: old-repo (9 klik) di atas penthera (5 klik).
             self.assertLess(body.index("old-repo"), body.index("penthera"))
-            self.assertIn('<td class="mono">penthera</td><td>5</td><td>2</td>', body)
-            self.assertIn('<td class="mono">hack-skills</td><td>1</td><td>0</td>', body)
+            self.assertIn('<td class="mono">penthera</td><td>5</td></tr>', body)
+            self.assertIn('<td class="mono">hack-skills</td><td>1</td></tr>', body)
+            self.assertNotIn("Dibuka", body)
+            self.assertNotIn("dibuka", body)
+            self.assertNotIn("view-only", body)
+            self.assertEqual(body.count('<th scope="col">Klik</th>'), 2)
             # old-repo hanya di tabel all-time, bukan di tabel 7 hari;
             # penthera ada di kedua tabel.
             self.assertEqual(body.count("old-repo"), 1)
@@ -1470,7 +1536,7 @@ class WebhookTest(unittest.TestCase):
             self.assertNotIn("Daftar User", body)
             self.assertNotIn("Kirim Pesan ke Semua User", body)
         finally:
-            self._cleanup_repo_events("penthera", "hack-skills", "old-repo")
+            self._cleanup_repo_events("penthera", "hack-skills", "old-repo", "view-only")
 
 
 class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
@@ -2014,9 +2080,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(bot.find_repo_by_name("PENTHERA"))
         self.assertIsNone(bot.find_repo_by_name("tidak-ada-repo-xyz"))
 
-    async def test_skill_detail_records_view(self):
-        """/skill <nama> exact match -> kartu detail + 1 view tercatat
-        (SETELAH balasan terkirim); gagal mencatat tidak merusak balasan."""
+    async def test_skill_detail_does_not_record_view(self):
+        """/skill exact match tetap membalas detail tanpa event analitik."""
         await bot.record_unlock_click(BUTTON_USER, "tester")
 
         async def _clean():
@@ -2039,26 +2104,45 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             ctx = _make_context()
             ctx.args = ["penthera"]
             upd = _make_message_update(BUTTON_USER, "/skill penthera")
-            await bot.cmd_skill(upd, ctx)
+            with patch.object(bot, "record_repo_event", wraps=bot.record_repo_event) as record:
+                await bot.cmd_skill(upd, ctx)
+            record.assert_not_called()
             upd.effective_message.reply_text.assert_awaited_once()
             detail = upd.effective_message.reply_text.call_args.args[0]
             self.assertIn(bot.skill_redirect_url("penthera"), detail)
             self.assertIn("🔗 GitHub", detail)
             rows = await _fetch()
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]["event_type"], "view")
-            self.assertEqual(rows[0]["user_id"], BUTTON_USER)
-            # Gagal mencatat -> balasan tetap terkirim, tanpa event.
-            await _clean()
-            with patch.object(bot, "record_repo_event", AsyncMock(side_effect=RuntimeError("fixture"))):
+            self.assertEqual(len(rows), 0)
+            # Analitik tidak dipanggil meskipun pencatat event sedang gagal.
+            with patch.object(bot, "record_repo_event", AsyncMock(side_effect=RuntimeError("fixture"))) as record:
                 ctx2 = _make_context()
                 ctx2.args = ["penthera"]
                 upd2 = _make_message_update(BUTTON_USER, "/skill penthera")
                 await bot.cmd_skill(upd2, ctx2)
+            record.assert_not_called()
             upd2.effective_message.reply_text.assert_awaited_once()
             self.assertEqual(len(await _fetch()), 0)
         finally:
             await _clean()
+
+    async def test_category_and_search_do_not_record_repo_events(self):
+        """Buka kategori/paginasi dan Cari Repo hanya menampilkan link."""
+        await bot.record_unlock_click(BUTTON_USER, "tester")
+        with patch.object(bot, "record_repo_event", wraps=bot.record_repo_event) as record:
+            for category in bot.CATEGORY_REPOS:
+                count = sum(repo["category"] == category for repo in bot.REPO_INDEX)
+                pages = (count + bot.CATEGORY_PAGE_SIZE - 1) // bot.CATEGORY_PAGE_SIZE
+                for page in range(max(1, pages)):
+                    upd = _make_callback_update(BUTTON_USER, f"cat:{category}:{page}")
+                    await bot.cb_category_skills(upd, _make_context())
+                    upd.callback_query.edit_message_text.assert_awaited_once()
+            for keyword in ("penthera", "bounty", "tidak-ada-repo-xyz"):
+                ctx = _make_context()
+                upd = _make_callback_update(BUTTON_USER, "menu:cari")
+                await bot.cb_menu_router(upd, ctx)
+                await bot.msg_search_input(_make_message_update(BUTTON_USER, keyword), ctx)
+                ctx.bot.edit_message_text.assert_awaited_once()
+            record.assert_not_called()
 
 
 class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):

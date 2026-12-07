@@ -270,6 +270,43 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         status = await bot.get_unlock_status(USER)
         self.assertFalse(status["is_unlocked"])
 
+    async def test_broadcasts_has_last_user_id(self):
+        """Kolom last_user_id ada di tabel broadcasts (resume kirim,
+        8 Des 2026), default 0 untuk baris lama, dan bisa ditulis."""
+        await bot.init_db_pg()
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            col = await conn.fetchrow(
+                "SELECT column_name, column_default, data_type "
+                "FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'broadcasts' "
+                "AND column_name = 'last_user_id'"
+            )
+            self.assertIsNotNone(col, "kolom last_user_id harus ada")
+            self.assertEqual(col["data_type"], "bigint")
+            await conn.execute(
+                "INSERT INTO broadcasts (send_id) VALUES ('test-bcast-col') "
+                "ON CONFLICT (send_id) DO NOTHING"
+            )
+            default = await conn.fetchval(
+                "SELECT last_user_id FROM broadcasts WHERE send_id = 'test-bcast-col'"
+            )
+            self.assertEqual(default, 0)
+            await conn.execute(
+                "UPDATE broadcasts SET last_user_id = 123 "
+                "WHERE send_id = 'test-bcast-col'"
+            )
+            self.assertEqual(
+                await conn.fetchval(
+                    "SELECT last_user_id FROM broadcasts "
+                    "WHERE send_id = 'test-bcast-col'"
+                ),
+                123,
+            )
+            await conn.execute(
+                "DELETE FROM broadcasts WHERE send_id = 'test-bcast-col'"
+            )
+
     async def test_unlock_hours_is_1(self):
         self.assertEqual(bot.UNLOCK_HOURS, 1)
 

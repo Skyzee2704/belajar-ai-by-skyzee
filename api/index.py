@@ -27,7 +27,11 @@ Mode polling lokal tetap jalan lewat `python bot.py`.
 
 POST /admin/<token-64-hex>/broadcast: broadcast sekali-kirim ke semua user
 Neon (body JSON {"send_id", "message", "parse_mode": "HTML"}; send_id sama
-tidak pernah dikirim dua kali — tabel `broadcasts`). UI compose-nya ada di
+tidak pernah dikirim dua kali dari awal — tabel `broadcasts`). Kirim yang
+terpotong batas 30 detik Vercel bisa DILANJUTKAN: progres ditulis per user
+(sent, failed, last_user_id), POST duplikat atas klaim 'sending' berumur
+> 35 detik melanjutkan dari posisi terakhir; klaim lama tanpa last_user_id
+lanjut dari indeks sent+failed (risiko duplikat maks ~9 user). UI compose-nya ada di
 /admin/broadcast (form multipart ke URL itu): textarea + toolbar
 format HTML Telegram + preview live + gambar opsional (file upload atau URL;
 pesan jadi caption, maks 1024 karakter; file maks 4 MB).
@@ -109,6 +113,25 @@ def _run(coro):
     loop = _get_loop()
     future = asyncio.run_coroutine_threadsafe(coro, loop)
     return future.result(timeout=30)
+
+
+def _run_cancellable(coro):
+    """Seperti _run, tapi coroutine DIBATALKAN kalau melewati 30 detik.
+
+    Dipakai untuk kirim broadcast: tanpa pembatalan, coroutine yang timeout
+    tetap jalan di loop dan bisa mengirim bersamaan dengan resume dari
+    POST berikutnya (duplikat). Dengan pembatalan, yang tertinggal hanya
+    progres per user yang sudah tersimpan — resume melanjutkan dari sana.
+    Sisa risiko: pesan yang sedang terkirim saat dibatalkan mungkin sudah
+    sampai tapi progresnya belum tertulis -> maksimal 1 duplikat.
+    """
+    loop = _get_loop()
+    future = asyncio.run_coroutine_threadsafe(coro, loop)
+    try:
+        return future.result(timeout=30)
+    except TimeoutError:
+        future.cancel()
+        raise
 
 
 async def _get_application():
@@ -417,10 +440,13 @@ def _admin_path_token_valid(token: str | None) -> bool:
 # baru — pakai token path admin yang sudah ada.
 _BROADCAST_SEND_DELAY_SECONDS = 0.05
 _BROADCAST_STALE_MINUTES = 10
+# Umur klaim 'sending' minimum sebelum boleh di-resume (detik): pemilik
+# lama pasti sudah mati karena batas Vercel 30 detik; di bawah ini pemilik
+# mungkin masih hidup, jadi POST duplikat hanya mengembalikan progres.
+_BROADCAST_RESUME_MIN_AGE_SECONDS = 35
 _BROADCAST_MAX_SEND_ID_LEN = 128
 _BROADCAST_MAX_PHOTO_BYTES = 4 * 1024 * 1024
 _BROADCAST_CAPTION_MAX_LEN = 1024
-_BROADCAST_PROGRESS_EVERY = 10
 
 
 def _admin_broadcast_token(path: str, query: str) -> str | None:
@@ -461,8 +487,15 @@ async def _broadcast_ensure_table() -> None:
             "total INTEGER NOT NULL DEFAULT 0, "
             "sent INTEGER NOT NULL DEFAULT 0, "
             "failed INTEGER NOT NULL DEFAULT 0, "
+            "last_user_id BIGINT NOT NULL DEFAULT 0, "
             "status TEXT NOT NULL DEFAULT 'sending', "
             "failures JSONB NOT NULL DEFAULT '[]'::jsonb)"
+        )
+        # Migrasi tabel lama (klaim sebelum 8 Des 2026 tanpa kolom ini):
+        # posisi terakhir yang diproses, untuk resume broadcast terpotong.
+        await conn.execute(
+            "ALTER TABLE broadcasts "
+            "ADD COLUMN IF NOT EXISTS last_user_id BIGINT NOT NULL DEFAULT 0"
         )
 
 
@@ -487,19 +520,39 @@ async def _broadcast_send(
     photo: bytes | str | None = None,
 ) -> dict[str, Any]:
     """Kirim satu pesan ke semua user; send_id yang sama tidak pernah
-    dikirim dua kali. Klaim send_id dulu (INSERT ... ON CONFLICT DO NOTHING),
-    baru kirim — jadi dua request bersamaan pun hanya satu yang mengirim.
+    dikirim dua kali dari awal. Klaim send_id dulu (INSERT ... ON CONFLICT
+    DO NOTHING), baru kirim — jadi dua request bersamaan pun hanya satu
+    yang mengirim.
 
-    Klaim 'sending' yang basi (>10 menit, mis. instance mati di tengah
-    kirim) TIDAK PERNAH dikirim ulang: ditandai 'stale' dan hasil terakhir
-    dikembalikan apa adanya — kirim ulang hanya manual dengan send_id baru.
-    Progres DB ditulis tiap 10 user (bukan per user) dan total ditulis di
-    awal, supaya 44 user selesai jauh di bawah batas 30 detik Vercel.
+    Resume (8 Des 2026): total user sudah 230, loop kirim tidak muat dalam
+    batas 30 detik Vercel — pemilik klaim bisa mati di tengah jalan dengan
+    status 'sending'. Progres ditulis SETIAP user (sent, failed,
+    last_user_id), jadi POST duplikat atas klaim 'sending' yang umurnya
+    > 35 detik (pemilik lama pasti sudah mati — batas Vercel 30 detik)
+    MELANJUTKAN kirim dari posisi terakhir, bukan dari awal:
+      - last_user_id > 0: lanjut dari user berikutnya (ORDER BY user_id).
+      - last_user_id = 0 tapi sent+failed > 0 dan total > 0 (klaim kode
+        lama, progres tiap 10 user): lanjut dari indeks sent+failed —
+        batas bawah jumlah yang sudah diproses, jadi risiko duplikat
+        maksimal ~9 user (yang diproses setelah write progres terakhir).
+    Klaim 'sending' muda (<= 35 detik) hanya mengembalikan progres —
+    pemiliknya mungkin masih hidup. Klaim tanpa info posisi sama sekali
+    (last_user_id = 0 dan sent+failed = 0) yang basi (> 10 menit) tetap
+    ditandai 'stale' dan TIDAK PERNAH dikirim ulang.
+    Resume diklaim atomik (UPDATE sent_at WHERE sent_at = nilai lama):
+    dua POST duplikat bersamaan hanya satu yang melanjutkan; yang kalah
+    mengembalikan progres. Total ditulis di awal supaya tetap benar walau
+    request kehabisan waktu.
     `photo`: bytes (file upload) atau str URL -> send_photo dengan caption;
     None -> send_message seperti biasa.
     """
     await _broadcast_ensure_table()
     pool = await bot_module.get_pool()
+    resume: tuple[str, int] | None = None  # ("id", last_user_id) / ("index", skip)
+    sent = 0
+    failed = 0
+    failures: list[dict[str, Any]] = []
+    total = 0
     async with pool.acquire() as conn:
         claimed = await conn.fetchrow(
             "INSERT INTO broadcasts (send_id) VALUES ($1) "
@@ -508,47 +561,94 @@ async def _broadcast_send(
         )
         if claimed is None:
             row = await conn.fetchrow(
-                "SELECT send_id, total, sent, failed, status, failures, sent_at "
-                "FROM broadcasts WHERE send_id = $1",
+                "SELECT send_id, total, sent, failed, status, failures, "
+                "sent_at, last_user_id FROM broadcasts WHERE send_id = $1",
                 send_id,
             )
             assert row is not None  # baru saja diklaim request lain
             row = dict(row)
             if row["status"] == "sending":
-                # Klaim basi: JANGAN kirim ulang (user yang sudah menerima
-                # akan dapat duplikat). Tandai 'stale', kembalikan hasil
-                # terakhir tanpa mengirim apa pun.
                 age = datetime.now(timezone.utc) - row["sent_at"]
-                if age.total_seconds() > _BROADCAST_STALE_MINUTES * 60:
-                    row = await conn.fetchrow(
-                        "UPDATE broadcasts SET status = 'stale' "
-                        "WHERE send_id = $1 "
-                        "RETURNING send_id, total, sent, failed, status, failures",
+                age_s = age.total_seconds()
+                if age_s <= _BROADCAST_RESUME_MIN_AGE_SECONDS:
+                    # Pemilik mungkin masih hidup: jangan sentuh kirimannya.
+                    return {**_broadcast_result(row, duplicate=True),
+                            "status": "sending"}
+                stored_failures = row.get("failures") or []
+                if isinstance(stored_failures, str):
+                    stored_failures = json.loads(stored_failures)
+                last_uid = int(row.get("last_user_id") or 0)
+                done_count = int(row["sent"]) + int(row["failed"])
+                if last_uid > 0:
+                    resume = ("id", last_uid)
+                elif done_count > 0 and int(row["total"]) > 0:
+                    # Klaim kode lama: tanpa last_user_id, posisi =
+                    # indeks sent+failed (batas bawah; duplikat maks ~9).
+                    resume = ("index", done_count)
+                else:
+                    # Tanpa info posisi sama sekali: klaim basi -> 'stale',
+                    # TIDAK PERNAH kirim ulang.
+                    if age_s > _BROADCAST_STALE_MINUTES * 60:
+                        row = await conn.fetchrow(
+                            "UPDATE broadcasts SET status = 'stale' "
+                            "WHERE send_id = $1 "
+                            "RETURNING send_id, total, sent, failed, status, failures",
+                            send_id,
+                        )
+                        assert row is not None
+                        return {
+                            **_broadcast_result(dict(row), duplicate=True),
+                            "status": "stale",
+                        }
+                    return {**_broadcast_result(row, duplicate=True),
+                            "status": "sending"}
+                # Klaim resume atomik: hanya satu POST duplikat yang
+                # melanjutkan; yang kalah mengembalikan progres.
+                claimed_resume = await conn.fetchval(
+                    "UPDATE broadcasts SET sent_at = now() "
+                    "WHERE send_id = $1 AND status = 'sending' "
+                    "AND sent_at = $2 RETURNING send_id",
+                    send_id,
+                    row["sent_at"],
+                )
+                if claimed_resume is None:
+                    fresh = await conn.fetchrow(
+                        "SELECT send_id, total, sent, failed, status, "
+                        "failures FROM broadcasts WHERE send_id = $1",
                         send_id,
                     )
-                    assert row is not None
-                    return {
-                        **_broadcast_result(dict(row), duplicate=True),
-                        "status": "stale",
-                    }
-                return {**_broadcast_result(row, duplicate=True),
-                        "status": "sending"}
-            return _broadcast_result(row, duplicate=True)
-    # Kami pemilik klaim ini: baca semua user, kirim satu per satu.
+                    assert fresh is not None
+                    return {**_broadcast_result(dict(fresh), duplicate=True),
+                            "status": "sending"}
+                sent = int(row["sent"])
+                failed = int(row["failed"])
+                failures = list(stored_failures)
+                total = int(row["total"])
+            else:
+                return _broadcast_result(row, duplicate=True)
+    # Kami pemilik klaim ini (baru atau resume): baca semua user, kirim
+    # satu per satu dari posisi awal/lanjutan.
     async with pool.acquire() as conn:
-        rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
-    # Total ditulis di awal supaya tetap benar walau request kehabisan waktu.
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
-            len(rows),
-            send_id,
-        )
+        all_rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
+    if resume is None:
+        rows = all_rows
+        total = len(rows)
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
+                total,
+                send_id,
+            )
+    elif resume[0] == "id":
+        rows = [r for r in all_rows if int(r["user_id"]) > resume[1]]
+        if total <= 0:
+            total = len(all_rows)
+    else:  # ("index", skip) — klaim lama, lewati N user pertama.
+        rows = all_rows[resume[1]:]
+        if total <= 0:
+            total = len(all_rows)
     application = await _get_application()
-    sent = 0
-    failed = 0
-    failures: list[dict[str, Any]] = []
-    for idx, row in enumerate(rows, 1):
+    for row in rows:
         user_id = int(row["user_id"])
         try:
             if photo is not None:
@@ -565,23 +665,24 @@ async def _broadcast_send(
         except Exception as exc:  # noqa: BLE001 - satu user gagal != batal
             failed += 1
             failures.append({"user_id": user_id, "error": str(exc)[:200]})
-        # Progres DB tiap 10 user saja (bukan per user) — hemat waktu.
-        if idx % _BROADCAST_PROGRESS_EVERY == 0:
-            async with pool.acquire() as conn:
-                await conn.execute(
-                    "UPDATE broadcasts SET sent = $1, failed = $2 "
-                    "WHERE send_id = $3",
-                    sent,
-                    failed,
-                    send_id,
-                )
+        # Progres DB per user (sent, failed, last_user_id) — supaya POST
+        # duplikat bisa melanjutkan dari posisi terakhir.
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE broadcasts SET sent = $1, failed = $2, "
+                "last_user_id = $3 WHERE send_id = $4",
+                sent,
+                failed,
+                user_id,
+                send_id,
+            )
         await asyncio.sleep(_BROADCAST_SEND_DELAY_SECONDS)
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             "UPDATE broadcasts SET total = $1, sent = $2, failed = $3, "
             "status = 'done', failures = $4::jsonb WHERE send_id = $5 "
             "RETURNING send_id, total, sent, failed, failures",
-            len(rows),
+            total,
             sent,
             failed,
             json.dumps(failures),
@@ -966,8 +1067,19 @@ def _admin_stats_page_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
     )
 
 
-def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
-    """Halaman hasil kirim broadcast dari UI admin (tanpa token di mana pun)."""
+def _admin_broadcast_result_html(
+    result: dict[str, Any],
+    message: str = "",
+    photo_url: str = "",
+    had_photo_upload: bool = False,
+) -> str:
+    """Halaman hasil kirim broadcast dari UI admin (tanpa token di mana pun).
+
+    status 'sending' (kirim terpotong timeout 30 detik): halaman progres
+    + form LANJUTKAN dengan send_id yang sama. status 'stale': beri tahu
+    tidak bisa dilanjutkan otomatis, sarankan broadcast baru. Selain itu
+    (selesai): ringkasan akhir seperti sebelumnya.
+    """
     failures = result.get("failures") or []
     rows = []
     for f in failures:
@@ -988,6 +1100,73 @@ def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
         fail_block = '<p class="muted">Detail gagal tidak tersedia.</p>'
     else:
         fail_block = '<p class="ok">Semua user berhasil menerima pesan.</p>'
+    summary = (
+        '<div class="grid">'
+        '<div class="kv"><b>Total user</b>' + str(int(result.get("total", 0))) + '</div>'
+        '<div class="kv"><b>Terkirim</b>' + str(int(result.get("sent", 0))) + '</div>'
+        '<div class="kv"><b>Gagal</b>' + str(int(result.get("failed", 0))) + '</div>'
+        '</div>' + fail_block
+    )
+    status = result.get("status") or "done"
+    if status == "sending":
+        # Kirim terpotong: form LANJUTKAN membawa send_id + pesan yang sama
+        # (pesan/foto tidak disimpan di server, jadi dikirim ulang lewat
+        # hidden field — bukan jalur kirim baru, _broadcast_send yang sama
+        # melanjutkan dari posisi terakhir).
+        send_id = str(result.get("send_id") or "")
+        continue_form = (
+            '<form method="post" enctype="multipart/form-data">'
+            '<input type="hidden" name="send_id" value="'
+            + html.escape(send_id, quote=True) + '">'
+            '<input type="hidden" name="message" value="'
+            + html.escape(message, quote=True) + '">'
+        )
+        if photo_url:
+            continue_form += (
+                '<input type="hidden" name="photo_url" value="'
+                + html.escape(photo_url, quote=True) + '">'
+            )
+        if had_photo_upload:
+            continue_form += (
+                '<input type="hidden" name="had_photo_upload" value="1">'
+                '<label for="bcast-photo-resume">Gambar — lampirkan ulang '
+                'untuk melanjutkan</label>'
+                '<input id="bcast-photo-resume" type="file" name="photo" '
+                'accept="image/*">'
+            )
+        continue_form += (
+            '<button type="submit" class="bcast-submit">'
+            'Lanjutkan Pengiriman</button></form>'
+        )
+        return _admin_page(
+            "Admin — Broadcast Berjalan",
+            _admin_header("broadcast")
+            + '<main class="app"><div class="admin-heading">'
+            '<span class="pill accent">Belajar AI · Admin</span>'
+            '<h1>Masih Mengirim</h1><p>Pengiriman terpotong batas waktu server — '
+            'sebagian sudah terkirim. Tekan Lanjutkan untuk mengirim ke user '
+            'berikutnya tanpa duplikat.</p></div>'
+            '<section class="card" aria-labelledby="result-title">'
+            '<h2 id="result-title">Progres</h2>'
+            + summary + continue_form +
+            '<p><a class="btn ghost" href="/admin/broadcast">← Kembali ke Broadcast</a></p>'
+            '</section></main>',
+        )
+    if status == "stale":
+        return _admin_page(
+            "Admin — Broadcast Terhenti",
+            _admin_header("broadcast")
+            + '<main class="app"><div class="admin-heading">'
+            '<span class="pill accent">Belajar AI · Admin</span>'
+            '<h1>Tidak Bisa Dilanjutkan</h1><p>Pengiriman ini sudah terlalu lama '
+            'terhenti dan tidak bisa dilanjutkan otomatis. Buat broadcast baru '
+            'dari halaman Broadcast.</p></div>'
+            '<section class="card" aria-labelledby="result-title">'
+            '<h2 id="result-title">Ringkasan Terakhir</h2>'
+            + summary +
+            '<p><a class="btn ghost" href="/admin/broadcast">← Kembali ke Broadcast</a></p>'
+            '</section></main>',
+        )
     return _admin_page(
         "Admin — Hasil Broadcast",
         _admin_header("broadcast")
@@ -996,11 +1175,7 @@ def _admin_broadcast_result_html(result: dict[str, Any]) -> str:
         '<h1>Hasil Broadcast</h1><p>Pesan sudah dikirim ke semua user.</p></div>'
         '<section class="card" aria-labelledby="result-title">'
         '<h2 id="result-title">Ringkasan</h2>'
-        '<div class="grid">'
-        '<div class="kv"><b>Total user</b>' + str(int(result.get("total", 0))) + '</div>'
-        '<div class="kv"><b>Terkirim</b>' + str(int(result.get("sent", 0))) + '</div>'
-        '<div class="kv"><b>Gagal</b>' + str(int(result.get("failed", 0))) + '</div>'
-        '</div>' + fail_block +
+        + summary +
         '<p><a class="btn ghost" href="/admin/broadcast">← Kembali ke Broadcast</a></p>'
         '</section></main>',
     )
@@ -1238,7 +1413,9 @@ class handler(BaseHTTPRequestHandler):
             )
             return
         try:
-            result = _run(_broadcast_send(send_id, message, parse_mode, photo=photo))
+            result = _run_cancellable(
+                _broadcast_send(send_id, message, parse_mode, photo=photo)
+            )
         except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
             bot_module.logger.exception("Gagal broadcast admin")
             self._send_json(500, {"ok": False, "error": "internal error"})
@@ -1249,13 +1426,23 @@ class handler(BaseHTTPRequestHandler):
         """POST form multipart dari UI admin: kirim pesan (+ gambar opsional)
         ke semua user. Hasilnya halaman HTML (bukan JSON).
 
-        Form tidak membawa send_id — dibuat server-side (admin-ui-<uuid>)
+        Form baru tidak membawa send_id — dibuat server-side (admin-ui-<uuid>)
         supaya tiap pengiriman dari UI selalu sekali-kirim dan tidak bisa
-        diduplikasi dari browser. File upload menang atas URL gambar.
+        diduplikasi dari browser. Form LANJUTKAN (dari halaman progres)
+        membawa send_id yang sama -> _broadcast_send melanjutkan dari
+        posisi terakhir (jalur resume yang sama dengan endpoint JSON),
+        bukan kirim ulang. File upload menang atas URL gambar.
+
+        Timeout 30 detik di tengah kirim (230 user) BUKAN error: coroutine
+        dibatalkan (progres per user sudah tersimpan), progres diambil dari
+        klaim yang sama, dan halaman progres ditampilkan — Sky bisa menekan
+        LANJUTKAN tanpa duplikat ke penerima awal.
         """
         fields, files = _parse_multipart_form(raw, content_type)
         message = fields.get("message") or ""
         photo_url = (fields.get("photo_url") or "").strip()
+        send_id = (fields.get("send_id") or "").strip()
+        had_photo_upload = (fields.get("had_photo_upload") or "").strip() == "1"
         photo: bytes | str | None = None
         photo_file = files.get("photo")
         if photo_file is not None:
@@ -1276,6 +1463,17 @@ class handler(BaseHTTPRequestHandler):
                     )
                     return
                 photo = data
+        if photo is None and had_photo_upload:
+            # Resume kirim berfoto: file tidak tersimpan di server, jadi
+            # gambar harus dilampirkan ulang — kalau tidak, penerima
+            # berikut akan dapat pesan teks tanpa foto.
+            self._send_html(
+                400,
+                _admin_broadcast_error_html(
+                    "Lampirkan ulang gambarnya untuk melanjutkan."
+                ),
+            )
+            return
         if photo is None and photo_url:
             if not _broadcast_photo_url_ok(photo_url):
                 self._send_html(
@@ -1306,18 +1504,70 @@ class handler(BaseHTTPRequestHandler):
                 ),
             )
             return
-        send_id = f"admin-ui-{uuid.uuid4().hex}"
+        if send_id:
+            if (
+                len(send_id) > _BROADCAST_MAX_SEND_ID_LEN
+                or not send_id.startswith("admin-ui-")
+            ):
+                self._send_html(
+                    400,
+                    _admin_broadcast_error_html("send_id tidak valid."),
+                )
+                return
+        else:
+            send_id = f"admin-ui-{uuid.uuid4().hex}"
+        # Foto upload tidak tersimpan di server: halaman progres harus tahu
+        # apakah kirim awal memakai file (wajib lampir ulang) atau URL.
+        resume_photo_upload = had_photo_upload or isinstance(photo, bytes)
+        resume_photo_url = photo_url if isinstance(photo, str) else ""
         try:
-            result = _run(
+            result = _run_cancellable(
                 _broadcast_send(send_id, message, "HTML", photo=photo)
             )
+        except TimeoutError:
+            # Sebagian sudah terkirim; ambil progres tersimpan dari klaim
+            # yang sama (umur < 35 detik -> jalur duplikat, cepat) dan
+            # tampilkan halaman progres, bukan error.
+            bot_module.logger.warning(
+                "Broadcast form timeout, tampilkan progres: %s", send_id
+            )
+            try:
+                result = _run(
+                    _broadcast_send(send_id, message, "HTML", photo=photo)
+                )
+            except Exception:  # noqa: BLE001 - DB down = fail closed
+                bot_module.logger.exception(
+                    "Gagal ambil progres broadcast (form)"
+                )
+                self._send_html(
+                    500, _admin_broadcast_error_html("Terjadi kesalahan.")
+                )
+                return
+            self._send_html(
+                200,
+                _admin_broadcast_result_html(
+                    result,
+                    message=message,
+                    photo_url=resume_photo_url,
+                    had_photo_upload=resume_photo_upload,
+                ),
+            )
+            return
         except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
             bot_module.logger.exception("Gagal broadcast admin (form)")
             self._send_html(
                 500, _admin_broadcast_error_html("Terjadi kesalahan.")
             )
             return
-        self._send_html(200, _admin_broadcast_result_html(result))
+        self._send_html(
+            200,
+            _admin_broadcast_result_html(
+                result,
+                message=message,
+                photo_url=resume_photo_url,
+                had_photo_upload=resume_photo_upload,
+            ),
+        )
 
     def _handle_shopee_go(self, query: str, path: str = "") -> None:
         """Redirect pendek /shopee-link<N>/<kode> (dan fallback HMAC lama).

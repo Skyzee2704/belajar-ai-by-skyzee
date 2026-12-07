@@ -478,6 +478,7 @@ CREATE TABLE IF NOT EXISTS broadcasts (
                 total INTEGER NOT NULL DEFAULT 0,
                 sent INTEGER NOT NULL DEFAULT 0,
                 failed INTEGER NOT NULL DEFAULT 0,
+                last_user_id BIGINT NOT NULL DEFAULT 0,
                 status TEXT NOT NULL DEFAULT 'sending',
                 failures JSONB NOT NULL DEFAULT '[]'::jsonb
             );
@@ -493,6 +494,12 @@ CREATE TABLE IF NOT EXISTS broadcasts (
         # Kode pendek acak per soal, untuk link redirect /shopee-link<N>/<kode>.
         await conn.execute(
             "ALTER TABLE quiz_state ADD COLUMN IF NOT EXISTS go_code TEXT"
+        )
+        # Posisi terakhir broadcast yang diproses (resume kirim terpotong,
+        # 8 Des 2026): user_id terakhir yang sudah dicoba kirim.
+        await conn.execute(
+            "ALTER TABLE broadcasts "
+            "ADD COLUMN IF NOT EXISTS last_user_id BIGINT NOT NULL DEFAULT 0"
         )
     _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")

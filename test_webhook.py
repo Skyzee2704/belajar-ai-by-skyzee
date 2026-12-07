@@ -35,8 +35,11 @@ Jalankan:  venv/bin/python test_webhook.py
      rewrite /api/index.py?admin_token=..&broadcast=1 jalan; 1 user gagal
      -> yang lain tetap terkirim + tercatat di failures; body tidak
      valid (pesan kosong/kepanjangan, parse_mode bukan HTML, JSON rusak)
-     -> 400 tanpa ada pesan terkirim; klaim 'sending' basi -> ditandai
-     'stale', TIDAK PERNAH kirim ulang
+     -> 400 tanpa ada pesan terkirim; resume broadcast (8 Des 2026):
+     klaim 'sending' > 35 detik dilanjutkan dari last_user_id (atau dari
+     indeks sent+failed untuk klaim lama), progres per user; klaim muda
+     <= 35 detik hanya kembalikan progres; klaim basi tanpa info posisi
+     -> ditandai 'stale', TIDAK PERNAH kirim ulang
    - UI broadcast di /admin/broadcast (Sky, 5 Des 2026): halaman broadcast
      memuat form compose (toolbar Tebal/Miring/Garis bawah/Coret/Kode/Link +
      preview + penghitung karakter + gambar file/URL); POST form tanpa
@@ -1310,8 +1313,10 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(self._send_count(), before_msg)
 
     def test_broadcast_stale_claim_never_resends(self):
-        """Klaim 'sending' basi -> ditandai stale, hasil lama kembali,
-        TIDAK kirim ulang ke siapa pun."""
+        """Klaim 'sending' basi TANPA info posisi (last_user_id = 0 dan
+        sent+failed = 0) -> ditandai stale, hasil lama kembali, TIDAK
+        kirim ulang ke siapa pun. (Klaim dengan sent+failed > 0 kini
+        di-resume lewat jalur legacy, bukan stale — lihat tes resume.)"""
         send_id = "test-bcast-stale-20261205"
         users = self._BROADCAST_USERS[:2]
 
@@ -1321,7 +1326,7 @@ class WebhookTest(unittest.TestCase):
             async with pool.acquire() as conn:
                 await conn.execute(
                     "INSERT INTO broadcasts (send_id, total, sent, failed, "
-                    "status, failures, sent_at) VALUES ($1, 3, 2, 0, 'sending', "
+                    "status, failures, sent_at) VALUES ($1, 3, 0, 0, 'sending', "
                     "'[]'::jsonb, now() - interval '11 minutes') "
                     "ON CONFLICT (send_id) DO NOTHING",
                     send_id,
@@ -1338,7 +1343,7 @@ class WebhookTest(unittest.TestCase):
             self.assertEqual(status, 200, data)
             self.assertTrue(data.get("duplicate"))
             self.assertEqual(data.get("status"), "stale")
-            self.assertEqual(data.get("sent"), 2)
+            self.assertEqual(data.get("sent"), 0)
             self.assertEqual(self._send_count(), before)
 
             async def _status():
@@ -1349,6 +1354,296 @@ class WebhookTest(unittest.TestCase):
                     )
 
             self.assertEqual(webhook._run(_status()), "stale")
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_resume_from_last_user_id(self):
+        """Klaim 'sending' > 35 detik dengan last_user_id > 0 -> POST
+        duplikat melanjutkan dari user berikutnya, tanpa duplikat, dan
+        berakhir 'done' dengan sent+failed = total user."""
+        send_id = "test-bcast-resume-id-20261208"
+        users = self._BROADCAST_USERS  # 3 user
+        last_uid = users[1]
+
+        async def _seed_claim():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO broadcasts (send_id, total, sent, failed, "
+                    "last_user_id, status, failures, sent_at) VALUES "
+                    "($1, 3, 2, 0, $2, 'sending', '[]'::jsonb, "
+                    "now() - interval '40 seconds') "
+                    "ON CONFLICT (send_id) DO NOTHING",
+                    send_id, last_uid,
+                )
+
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(_seed_claim())
+            before = self._send_count()
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("ok"))
+            self.assertFalse(data.get("duplicate"))
+            self.assertEqual(data.get("total"), 3)
+            self.assertEqual(data.get("sent"), 3)
+            self.assertEqual(data.get("failed"), 0)
+            # Hanya user ke-3 yang menerima pesan baru.
+            self.assertEqual(self._send_count() - before, 1)
+            call = ExtBot.send_message.await_args_list[before]
+            self.assertEqual(call.kwargs.get("chat_id"), users[2])
+
+            async def _row():
+                pool = await bot.get_pool()
+                async with pool.acquire() as conn:
+                    return await conn.fetchrow(
+                        "SELECT status, sent, failed, last_user_id "
+                        "FROM broadcasts WHERE send_id = $1", send_id
+                    )
+
+            row = webhook._run(_row())
+            self.assertEqual(row["status"], "done")
+            self.assertEqual(row["sent"], 3)
+            self.assertEqual(row["failed"], 0)
+            self.assertEqual(row["last_user_id"], users[2])
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_legacy_resume_skips_sent_failed(self):
+        """Klaim lama (last_user_id = 0, sent+failed > 0, total > 0) berumur
+        > 35 detik -> POST duplikat melanjutkan dari indeks sent+failed:
+        30 user pertama TIDAK menerima duplikat, kirim lanjut dari
+        user ke-31, berakhir 'done'."""
+        send_id = "test-bcast-resume-legacy-20261208"
+        users = [900000001 + i for i in range(35)]
+
+        async def _seed_claim():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO broadcasts (send_id, total, sent, failed, "
+                    "status, failures, sent_at) VALUES ($1, 100, 30, 0, "
+                    "'sending', '[]'::jsonb, now() - interval '40 seconds') "
+                    "ON CONFLICT (send_id) DO NOTHING",
+                    send_id,
+                )
+
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(_seed_claim())
+            before = self._send_count()
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("ok"))
+            self.assertFalse(data.get("duplicate"))
+            self.assertEqual(data.get("sent"), 35)
+            self.assertEqual(data.get("failed"), 0)
+            # Tepat 5 pesan baru, semuanya ke user 31-35.
+            new_calls = ExtBot.send_message.await_args_list[before:]
+            self.assertEqual(len(new_calls), 5)
+            recipients = [c.kwargs.get("chat_id") for c in new_calls]
+            self.assertEqual(recipients, users[30:])
+            for uid in users[:30]:
+                self.assertNotIn(uid, recipients)
+
+            async def _row():
+                pool = await bot.get_pool()
+                async with pool.acquire() as conn:
+                    return await conn.fetchrow(
+                        "SELECT status, sent, failed, last_user_id "
+                        "FROM broadcasts WHERE send_id = $1", send_id
+                    )
+
+            row = webhook._run(_row())
+            self.assertEqual(row["status"], "done")
+            self.assertEqual(row["sent"], 35)
+            self.assertEqual(row["last_user_id"], users[-1])
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_young_claim_returns_progress_only(self):
+        """Klaim 'sending' muda (< 35 detik) -> POST duplikat hanya
+        mengembalikan progres, TIDAK ada pesan baru (pemilik mungkin
+        masih hidup)."""
+        send_id = "test-bcast-young-20261208"
+        users = self._BROADCAST_USERS[:2]
+
+        async def _seed_claim():
+            await bot.init_db_pg()
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO broadcasts (send_id, total, sent, failed, "
+                    "last_user_id, status, failures, sent_at) VALUES "
+                    "($1, 2, 1, 0, $2, 'sending', '[]'::jsonb, "
+                    "now() - interval '10 seconds') "
+                    "ON CONFLICT (send_id) DO NOTHING",
+                    send_id, users[0],
+                )
+
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(_seed_claim())
+            before = self._send_count()
+            status, data = self._req(
+                "POST", TEST_ADMIN_PATH + "/broadcast",
+                self._broadcast_body(send_id),
+            )
+            self.assertEqual(status, 200, data)
+            self.assertTrue(data.get("duplicate"))
+            self.assertEqual(data.get("status"), "sending")
+            self.assertEqual(data.get("sent"), 1)
+            self.assertEqual(self._send_count(), before)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    # --- Resume broadcast dari UI form (Sky, 8 Des 2026) ---
+    async def _seed_form_claim(self, send_id, total, sent, failed,
+                               last_uid, age_sql):
+        """Klaim 'sending' tiruan untuk uji resume form."""
+        await bot.init_db_pg()
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO broadcasts (send_id, total, sent, failed, "
+                "last_user_id, status, failures, sent_at) VALUES "
+                f"($1, $2, $3, $4, $5, 'sending', '[]'::jsonb, {age_sql}) "
+                "ON CONFLICT (send_id) DO NOTHING",
+                send_id, total, sent, failed, last_uid,
+            )
+
+    def test_broadcast_form_timeout_shows_progress_page(self):
+        """Form POST yang timeout di tengah -> halaman progres (bukan
+        error 500), send_id yang sama dipakai ulang di form Lanjutkan,
+        dan TIDAK ada pesan baru terkirim."""
+        send_id = "admin-ui-form-timeout-20261208"
+        users = self._BROADCAST_USERS[:2]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(self._seed_form_claim(
+                send_id, 3, 1, 0, users[0], "now() - interval '5 seconds'"))
+            before = self._send_count()
+            real_run = webhook._run_cancellable
+            calls = {"n": 0}
+
+            def _flaky(coro):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    coro.close()
+                    raise TimeoutError("simulasi timeout 30 detik")
+                return real_run(coro)
+
+            body = self._multipart_body({
+                "message": "Halo <b>semua</b>!",
+                "send_id": send_id,
+            })
+            with patch.object(webhook, "_run_cancellable", side_effect=_flaky):
+                status, _, html_body = self._req_raw(
+                    "POST", "/admin/broadcast", body,
+                    self._multipart_headers_authed(),
+                )
+            self.assertEqual(calls["n"], 1)
+            self.assertEqual(status, 200, html_body[:300])
+            self.assertIn("Masih Mengirim", html_body)
+            self.assertIn("Lanjutkan Pengiriman", html_body)
+            self.assertIn(f'value="{send_id}"', html_body)
+            self.assertEqual(self._send_count(), before)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_form_continue_resumes_without_duplicates(self):
+        """POST lanjutan dari halaman progres (send_id sama, klaim > 35
+        detik) -> melanjutkan kirim ke user berikutnya tanpa duplikat ke
+        penerima awal, berakhir ringkasan akhir (bukan progres lagi)."""
+        send_id = "admin-ui-form-resume-20261208"
+        users = self._BROADCAST_USERS  # 3 user
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(self._seed_form_claim(
+                send_id, 3, 2, 0, users[1], "now() - interval '40 seconds'"))
+            before = self._send_count()
+            body = self._multipart_body({
+                "message": "Halo!",
+                "send_id": send_id,
+            })
+            status, _, html_body = self._req_raw(
+                "POST", "/admin/broadcast", body,
+                self._multipart_headers_authed(),
+            )
+            self.assertEqual(status, 200, html_body[:300])
+            self.assertIn("Hasil Broadcast", html_body)
+            self.assertNotIn("Lanjutkan Pengiriman", html_body)
+            self.assertEqual(self._send_count() - before, 1)
+            call = ExtBot.send_message.await_args_list[before]
+            self.assertEqual(call.kwargs.get("chat_id"), users[2])
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_form_resume_photo_upload_requires_reattach(self):
+        """Resume kirim berfoto (had_photo_upload=1) tanpa file baru ->
+        ditolak 400 dengan pesan jelas, TIDAK ada yang terkirim."""
+        send_id = "admin-ui-form-photo-20261208"
+        users = self._BROADCAST_USERS[:1]
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            before_msg = self._send_count()
+            before_photo = self._photo_count()
+            body = self._multipart_body({
+                "message": "Lihat ini!",
+                "send_id": send_id,
+                "had_photo_upload": "1",
+            })
+            status, _, html_body = self._req_raw(
+                "POST", "/admin/broadcast", body,
+                self._multipart_headers_authed(),
+            )
+            self.assertEqual(status, 400, html_body[:300])
+            self.assertIn("Lampirkan ulang gambarnya", html_body)
+            self.assertEqual(self._send_count(), before_msg)
+            self.assertEqual(self._photo_count(), before_photo)
+        finally:
+            webhook._run(_cleanup_broadcast(send_id, users))
+
+    def test_broadcast_form_continue_with_reattached_photo(self):
+        """Resume kirim berfoto dengan file dilampirkan ulang -> foto
+        terkirim ke user berikutnya saja (bukan pesan teks)."""
+        send_id = "admin-ui-form-photo2-20261208"
+        users = self._BROADCAST_USERS  # 3 user
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        try:
+            webhook._run(_seed_broadcast_users(users))
+            webhook._run(self._seed_form_claim(
+                send_id, 3, 2, 0, users[1], "now() - interval '40 seconds'"))
+            before_msg = self._send_count()
+            before_photo = self._photo_count()
+            body = self._multipart_body(
+                {
+                    "message": "Lihat <b>ini</b>!",
+                    "send_id": send_id,
+                    "had_photo_upload": "1",
+                },
+                {"photo": ("foto.png", "image/png", png)},
+            )
+            status, _, html_body = self._req_raw(
+                "POST", "/admin/broadcast", body,
+                self._multipart_headers_authed(),
+            )
+            self.assertEqual(status, 200, html_body[:300])
+            self.assertIn("Hasil Broadcast", html_body)
+            self.assertEqual(self._photo_count() - before_photo, 1)
+            self.assertEqual(self._send_count(), before_msg)
+            call = ExtBot.send_photo.await_args
+            self.assertEqual(call.kwargs.get("chat_id"), users[2])
+            self.assertEqual(call.kwargs.get("photo"), png)
+            self.assertEqual(call.kwargs.get("caption"), "Lihat <b>ini</b>!")
         finally:
             webhook._run(_cleanup_broadcast(send_id, users))
 

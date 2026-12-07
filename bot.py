@@ -146,7 +146,7 @@ TUTORIALS = [
             "CDP; di sini agent kirim perintah CDP langsung — lebih ringan, "
             "kontrol penuh, tapi koneksi + pencocokan id + event loop ditulis sendiri.\n\n"
             "Tutorial lengkap (navigasi, console, network, screenshot, versi Node, "
-            "pola integrasi ke agent): https://github.com/Skyzee2704/sky-belajar-ai-bot/blob/main/tutorials/chrome-devtools-protocol-tanpa-mcp.md"
+            "pola integrasi ke agent): https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp"
         ),
     },
 ]

@@ -2414,7 +2414,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         rendered3 = detail3.callback_query.edit_message_text.call_args
         self.assertIn("Chrome DevTools Protocol Tanpa MCP", rendered3.args[0])
         for value in ["9222", "Runtime.evaluate", "websocket",
-                      "chrome-devtools-protocol-tanpa-mcp.md"]:
+                      "github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp"]:
             self.assertIn(value, rendered3.args[0])
         self.assertNotIn("Segera hadir", rendered3.args[0])
         self.assertLessEqual(len(rendered3.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)

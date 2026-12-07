@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import hmac
 import html
+from html.parser import HTMLParser
 import json
 import logging
 import os
@@ -118,35 +119,43 @@ TUTORIALS = [
         "id": "cdp-tanpa-mcp",
         "title": "Chrome DevTools Protocol Tanpa MCP",
         "body": (
+            "<b>Apa itu CDP?</b>\n"
             "CDP itu bahasa langsung buat ngendaliin Chrome: agent ngomong ke "
-            "Chrome lewat WebSocket, tanpa perantara MCP server. Yang dibutuhin "
-            "cuma Chrome + koneksi WebSocket.\n\n"
-            "1. Jalankan Chrome dengan port debugging:\n"
-            "chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu\n\n"
-            "2. Cari target halamannya:\n"
-            "GET http://127.0.0.1:9222/json/list\n"
-            "Ambil webSocketDebuggerUrl dari target type page.\n\n"
-            "3. Sambung WebSocket, kirim perintah JSON:\n"
-            '{"id":1,"method":"Page.enable"}\n'
-            '{"id":2,"method":"Runtime.evaluate","params":{"expression":"1+1","returnByValue":true}}\n'
-            'Balasannya {"id":2,"result":{"result":{"value":2}}}\n\n'
-            "Perintah yang paling kepake:\n"
-            "• Page.navigate — buka URL\n"
-            "• Runtime.evaluate — jalankan JavaScript, ambil hasilnya\n"
-            "• Runtime.consoleAPICalled — tangkap console.log (event)\n"
-            "• Network.enable — pantau request (event requestWillBeSent)\n"
-            "• Page.captureScreenshot — screenshot (base64 PNG)\n\n"
-            "Contoh Python minimal (pip install websocket-client):\n"
-            "import json, urllib.request, websocket\n"
+            "Chrome lewat <code>WebSocket</code>, tanpa perantara MCP server. "
+            "Yang dibutuhin cuma Chrome + koneksi WebSocket.\n\n"
+            "<b>1. Jalankan Chrome</b>\n"
+            "Buka Chrome dengan port debugging:\n"
+            "<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n"
+            "<b>2. Cari target halaman</b>\n"
+            "Minta daftar tab lewat HTTP:\n"
+            "<pre>GET http://127.0.0.1:9222/json/list</pre>\n"
+            "Ambil <code>webSocketDebuggerUrl</code> dari target type <code>page</code>.\n\n"
+            "<b>3. Kirim perintah lewat WebSocket</b>\n"
+            "Sambung ke URL itu, lalu kirim perintah JSON:\n"
+            "<pre>{\"id\":1,\"method\":\"Page.enable\"}\n"
+            "{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\n"
+            "Balasannya:\n"
+            "<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n"
+            "<b>Perintah yang paling kepake</b>\n"
+            "• <code>Page.navigate</code> — buka URL\n"
+            "• <code>Runtime.evaluate</code> — jalankan JavaScript, ambil hasilnya\n"
+            "• <code>Runtime.consoleAPICalled</code> — tangkap console.log (event)\n"
+            "• <code>Network.enable</code> — pantau request (event requestWillBeSent)\n"
+            "• <code>Page.captureScreenshot</code> — screenshot (base64 PNG)\n\n"
+            "<b>Contoh Python minimal</b>\n"
+            "Butuh <code>pip install websocket-client</code> dulu:\n"
+            "<pre>import json, urllib.request, websocket\n"
             "page = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\n"
             "ws = websocket.create_connection(page['webSocketDebuggerUrl'])\n"
             "ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\n"
-            "print(json.loads(ws.recv()))\n\n"
-            "Bedanya sama MCP: MCP itu server yang nerjemahin tool jadi perintah "
-            "CDP; di sini agent kirim perintah CDP langsung — lebih ringan, "
-            "kontrol penuh, tapi koneksi + pencocokan id + event loop ditulis sendiri.\n\n"
-            "Tutorial lengkap (navigasi, console, network, screenshot, versi Node, "
-            "pola integrasi ke agent): https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp"
+            "print(json.loads(ws.recv()))</pre>\n\n"
+            "<b>CDP vs MCP</b>\n"
+            "MCP itu server yang nerjemahin tool jadi perintah CDP; di sini agent "
+            "kirim perintah CDP langsung — lebih ringan, kontrol penuh, tapi "
+            "koneksi + pencocokan <code>id</code> + event loop ditulis sendiri.\n\n"
+            "<b>Tutorial lengkap</b>\n"
+            "Navigasi, console, network, screenshot, versi Node, pola integrasi ke agent:\n"
+            "<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
         ),
     },
 ]
@@ -1316,12 +1325,123 @@ def build_tutorials_menu() -> tuple[str, InlineKeyboardMarkup]:
     return text, InlineKeyboardMarkup(rows)
 
 
+# Tag HTML yang diizinkan Telegram (Bot API, parse_mode=HTML) untuk isi
+# tutorial: b/strong, i/em, u, s/strike/del, code, pre, a, blockquote.
+# Atribut HANYA href pada <a>, dan hanya URL http(s). Segala yang lain
+# di-escape jadi teks biasa supaya tidak pernah lolos sebagai markup.
+_TELEGRAM_HTML_ALLOWED_TAGS = frozenset(
+    {"b", "strong", "i", "em", "u", "s", "strike", "del",
+     "code", "pre", "a", "blockquote"}
+)
+
+
+class _TelegramHtmlSanitizer(HTMLParser):
+    """Sanitizer HTML ala Telegram (stdlib saja).
+
+    Tag yang diizinkan diteruskan apa adanya (atribut dibuang kecuali href
+    http(s) pada <a>); sisanya di-escape jadi teks biasa. Tag yang tidak
+    tertutup ditutup otomatis di akhir; end tag tanpa pasangan di-escape.
+    Di dalam <pre> tidak ada entity lain yang diteruskan (aturan Telegram).
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._out: list[str] = []
+        self._stack: list[str] = []
+
+    def _escaped_tag(self, raw: str) -> None:
+        self._out.append(html.escape(raw))
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        raw = self.get_starttag_text() or f"<{tag}>"
+        if tag not in _TELEGRAM_HTML_ALLOWED_TAGS:
+            self._escaped_tag(raw)
+            return
+        if "pre" in self._stack or (self._stack and tag == self._stack[-1]):
+            # Di dalam <pre> tidak ada tag lain; tag yang sama tidak
+            # boleh bersarang langsung (Telegram menolak entity rusak).
+            self._escaped_tag(raw)
+            return
+        if tag == "a":
+            if "a" in self._stack:
+                self._escaped_tag(raw)
+                return
+            href = None
+            for name, value in attrs:
+                if name == "href" and value is not None:
+                    href = value.strip()
+                    break
+            if not href:
+                self._escaped_tag(raw)
+                return
+            parsed = urlparse(href)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                self._escaped_tag(raw)
+                return
+            self._out.append(f'<a href="{html.escape(href, quote=True)}">')
+            self._stack.append("a")
+            return
+        self._out.append(f"<{tag}>")
+        self._stack.append(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in _TELEGRAM_HTML_ALLOWED_TAGS:
+            self._out.append(html.escape(f"</{tag}>"))
+            return
+        if "pre" in self._stack and tag != "pre":
+            self._out.append(html.escape(f"</{tag}>"))
+            return
+        if tag not in self._stack:
+            self._out.append(html.escape(f"</{tag}>"))
+            return
+        # Tutup tag ini beserta semua tag yang dibuka di dalamnya.
+        while self._stack:
+            open_tag = self._stack.pop()
+            self._out.append(f"</{open_tag}>")
+            if open_tag == tag:
+                break
+
+    def handle_data(self, data: str) -> None:
+        self._out.append(html.escape(data))
+
+    def handle_comment(self, data: str) -> None:
+        self._out.append(html.escape(f"<!--{data}-->"))
+
+    def handle_decl(self, decl: str) -> None:
+        self._out.append(html.escape(f"<!{decl}>"))
+
+    def handle_pi(self, data: str) -> None:
+        self._out.append(html.escape(f"<?{data}?>"))
+
+    def result(self) -> str:
+        while self._stack:
+            self._out.append(f"</{self._stack.pop()}>")
+        return "".join(self._out)
+
+
+def _telegram_html(body: str | None) -> str:
+    """Render isi tutorial sebagai HTML yang aman untuk parse_mode=HTML.
+
+    Hanya tag Telegram yang diizinkan yang lolos; sisanya jadi teks biasa.
+    Tidak pernah raise: kalau parsing gagal, fallback ke html.escape penuh.
+    """
+    if not body:
+        return ""
+    try:
+        parser = _TelegramHtmlSanitizer()
+        parser.feed(str(body))
+        parser.close()
+        return parser.result()
+    except Exception:
+        return html.escape(str(body))
+
+
 def build_tutorial_detail(tut_id: str) -> tuple[str, InlineKeyboardMarkup]:
     """Bangun pesan isi tutorial inline + tombol Back ke daftar tutorial."""
     tut = TUTORIALS_BY_ID.get(tut_id)
     if tut is None:
         return build_tutorials_menu()
-    text = f"📖 <b>{html.escape(tut['title'])}</b>\n\n" f"{html.escape(tut['body'])}"
+    text = f"📖 <b>{html.escape(tut['title'])}</b>\n\n" f"{_telegram_html(tut['body'])}"
     keyboard = InlineKeyboardMarkup(
         [[InlineKeyboardButton("⬅️ Back", callback_data="menu:tutorial")]]
     )

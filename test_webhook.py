@@ -432,6 +432,82 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
+    def test_telegram_html_sanitizer_allows_supported_tags(self):
+        """Sanitizer HTML Telegram: tag yang diizinkan lolos apa adanya."""
+        self.assertEqual(
+            bot._telegram_html("<b>tebal</b> dan <i>miring</i>"),
+            "<b>tebal</b> dan <i>miring</i>",
+        )
+        self.assertEqual(
+            bot._telegram_html(
+                "<strong>s</strong> <em>e</em> <u>u</u> <s>s</s> "
+                "<code>c</code> <blockquote>q</blockquote>"
+            ),
+            "<strong>s</strong> <em>e</em> <u>u</u> <s>s</s> "
+            "<code>c</code> <blockquote>q</blockquote>",
+        )
+        self.assertEqual(bot._telegram_html("<pre>x = 1</pre>"), "<pre>x = 1</pre>")
+        self.assertEqual(
+            bot._telegram_html('<a href="https://x.com">tautan</a>'),
+            '<a href="https://x.com">tautan</a>',
+        )
+
+    def test_telegram_html_sanitizer_escapes_disallowed_tags_and_attrs(self):
+        """Sanitizer: <script>/<img>/<div> + atribut onclick di-escape/dibuang."""
+        self.assertEqual(
+            bot._telegram_html("<script>alert(1)</script>"),
+            "&lt;script&gt;alert(1)&lt;/script&gt;",
+        )
+        self.assertEqual(
+            bot._telegram_html("<img src=x onerror=y>"),
+            "&lt;img src=x onerror=y&gt;",
+        )
+        self.assertEqual(
+            bot._telegram_html("<div>hi</div>"),
+            "&lt;div&gt;hi&lt;/div&gt;",
+        )
+        self.assertEqual(
+            bot._telegram_html('<b onclick="evil()">x</b>'), "<b>x</b>"
+        )
+        self.assertEqual(
+            bot._telegram_html('<a href="https://x.com" onclick="e()">x</a>'),
+            '<a href="https://x.com">x</a>',
+        )
+
+    def test_telegram_html_sanitizer_rejects_dangerous_href(self):
+        """Sanitizer: href javascript:/data: ditolak (tag jadi teks biasa)."""
+        out = bot._telegram_html('<a href="javascript:alert(1)">klik</a>')
+        self.assertNotIn("<a href", out)
+        self.assertIn("klik", out)
+        out = bot._telegram_html('<a href="data:text/html;base64,x">klik</a>')
+        self.assertNotIn("<a href", out)
+        self.assertIn("klik", out)
+        out = bot._telegram_html('<a href="//evil.com/x">klik</a>')
+        self.assertNotIn("<a href", out)
+
+    def test_telegram_html_sanitizer_plain_text_and_unclosed_tags(self):
+        """Sanitizer: teks polos tidak berubah; tag tak tertutup ditutup aman."""
+        self.assertEqual(bot._telegram_html("halo dunia"), "halo dunia")
+        self.assertEqual(bot._telegram_html(""), "")
+        self.assertEqual(bot._telegram_html(None), "")
+        self.assertEqual(
+            bot._telegram_html("a & b < c"), "a &amp; b &lt; c"
+        )
+        self.assertEqual(bot._telegram_html("<b>tebal"), "<b>tebal</b>")
+        self.assertEqual(bot._telegram_html("<b><i>x"), "<b><i>x</i></b>")
+        self.assertEqual(bot._telegram_html("x</b>y"), "x&lt;/b&gt;y")
+        self.assertEqual(
+            bot._telegram_html("<b><i>x</b>y"), "<b><i>x</i></b>y"
+        )
+        # Di dalam <pre> tidak ada entity lain yang diteruskan.
+        self.assertEqual(
+            bot._telegram_html("<pre><b>x</b></pre>"),
+            "<pre>&lt;b&gt;x&lt;/b&gt;</pre>",
+        )
+        # Isi tutorial Muse (tanpa tag) harus tampil persis seperti dulu.
+        muse_body = bot.TUTORIALS_BY_ID["muse-account"]["body"]
+        self.assertEqual(bot._telegram_html(muse_body), html.escape(muse_body))
+
     def _go_path(self, **overrides):
         """URL HMAC lama (/go?u=..&b=..&s=..) — jalur fallback pesan lama."""
         params = {
@@ -2389,6 +2465,9 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         for value in ["2LEUGW", "Los Angeles", "windscribe.com/download", "muse.ai"]:
             self.assertIn(value, rendered_d.args[0])
         self.assertNotIn("Segera hadir", rendered_d.args[0])
+        # Tutorial Muse tetap teks polos tanpa tag baru dari sanitizer.
+        self.assertNotIn("<pre>", rendered_d.args[0])
+        self.assertNotIn("<a href", rendered_d.args[0])
         self.assertLessEqual(len(rendered_d.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
         self.assertIn(
             "menu:tutorial", _collect_callbacks(rendered_d.kwargs["reply_markup"])
@@ -2407,6 +2486,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
 
         # Tutorial ketiga (CDP tanpa MCP): isi asli, bukan placeholder.
+        # Struktur Telegram HTML: judul bagian tebal, blok kode, link klik.
         detail3 = _make_callback_update(BUTTON_USER, "tut:cdp-tanpa-mcp")
         await bot.cb_tutorial(detail3, _make_context())
         detail3.callback_query.answer.assert_awaited_once()
@@ -2416,6 +2496,14 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         for value in ["9222", "Runtime.evaluate", "websocket",
                       "github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp"]:
             self.assertIn(value, rendered3.args[0])
+        self.assertIn("<b>1. Jalankan Chrome</b>", rendered3.args[0])
+        self.assertIn("<b>Apa itu CDP?</b>", rendered3.args[0])
+        self.assertIn("<pre>", rendered3.args[0])
+        self.assertIn("<code>Runtime.evaluate</code>", rendered3.args[0])
+        self.assertIn(
+            '<a href="https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp">',
+            rendered3.args[0],
+        )
         self.assertNotIn("Segera hadir", rendered3.args[0])
         self.assertLessEqual(len(rendered3.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
         self.assertIn(

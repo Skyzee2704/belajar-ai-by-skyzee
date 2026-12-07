@@ -1,8 +1,8 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill). Diperbarui 2026-12-08: +1 repo Tool (chrome-devtools-mcp).
 
-**Total: 67 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) — total **468 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 68 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) dan **8 skill** dari entri 2026-12-08 (8 Chrome DevTools MCP) — total **476 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
 ## Bug Bounty — 6 repo, 327 skill terlacak
 
@@ -482,7 +482,7 @@ Menulis rencana implementasi dari spesifikasi atau kebutuhan tugas multi-langkah
 
 **Skill: 1** — `writing-plans` (dari repo induk obra/superpowers)
 
-## Tool — 5 repo, 1 skill terlacak
+## Tool — 6 repo, 9 skill terlacak
 
 ### [penthera](https://github.com/danoszz/penthera) — oleh @danoszz (★122, MIT)
 
@@ -531,6 +531,14 @@ Script untuk mendapatkan langganan Google AI Pro.
 **Skill Sky yang berasal dari file ini: 0** — file bermanfaat (link-only), bukan sumber skill.
 
 Catatan: File bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot.
+
+### [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp) — oleh @ChromeDevTools (★61.736, Apache-2.0)
+
+Server MCP Chrome DevTools untuk coding agent — kendalikan Chrome lewat DevTools Protocol untuk navigasi, evaluasi JavaScript, console, network, dan screenshot.
+
+*Deskripsi asli repo: "Chrome DevTools for coding agents"*
+
+**Skill Sky yang berasal dari repo ini: 8** — contoh: `a11y-debugging`, `chrome-devtools`, `chrome-devtools-cli`, `cookie-debugging`, `debug-optimize-lcp`, `inspect-in-devtools`, `memory-leak-debugging`, `troubleshooting`
 
 ## Games Building — 7 repo, 77 skill terlacak
 

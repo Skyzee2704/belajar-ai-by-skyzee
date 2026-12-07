@@ -1031,6 +1031,30 @@
             "examples": []
           },
           "note": "File bermanfaat (link-only) — bukan sumber skill di katalog; tampil di menu Repo Berguna bot."
+        },
+        {
+          "name": "chrome-devtools-mcp",
+          "repo": "ChromeDevTools/chrome-devtools-mcp",
+          "author": "ChromeDevTools",
+          "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+          "description_id": "Server MCP Chrome DevTools untuk coding agent — kendalikan Chrome lewat DevTools Protocol untuk navigasi, evaluasi JavaScript, console, network, dan screenshot.",
+          "description_original": "Chrome DevTools for coding agents",
+          "license": "Apache-2.0",
+          "stars": 61736,
+          "skills_from_this_repo": {
+            "count": 8,
+            "examples": [
+              "a11y-debugging",
+              "chrome-devtools",
+              "chrome-devtools-cli",
+              "cookie-debugging",
+              "debug-optimize-lcp",
+              "inspect-in-devtools",
+              "memory-leak-debugging",
+              "troubleshooting"
+            ]
+          },
+          "note": ""
         }
       ]
     },
@@ -1204,8 +1228,8 @@
     }
   ],
   "stats": {
-    "total_repositories": 67,
-    "total_skills_attributed": 468,
+    "total_repositories": 68,
+    "total_skills_attributed": 476,
     "total_skills_in_old_catalog": 464,
     "local_only_skills_not_in_catalog": 88
   },

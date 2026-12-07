@@ -1,6 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 67 repo GitHub (9 kategori, link +
+Bot ini menyediakan akses ke katalog 68 repo GitHub (9 kategori, link +
 deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
 GATING SHOPEE:
@@ -71,7 +71,7 @@ SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 67 repo.
+# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 68 repo.
 # File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
 # dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
 REPOS_CATALOG = json.loads(
@@ -113,6 +113,41 @@ TUTORIALS = [
         "id": "muse-free-3b-tokens",
         "title": "Cara Mendapatkan 3B Token Muse Gratis",
         "body": "Segera hadir — rangkuman sedang disiapkan.",
+    },
+    {
+        "id": "cdp-tanpa-mcp",
+        "title": "Chrome DevTools Protocol Tanpa MCP",
+        "body": (
+            "CDP itu bahasa langsung buat ngendaliin Chrome: agent ngomong ke "
+            "Chrome lewat WebSocket, tanpa perantara MCP server. Yang dibutuhin "
+            "cuma Chrome + koneksi WebSocket.\n\n"
+            "1. Jalankan Chrome dengan port debugging:\n"
+            "chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu\n\n"
+            "2. Cari target halamannya:\n"
+            "GET http://127.0.0.1:9222/json/list\n"
+            "Ambil webSocketDebuggerUrl dari target type page.\n\n"
+            "3. Sambung WebSocket, kirim perintah JSON:\n"
+            '{"id":1,"method":"Page.enable"}\n'
+            '{"id":2,"method":"Runtime.evaluate","params":{"expression":"1+1","returnByValue":true}}\n'
+            'Balasannya {"id":2,"result":{"result":{"value":2}}}\n\n'
+            "Perintah yang paling kepake:\n"
+            "• Page.navigate — buka URL\n"
+            "• Runtime.evaluate — jalankan JavaScript, ambil hasilnya\n"
+            "• Runtime.consoleAPICalled — tangkap console.log (event)\n"
+            "• Network.enable — pantau request (event requestWillBeSent)\n"
+            "• Page.captureScreenshot — screenshot (base64 PNG)\n\n"
+            "Contoh Python minimal (pip install websocket-client):\n"
+            "import json, urllib.request, websocket\n"
+            "page = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\n"
+            "ws = websocket.create_connection(page['webSocketDebuggerUrl'])\n"
+            "ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\n"
+            "print(json.loads(ws.recv()))\n\n"
+            "Bedanya sama MCP: MCP itu server yang nerjemahin tool jadi perintah "
+            "CDP; di sini agent kirim perintah CDP langsung — lebih ringan, "
+            "kontrol penuh, tapi koneksi + pencocokan id + event loop ditulis sendiri.\n\n"
+            "Tutorial lengkap (navigasi, console, network, screenshot, versi Node, "
+            "pola integrasi ke agent): https://github.com/Skyzee2704/sky-belajar-ai-bot/blob/main/tutorials/chrome-devtools-protocol-tanpa-mcp.md"
+        ),
     },
 ]
 TUTORIALS_BY_ID = {t["id"]: t for t in TUTORIALS}
@@ -156,7 +191,7 @@ if not SHOPEE_LINKS:
 
 # ---------------------------------------------------------------------------
 # Katalog repo (link-only) — sumber: original-repos-catalog.json.
-# 9 kategori, 67 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
+# 9 kategori, 68 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
 # Design / Dokumen / Marketing / Development berisi repo/skill ORIGINAL orang
 # lain (bukan repo Sky); kategori Make Fun berisi repo make.fun milik Sky
 # sendiri yang masih ada. Bot TIDAK mengambil isi repo — hanya menampilkan
@@ -180,7 +215,7 @@ def _category_slug(name: str) -> str:
 
 
 def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Bangun mapping kategori + index datar 67 repo dari REPOS_CATALOG."""
+    """Bangun mapping kategori + index datar 68 repo dari REPOS_CATALOG."""
     categories: dict[str, dict[str, Any]] = {}
     flat: list[dict[str, Any]] = []
     for cat in REPOS_CATALOG.get("categories", []):
@@ -1090,7 +1125,7 @@ async def load_categories() -> tuple[list[dict[str, Any]], bool]:
 
 
 async def load_skill_index() -> tuple[list[dict[str, Any]], bool]:
-    """Index repo = 67 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
+    """Index repo = 68 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
     return REPO_INDEX, False
 
 

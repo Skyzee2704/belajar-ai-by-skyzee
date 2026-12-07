@@ -3,7 +3,7 @@
 Jalankan:  venv/bin/python test_webhook.py
 
 1) WebhookTest (16 test HTTP lokal):
-   - GET / -> 200 health (catalog_repositories=67, catalog_categories=9)
+   - GET / -> 200 health (catalog_repositories=68, catalog_categories=9)
    - POST tanpa secret / secret salah -> 403
    - POST JSON rusak -> 400
    - POST /start palsu + secret benar -> 200 DAN baris quiz_state tercatat
@@ -62,9 +62,9 @@ Jalankan:  venv/bin/python test_webhook.py
    - Navigasi 1 bubble: semua perpindahan menu memakai edit_message_text, bukan reply_text baru
    - Repo Berguna lama (penthera/autoclip/claude-shorts-skills) sudah gabung
      ke katalog baru — tidak ada lagi menu:repos
-   - Pure helpers: index repo lokal (67 repo / 9 kategori), batas 4096 char,
+   - Pure helpers: index repo lokal (68 repo / 9 kategori), batas 4096 char,
      menu utama 2 baris (termasuk tombol Tutorial) & command tanpa /tutorial & /cari
-   - Menu Tutorial inline: gate kuis saat terkunci, daftar 2 tutorial,
+   - Menu Tutorial inline: gate kuis saat terkunci, daftar 3 tutorial,
      detail terisi (Muse) + placeholder (3B token) + Back (1 bubble)
    - /skill <kata kunci>: cari repo -> kartu detail / daftar / tidak ditemukan
 
@@ -424,8 +424,8 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog baru: 67 repo dalam 9 kategori (bukan 464 skill lama).
-        self.assertEqual(data.get("catalog_repositories"), 67)
+        # Katalog baru: 68 repo dalam 9 kategori (bukan 464 skill lama).
+        self.assertEqual(data.get("catalog_repositories"), 68)
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
@@ -1960,13 +1960,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("manim", sent)
 
     def test_helpers_repo_index_limit_and_removed_commands(self):
-        """Pure helpers: index repo lokal 67/9, tiap repo tepat 1x (gabung,
+        """Pure helpers: index repo lokal 68/9, tiap repo tepat 1x (gabung,
         jangan dobel), batas 4096 char, menu utama 2 baris (termasuk tombol
         Tutorial) & command tanpa /tutorial & /cari."""
-        # Index repo: 67 repo, 9 kategori, jumlah per kategori cocok
-        self.assertEqual(len(bot.REPO_INDEX), 67)
+        # Index repo: 68 repo, 9 kategori, jumlah per kategori cocok
+        self.assertEqual(len(bot.REPO_INDEX), 68)
         self.assertEqual(len(bot.REPO_CATEGORIES), 9)
-        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 67)
+        self.assertEqual(sum(c["count"] for c in bot.CATEGORY_REPOS.values()), 68)
         names = [r["name"] for r in bot.REPO_INDEX]
         self.assertEqual(len(names), len(set(names)))
         # Repo Berguna lama sudah gabung ke katalog — tepat 1x, bukan dobel
@@ -2043,6 +2043,8 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bot.skill_redirect_url("google-one-multiline"), tool_text)
         self.assertIn("google-ai-pro", tool_text)
         self.assertIn(bot.skill_redirect_url("google-ai-pro"), tool_text)
+        self.assertIn("chrome-devtools-mcp", tool_text)
+        self.assertIn(bot.skill_redirect_url("chrome-devtools-mcp"), tool_text)
         # Label tautan mengikuti host: file Drive -> Google Drive,
         # entri GitHub (penthera) tetap berlabel GitHub.
         self.assertIn("🔗 Google Drive", tool_text)
@@ -2052,7 +2054,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bot.skill_redirect_url("claude-shorts-skills"), anim_text)
 
     async def test_tutorials_menu_gate_list_detail_and_back(self):
-        """Menu Tutorial: user terkunci -> kuis; unlock -> daftar 2 tutorial
+        """Menu Tutorial: user terkunci -> kuis; unlock -> daftar 3 tutorial
         inline (placeholder, tanpa langkah karangan) + Back; klik tutorial ->
         detail inline + Back ke daftar; id tak dikenal -> daftar lagi."""
         ctx = _make_context({"awaiting_search": True})
@@ -2072,11 +2074,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             for btn in row
         )
         for value in ["Cara Membuat Akun Muse",
-                      "Cara Mendapatkan 3B Token Muse Gratis"]:
+                      "Cara Mendapatkan 3B Token Muse Gratis",
+                      "Chrome DevTools Protocol Tanpa MCP"]:
             self.assertIn(value, button_texts)
         callbacks = _collect_callbacks(rendered.kwargs["reply_markup"])
         self.assertIn("tut:muse-account", callbacks)
         self.assertIn("tut:muse-free-3b-tokens", callbacks)
+        self.assertIn("tut:cdp-tanpa-mcp", callbacks)
         self.assertIn("menu:main", callbacks)
         self.assertFalse(ctx.user_data.get("awaiting_search"))
 
@@ -2105,6 +2109,22 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(
             "Segera hadir",
             detail2.callback_query.edit_message_text.call_args.args[0],
+        )
+
+        # Tutorial ketiga (CDP tanpa MCP): isi asli, bukan placeholder.
+        detail3 = _make_callback_update(BUTTON_USER, "tut:cdp-tanpa-mcp")
+        await bot.cb_tutorial(detail3, _make_context())
+        detail3.callback_query.answer.assert_awaited_once()
+        detail3.callback_query.message.reply_text.assert_not_awaited()
+        rendered3 = detail3.callback_query.edit_message_text.call_args
+        self.assertIn("Chrome DevTools Protocol Tanpa MCP", rendered3.args[0])
+        for value in ["9222", "Runtime.evaluate", "websocket",
+                      "chrome-devtools-protocol-tanpa-mcp.md"]:
+            self.assertIn(value, rendered3.args[0])
+        self.assertNotIn("Segera hadir", rendered3.args[0])
+        self.assertLessEqual(len(rendered3.args[0]), bot.TELEGRAM_MAX_MESSAGE_LEN)
+        self.assertIn(
+            "menu:tutorial", _collect_callbacks(rendered3.kwargs["reply_markup"])
         )
 
         unknown = _make_callback_update(BUTTON_USER, "tut:tidak-ada")
@@ -2310,14 +2330,14 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(webhook._application)
         app.shutdown.assert_awaited_once()
 
-    async def test_catalog_loads_67_repos_9_categories_locally(self):
-        """Katalog baru dimuat lokal (tanpa fetch): 67 repo, 9 kategori, jumlah cocok."""
+    async def test_catalog_loads_68_repos_9_categories_locally(self):
+        """Katalog baru dimuat lokal (tanpa fetch): 68 repo, 9 kategori, jumlah cocok."""
         repos, is_fallback = await bot.load_skill_index()
-        self.assertEqual(len(repos), 67)
+        self.assertEqual(len(repos), 68)
         self.assertFalse(is_fallback)
         categories, _ = await bot.load_categories()
         self.assertEqual(len(categories), 9)
-        self.assertEqual(sum(c["count"] for c in categories), 67)
+        self.assertEqual(sum(c["count"] for c in categories), 68)
         page, _ = bot.build_category_skills_page("bug-bounty", repos, 0)
         for name in (
             "Claude-BugHunter",

@@ -1,8 +1,8 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill). Diperbarui 2026-12-08: +1 repo Tool (chrome-devtools-mcp).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill). Diperbarui 2026-12-08: +1 repo Tool (chrome-devtools-mcp). Diperbarui 2026-12-09: +6 repo Design (impeccable, taste-skill, emilkowalski-skills, stitch-skills, ui-skills, interface-design).
 
-**Total: 68 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) dan **8 skill** dari entri 2026-12-08 (8 Chrome DevTools MCP) — total **476 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 74 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) dan **8 skill** dari entri 2026-12-08 (8 Chrome DevTools MCP) dan **66 skill** dari entri 2026-12-09 (27 Impeccable + 1 Taste + 21 Emil Kowalski + 16 Stitch + 0 UI Skills + 1 Interface Design) — total **542 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
 ## Bug Bounty — 6 repo, 327 skill terlacak
 
@@ -252,7 +252,7 @@ Skill motion design universal untuk agent AI — timing, easing, koreografi, dan
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `motion-design`
 
-## Design — 6 repo, 18 skill terlacak
+## Design — 12 repo, 84 skill terlacak
 
 ### [algorithmic-art](https://github.com/anthropics/skills/tree/main/skills/algorithmic-art) — oleh @anthropics (★203,218, NOASSERTION)
 
@@ -305,6 +305,58 @@ Skill AI yang memberi kecerdasan desain untuk membangun UI/UX profesional di ber
 **Skill Sky yang berasal dari repo ini: 13** — contoh: `banner-design`, `brand`, `design`, `design-system`, `slides`, `ui-styling`, `ui-ux-pro-max`
 
 Catatan: 13 berkas SKILL.md dengan 7 nama skill berbeda — 6 nama muncul di .claude/skills dan cli/assets/skills.
+
+### [impeccable](https://github.com/pbakaus/impeccable) — oleh @pbakaus (★124.037, Apache-2.0)
+
+Kamus desain untuk coding agent — mengarahkan polish, mengkritik, dan mengaudit desain agar tidak terasa seperti hasil AI generik.
+
+*Deskripsi asli repo: "The design vocabulary for your coding agent. Steer with polish and bolder, review with critique and audit, catch AI slop before it ships."*
+
+**Skill Sky yang berasal dari repo ini: 27** — contoh: `impeccable`
+
+Catatan: 27 berkas SKILL.md — salinan skill 'impeccable' yang sama untuk berbagai agent (Claude, Cursor, Gemini, dll), termasuk fixture test.
+
+### [taste-skill](https://github.com/Leonxlnx/taste-skill) — oleh @Leonxlnx (★127.124, MIT)
+
+Skill agent yang memberi coding agent selera desain — art direction, gambar referensi, dan pengecekan lewat browser agar halaman tidak generik.
+
+*Deskripsi asli repo: "Agent skills that give coding agents taste: art direction, reference images and a browser check instead of generic AI pages"*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `taste-skill`
+
+### [emilkowalski-skills](https://github.com/emilkowalski/skills) — oleh @emilkowalski (★63.767, MIT)
+
+Kumpulan skill untuk desainer dan engineer — animasi, gestur, dan selera desain antarmuka.
+
+*Deskripsi asli repo: "Skills for Designers and Engineers."*
+
+**Skill Sky yang berasal dari repo ini: 21** — contoh: `animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-emil`, `ask-sonner`, `break-ui`
+
+### [stitch-skills](https://github.com/google-labs-code/stitch-skills) — oleh @google-labs-code (★17.368, Apache-2.0)
+
+Kumpulan skill agent untuk Stitch — mengubah desain menjadi kode React dan sebaliknya lewat server MCP.
+
+*Deskripsi asli repo: "A library of Agent Skills designed to work with the Stitch MCP server. Each skill follows the Agent Skills open standard, for compatibility with coding agents such as Antigravity, Gemini CLI, Claude Code, Cursor."*
+
+**Skill Sky yang berasal dari repo ini: 16** — contoh: `code-to-design`, `design-md`, `enhance-prompt`, `extract-design-md`, `extract-static-html`, `generate-design`, `manage-design-system`, `react-components`
+
+### [ui-skills](https://github.com/ibelick/ui-skills) — oleh @ibelick (★11.972, MIT)
+
+Registry skill untuk design engineer — katalog skill desain UI yang bisa dijelajah lewat CLI dan MCP.
+
+*Deskripsi asli repo: "Skills for Design Engineers"*
+
+**Skill Sky yang berasal dari repo ini: 0** — repo bermanfaat (link-only), bukan sumber skill.
+
+Catatan: Registry/CLI/MCP skill design engineer (ui-skills.com) — skill aslinya tinggal di ibelick/skills; repo ini berisi situs + CLI, tanpa berkas SKILL.md.
+
+### [interface-design](https://github.com/Dammyjay93/interface-design) — oleh @Dammyjay93 (★6.106, MIT)
+
+Skill design engineering untuk Claude Code — menjaga konsistensi UI lewat craft, memory, dan enforcement.
+
+*Deskripsi asli repo: "Design engineering for Claude Code. Craft, memory, and enforcement for consistent UI."*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `interface-design`
 
 ## Dokumen — 5 repo, 5 skill terlacak
 

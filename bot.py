@@ -1,6 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 68 repo GitHub (9 kategori, link +
+Bot ini menyediakan akses ke katalog 74 repo GitHub (9 kategori, link +
 deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
 
 GATING SHOPEE:
@@ -72,7 +72,7 @@ SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 68 repo.
+# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 74 repo.
 # File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
 # dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
 REPOS_CATALOG = json.loads(
@@ -200,7 +200,7 @@ if not SHOPEE_LINKS:
 
 # ---------------------------------------------------------------------------
 # Katalog repo (link-only) — sumber: original-repos-catalog.json.
-# 9 kategori, 68 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
+# 9 kategori, 74 repo. Kategori Bug Bounty / Animation / Tool / Games Building /
 # Design / Dokumen / Marketing / Development berisi repo/skill ORIGINAL orang
 # lain (bukan repo Sky); kategori Make Fun berisi repo make.fun milik Sky
 # sendiri yang masih ada. Bot TIDAK mengambil isi repo — hanya menampilkan
@@ -224,7 +224,7 @@ def _category_slug(name: str) -> str:
 
 
 def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Bangun mapping kategori + index datar 68 repo dari REPOS_CATALOG."""
+    """Bangun mapping kategori + index datar 74 repo dari REPOS_CATALOG."""
     categories: dict[str, dict[str, Any]] = {}
     flat: list[dict[str, Any]] = []
     for cat in REPOS_CATALOG.get("categories", []):
@@ -1141,7 +1141,7 @@ async def load_categories() -> tuple[list[dict[str, Any]], bool]:
 
 
 async def load_skill_index() -> tuple[list[dict[str, Any]], bool]:
-    """Index repo = 68 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
+    """Index repo = 74 repo dari original-repos-catalog.json (lokal, tanpa fetch)."""
     return REPO_INDEX, False
 
 

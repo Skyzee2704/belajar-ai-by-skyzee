@@ -579,6 +579,120 @@
             ]
           },
           "note": "13 berkas SKILL.md dengan 7 nama skill berbeda — 6 nama muncul di .claude/skills dan cli/assets/skills."
+        },
+        {
+          "name": "impeccable",
+          "repo": "pbakaus/impeccable",
+          "author": "pbakaus",
+          "url": "https://github.com/pbakaus/impeccable",
+          "description_id": "Kamus desain untuk coding agent — mengarahkan polish, mengkritik, dan mengaudit desain agar tidak terasa seperti hasil AI generik.",
+          "description_original": "The design vocabulary for your coding agent. Steer with polish and bolder, review with critique and audit, catch AI slop before it ships.",
+          "license": "Apache-2.0",
+          "stars": 124037,
+          "skills_from_this_repo": {
+            "count": 27,
+            "examples": [
+              "impeccable"
+            ]
+          },
+          "note": "27 berkas SKILL.md — salinan skill 'impeccable' yang sama untuk berbagai agent (Claude, Cursor, Gemini, dll), termasuk fixture test."
+        },
+        {
+          "name": "taste-skill",
+          "repo": "Leonxlnx/taste-skill",
+          "author": "Leonxlnx",
+          "url": "https://github.com/Leonxlnx/taste-skill",
+          "description_id": "Skill agent yang memberi coding agent selera desain — art direction, gambar referensi, dan pengecekan lewat browser agar halaman tidak generik.",
+          "description_original": "Agent skills that give coding agents taste: art direction, reference images and a browser check instead of generic AI pages",
+          "license": "MIT",
+          "stars": 127124,
+          "skills_from_this_repo": {
+            "count": 1,
+            "examples": [
+              "taste-skill"
+            ]
+          },
+          "note": ""
+        },
+        {
+          "name": "emilkowalski-skills",
+          "repo": "emilkowalski/skills",
+          "author": "emilkowalski",
+          "url": "https://github.com/emilkowalski/skills",
+          "description_id": "Kumpulan skill untuk desainer dan engineer — animasi, gestur, dan selera desain antarmuka.",
+          "description_original": "Skills for Designers and Engineers.",
+          "license": "MIT",
+          "stars": 63767,
+          "skills_from_this_repo": {
+            "count": 21,
+            "examples": [
+              "animate",
+              "animate-expo",
+              "animation-performance",
+              "animation-vocabulary",
+              "apple-design",
+              "ask-emil",
+              "ask-sonner",
+              "break-ui"
+            ]
+          },
+          "note": ""
+        },
+        {
+          "name": "stitch-skills",
+          "repo": "google-labs-code/stitch-skills",
+          "author": "google-labs-code",
+          "url": "https://github.com/google-labs-code/stitch-skills",
+          "description_id": "Kumpulan skill agent untuk Stitch — mengubah desain menjadi kode React dan sebaliknya lewat server MCP.",
+          "description_original": "A library of Agent Skills designed to work with the Stitch MCP server. Each skill follows the Agent Skills open standard, for compatibility with coding agents such as Antigravity, Gemini CLI, Claude Code, Cursor.",
+          "license": "Apache-2.0",
+          "stars": 17368,
+          "skills_from_this_repo": {
+            "count": 16,
+            "examples": [
+              "code-to-design",
+              "design-md",
+              "enhance-prompt",
+              "extract-design-md",
+              "extract-static-html",
+              "generate-design",
+              "manage-design-system",
+              "react-components"
+            ]
+          },
+          "note": ""
+        },
+        {
+          "name": "ui-skills",
+          "repo": "ibelick/ui-skills",
+          "author": "ibelick",
+          "url": "https://github.com/ibelick/ui-skills",
+          "description_id": "Registry skill untuk design engineer — katalog skill desain UI yang bisa dijelajah lewat CLI dan MCP.",
+          "description_original": "Skills for Design Engineers",
+          "license": "MIT",
+          "stars": 11972,
+          "skills_from_this_repo": {
+            "count": 0,
+            "examples": []
+          },
+          "note": "Registry/CLI/MCP skill design engineer (ui-skills.com) — skill aslinya tinggal di ibelick/skills; repo ini berisi situs + CLI, tanpa berkas SKILL.md."
+        },
+        {
+          "name": "interface-design",
+          "repo": "Dammyjay93/interface-design",
+          "author": "Dammyjay93",
+          "url": "https://github.com/Dammyjay93/interface-design",
+          "description_id": "Skill design engineering untuk Claude Code — menjaga konsistensi UI lewat craft, memory, dan enforcement.",
+          "description_original": "Design engineering for Claude Code. Craft, memory, and enforcement for consistent UI.",
+          "license": "MIT",
+          "stars": 6106,
+          "skills_from_this_repo": {
+            "count": 1,
+            "examples": [
+              "interface-design"
+            ]
+          },
+          "note": ""
         }
       ]
     },

@@ -1,10 +1,10 @@
 # Katalog Repo Original — Skill AI & Repo GitHub Bermanfaat
 
-> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill). Diperbarui 2026-12-08: +1 repo Tool (chrome-devtools-mcp). Diperbarui 2026-12-09: +6 repo Design (impeccable, taste-skill, emilkowalski-skills, stitch-skills, ui-skills, interface-design).
+> Katalog ini berisi **LINK repo + deskripsi singkat**. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus (lihat laporan). Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal 2026-12-01, belum di-push ke mana pun — Sky akan menambah repo sendiri nanti. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse). +2 repo Animation (bang-motion, claude-animated-shorts). +1 repo Development (agent-sync). Diperbarui 2026-12-04: +1 repo Tool (google-one-multiline). Diperbarui 2026-12-05: +1 file Tool (google-ai-pro). Diperbarui 2026-12-06: +5 entri (blender-skills, gsap-skills, motion-design-skill, anatomy, ui-ux-pro-max-skill). Diperbarui 2026-12-08: +1 repo Tool (chrome-devtools-mcp). Diperbarui 2026-12-09: +6 repo Design (impeccable, taste-skill, emilkowalski-skills, stitch-skills, ui-skills, interface-design). Diperbarui 2026-12-12: +3 repo Bug Bounty (security-audit-skill, lufox-security-audit-skill, security-review).
 
-**Total: 74 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) dan **8 skill** dari entri 2026-12-08 (8 Chrome DevTools MCP) dan **66 skill** dari entri 2026-12-09 (27 Impeccable + 1 Taste + 21 Emil Kowalski + 16 Stitch + 0 UI Skills + 1 Interface Design) — total **542 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
+**Total: 77 repo** dalam 9 kategori. Dari 464 skill katalog lama, **376 skill** terlacak ke repo di bawah ini, ditambah **41 skill** dari entri baru (25 skill Muse + 14 skill Remotion + 2 skill Animation) dan **51 skill** dari entri 2026-12-06 (28 Blender + 8 GSAP + 1 Motion Design + 1 Anatomy + 13 UI/UX Pro Max) dan **8 skill** dari entri 2026-12-08 (8 Chrome DevTools MCP) dan **66 skill** dari entri 2026-12-09 (27 Impeccable + 1 Taste + 21 Emil Kowalski + 16 Stitch + 0 UI Skills + 1 Interface Design) dan **6 skill** dari entri 2026-12-12 (2 Cloudflare Security Audit + 1 Lufox Security Audit + 3 Security Review) — total **548 skill** terlacak; **88 skill lokal** (buatan/kurasi Sky, tanpa upstream publik) tidak masuk katalog — daftarnya di bawah.
 
-## Bug Bounty — 6 repo, 327 skill terlacak
+## Bug Bounty — 9 repo, 333 skill terlacak
 
 ### [Claude-BugHunter](https://github.com/elementalsouls/Claude-BugHunter) — oleh @elementalsouls (★31,168, MIT)
 
@@ -59,6 +59,34 @@ Skill disiplin perilaku yang mengubah AI agent menjadi pemburu bug bounty yang m
 *Deskripsi asli repo: "Behavioral-discipline skill turning an AI agent into a methodical, non-robotic bug-bounty & pentest hunter - 42 always-on rules: scope, coverage, no false positives, never quits early."*
 
 **Skill Sky yang berasal dari repo ini: 1** — contoh: `bugbountyrules`
+
+### [security-audit-skill](https://github.com/cloudflare/security-audit-skill) — oleh @cloudflare (★85.537, MIT)
+
+Skill coding agent untuk audit keamanan multi-fase dengan temuan terverifikasi independen yang bisa dibaca mesin.
+
+*Deskripsi asli repo: "A coding-agent skill for multi-phase security audits with independently verified, machine-readable findings"*
+
+**Skill Sky yang berasal dari repo ini: 2** — contoh: `security-audit`
+
+Catatan: 2 berkas SKILL.md — skill utama security-audit di skills/ plus varian lean untuk benchmark di bench/audit-variants/.
+
+### [lufox-security-audit-skill](https://github.com/lufox-digital/security-audit-skill) — oleh @lufox-digital (★60, MIT + CC-BY-SA-4.0)
+
+Skill agent untuk audit keamanan PHP — pola OWASP dan deteksi kerentanan, kompatibel dengan Claude Code.
+
+*Deskripsi asli repo: "Agent Skill for PHP security audits - OWASP patterns, vulnerability detection | Claude Code compatible"*
+
+**Skill Sky yang berasal dari repo ini: 1** — contoh: `security-audit`
+
+Catatan: Repo dialihkan dari netresearch/security-audit-skill ke lufox-digital (link lama tetap redirect). Kode berlisensi MIT, konten skill CC-BY-SA-4.0. Nama entri diberi awalan lufox- karena nama security-audit-skill sudah dipakai entri Cloudflare.
+
+### [security-review](https://github.com/cdmx-in/security-review) — oleh @cdmx-in (★38, MIT)
+
+Skill Claude Code untuk review keamanan — menjalankan scanner asli (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) dan memverifikasi tiap temuan ke source code, dengan laporan bertanda OWASP Top 10 2025.
+
+*Deskripsi asli repo: "Claude Code skill that runs real security scanners (Semgrep, gitleaks, TruffleHog, Trivy, osv-scanner, ZAP) then verifies every finding against source. SAST, secrets across full git history, SCA, IaC, Supabase/Firebase RLS. One report tagged to OWASP Top 10 2025."*
+
+**Skill Sky yang berasal dari repo ini: 3** — contoh: `security-audit`, `security-audit-dast`, `security-audit-fix`
 
 ## Animation — 20 repo, 26 skill terlacak
 

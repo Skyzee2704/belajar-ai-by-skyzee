@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import data from './lib/data.json';
 import AdminView from './admin';
 import { LOGO_SRC } from './lib/logo.js';
+import { pageWindow } from './lib/pager.js';
 
 const SHOPEE = [
   { brand: 'Credifox', url: 'https://s.shopee.co.id/5fqkTUxbAQ' },
@@ -72,6 +73,9 @@ const COPY = {
     stars: '{n} bintang', openRepo: 'Buka di {host}',
     repoCredit: 'Sumber: {author}. Isi repo tersedia di tautan aslinya.',
     tutorialBadge: 'Catatan belajar', tutorialLabel: 'Baca tutorial',
+    menuCategory: 'Kategori', menuTutorial: 'Tutorial', mainMenu: 'Menu utama',
+    tutorialLead: '{n} tutorial dari Sky. Pilih satu untuk dibaca, tidak perlu scroll melewati katalog.',
+    backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web email', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
     checking: 'Mengecek akses kamu di server...',
     serverError: 'Server belum bisa dihubungi. Coba lagi sebentar ya.',
@@ -135,6 +139,9 @@ const COPY = {
     stars: '{n} stars', openRepo: 'Open on {host}',
     repoCredit: 'Source: {author}. Repo content is available at the original link.',
     tutorialBadge: 'Learning notes', tutorialLabel: 'Read tutorial',
+    menuCategory: 'Category', menuTutorial: 'Tutorial', mainMenu: 'Main menu',
+    tutorialLead: '{n} tutorials from Sky. Pick one to read, no scrolling past the catalog.',
+    backTutorials: 'Back to tutorials',
     previewModes: 'Preview mode', webMode: 'Email web', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
     checking: 'Checking your access on the server...',
     serverError: 'The server could not be reached. Please try again shortly.',
@@ -183,6 +190,7 @@ const PATHS = {
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" /></>,
   spark: <path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z" />,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
 };
 
 function Icon({ name, className = '' }) {
@@ -226,6 +234,7 @@ export default function Page() {
   const [lang, setLang] = useState('id');
   const [mode, setMode] = useState('web');
   const [view, setView] = useState('landing');
+  const [menu, setMenu] = useState('kategori'); // 'kategori' | 'tutorial'
   const [email, setEmail] = useState('');
   const [emailAlert, setEmailAlert] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -577,7 +586,13 @@ export default function Page() {
     }
   }
 
+  function goMenu(next) {
+    setMenu(next);
+    go('catalog');
+  }
+
   function openCategory(name, keepPage = false) {
+    setMenu('kategori');
     setCatName(name);
     if (!keepPage) setCatPage(1);
     go('category');
@@ -590,6 +605,7 @@ export default function Page() {
   }
 
   function openTutorial(id) {
+    setMenu('tutorial');
     setTutId(id);
     go('tutorial');
   }
@@ -651,6 +667,31 @@ export default function Page() {
     </div>
   );
 
+  const activeMenu = view === 'tutorial' ? 'tutorial' : view === 'category' || view === 'repo' ? 'kategori' : menu;
+  const showMenu = unlocked && ['catalog', 'category', 'repo', 'tutorial'].includes(view);
+  const menuButtons = (
+    <>
+      <button
+        type="button"
+        data-menu="kategori"
+        className={activeMenu === 'kategori' ? 'active' : ''}
+        aria-current={activeMenu === 'kategori' ? 'page' : undefined}
+        onClick={() => goMenu('kategori')}
+      >
+        <Icon name="grid" className="sm" /> {t.menuCategory}
+      </button>
+      <button
+        type="button"
+        data-menu="tutorial"
+        className={activeMenu === 'tutorial' ? 'active' : ''}
+        aria-current={activeMenu === 'tutorial' ? 'page' : undefined}
+        onClick={() => goMenu('tutorial')}
+      >
+        <Icon name="book" className="sm" /> {t.menuTutorial}
+      </button>
+    </>
+  );
+
   const alertBox = (alert) =>
     alert ? (
       <div className={`alert ${alert.kind} show`} role="status">
@@ -705,6 +746,11 @@ export default function Page() {
                 <small>@BelajarAI_SkyBOT</small>
               </span>
             </a>
+            {showMenu && (
+              <nav className="main-nav" aria-label={t.mainMenu}>
+                {menuButtons}
+              </nav>
+            )}
             <div className="header-right">
               <span className={`pill${unlocked ? ' open' : ''}`}>
                 <span className="dot" />
@@ -717,7 +763,7 @@ export default function Page() {
       )}
 
       <main className="wrap">
-        <div key={view + lang} className="view-anim">
+        <div key={view + lang + (view === 'catalog' ? menu : '')} className="view-anim">
           {view === 'landing' && (
             <>
               <section className="hero">
@@ -1005,9 +1051,19 @@ export default function Page() {
             <>
               <section className="cat-head">
                 <Reveal>
-                  <span className="eyebrow">{t.catalogEyebrow}</span>
-                  <h1>{lang === 'id' ? <>Katalog <span className="accent-word">skill AI</span></> : <>AI skill <span className="accent-word">catalog</span></>}</h1>
-                  <p className="lead">{tr('catalogLead', { repos: num(totalRepos), categories: num(data.categories.length) })}</p>
+                  {menu === 'tutorial' ? (
+                    <>
+                      <span className="eyebrow">{t.tutorialBadge}</span>
+                      <h1>{lang === 'id' ? <>Menu <span className="accent-word">Tutorial</span></> : <>Tutorial <span className="accent-word">menu</span></>}</h1>
+                      <p className="lead">{tr('tutorialLead', { n: num(data.tutorials.length) })}</p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="eyebrow">{t.catalogEyebrow}</span>
+                      <h1>{lang === 'id' ? <>Katalog <span className="accent-word">skill AI</span></> : <>AI skill <span className="accent-word">catalog</span></>}</h1>
+                      <p className="lead">{tr('catalogLead', { repos: num(totalRepos), categories: num(data.categories.length) })}</p>
+                    </>
+                  )}
                 </Reveal>
                 <Reveal delay={120}>
                   <div className="status-card">
@@ -1026,6 +1082,8 @@ export default function Page() {
                     </div>
                   </div>
                 </Reveal>
+                {menu === 'kategori' && (
+                <>
                 <Reveal delay={200}>
                   <div className="searchbar">
                     <label htmlFor="searchInput">{t.searchLabel}</label>
@@ -1053,8 +1111,12 @@ export default function Page() {
                     )}
                   </>
                 )}
+                </>
+                )}
               </section>
 
+              {menu === 'kategori' && (
+              <>
               <div className="section-title">
                 <h2>{t.categories}</h2>
                 <span>{tr('categoryCount', { n: num(data.categories.length) })}</span>
@@ -1075,11 +1137,11 @@ export default function Page() {
                 ))}
               </div>
 
-              <div className="section-title">
-                <h2>{t.tutorials}</h2>
-                <span>{tr('tutorialCount', { n: num(data.tutorials.length) })}</span>
-              </div>
-              <div className="repo-list">
+              </>
+              )}
+
+              {menu === 'tutorial' && (
+              <div className="repo-list tut-list">
                 {data.tutorials.map((tut, i) => (
                   <Reveal key={tut.id} delay={i * 90}>
                     <button type="button" className="repo-card" style={{ width: '100%', height: '100%' }} onClick={() => openTutorial(tut.id)}>
@@ -1090,6 +1152,7 @@ export default function Page() {
                   </Reveal>
                 ))}
               </div>
+              )}
               {footer}
             </>
           )}
@@ -1121,18 +1184,22 @@ export default function Page() {
                           <button type="button" disabled={safePage <= 1} onClick={() => setCatPage(safePage - 1)}>
                             <Icon name="arrowLeft" className="sm" /> {t.prevPage}
                           </button>
-                          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              data-cat-page={n}
-                              aria-current={n === safePage ? 'page' : undefined}
-                              className={n === safePage ? 'current' : ''}
-                              onClick={() => setCatPage(n)}
-                            >
-                              {num(n)}
-                            </button>
-                          ))}
+                          {pageWindow(safePage, pages).map((n, i) =>
+                            n === '…' ? (
+                              <span key={`gap-${i}`} className="pager-ellipsis" aria-hidden="true">…</span>
+                            ) : (
+                              <button
+                                key={n}
+                                type="button"
+                                data-cat-page={n}
+                                aria-current={n === safePage ? 'page' : undefined}
+                                className={n === safePage ? 'current' : ''}
+                                onClick={() => setCatPage(n)}
+                              >
+                                {num(n)}
+                              </button>
+                            )
+                          )}
                           <button type="button" data-cat-next disabled={safePage >= pages} onClick={() => setCatPage(safePage + 1)}>
                             {t.nextPage} <Icon name="arrowRight" className="sm" />
                           </button>
@@ -1186,8 +1253,8 @@ export default function Page() {
 
           {view === 'tutorial' && currentTut && (
             <>
-              <button type="button" className="back-btn" onClick={() => go('catalog')}>
-                <Icon name="arrowLeft" /> {t.backCatalog}
+              <button type="button" className="back-btn" onClick={() => goMenu('tutorial')}>
+                <Icon name="arrowLeft" /> {t.backTutorials}
               </button>
               <article className="card detail-box">
                 <div className="badge-line" style={{ borderBottom: 0, paddingBottom: 0 }}>
@@ -1215,6 +1282,12 @@ export default function Page() {
           )}
         </div>
       </main>
+
+      {showMenu && (
+        <nav className="bottom-nav" aria-label={t.mainMenu}>
+          {menuButtons}
+        </nav>
+      )}
 
       {process.env.NODE_ENV !== 'production' && (
       <nav className="demo-switch" aria-label={t.previewModes}>

@@ -885,7 +885,7 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .login-card h2{font-size:1.35rem}
 .login-card label{margin-top:20px}
 .login-card button{width:100%;margin-top:20px}
-.logo{flex:none;min-width:0}.logo img{flex:none}.logo-title,.logo small{white-space:nowrap}.pill{flex:none}.header-in{flex-wrap:wrap;row-gap:8px}.admin-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:18px 22px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:.86rem}.pager-btns{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}.pager-btns a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--secondary);font-weight:570;text-decoration:none}.pager-btns a:hover{color:var(--orange-soft);border-color:rgba(255,125,36,.5)}.pager-btns a.current{background:var(--orange);border-color:var(--orange);color:#1d1204}.pager-btns .disabled{opacity:.4;pointer-events:none}.site-footer{padding:22px 16px calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-align:center;border-top:1px solid var(--line-soft)}
+.logo{flex:none;min-width:0}.logo img{flex:none}.logo-title,.logo small{white-space:nowrap}.pill{flex:none}.header-in{flex-wrap:wrap;row-gap:8px}.admin-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:18px 22px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:.86rem}.pager-btns{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}.pager-btns a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--secondary);font-weight:570;text-decoration:none}.pager-btns a:hover{color:var(--orange-soft);border-color:rgba(255,125,36,.5)}.pager-btns a.current{background:var(--orange);border-color:var(--orange);color:#1d1204}.pager-btns .disabled{opacity:.4;pointer-events:none}.pager-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:24px;color:var(--muted)}.site-footer{padding:22px 16px calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-align:center;border-top:1px solid var(--line-soft)}
 @media(max-width:860px){.admin-summary{grid-template-columns:1fr 1fr 1fr;gap:10px}.admin-stat{padding:18px}.card{padding:24px 20px}}
 @media(max-width:720px){main.app{padding:38px 18px 56px}.header-in{padding:12px 18px}.admin-summary{grid-template-columns:1fr}.admin-tabs{width:100%}.admin-tabs a{flex:1;justify-content:center;padding:11px 12px}th,td{padding:13px 14px}.login-wrap{padding:44px 18px 56px}input,textarea{font-size:16px}}
 """
@@ -989,6 +989,27 @@ _ADMIN_SEND_ICON = (
 _ADMIN_USERS_PER_PAGE = 20
 
 
+def _page_window(current: int, total: int) -> list[int | str]:
+    """Nomor halaman ringkas format Sky: dua pertama, titik-titik,
+    dua terakhir, halaman aktif di tengah tetap kelihatan.
+
+    Contoh halaman 40 dari 72: [1, 2, "…", 40, "…", 71, 72].
+    """
+    if total <= 6:
+        return list(range(1, total + 1))
+    keep = sorted({1, 2, total - 1, total, current}
+                  & set(range(1, total + 1)))
+    out: list[int | str] = []
+    for n in keep:
+        if out and isinstance(out[-1], int):
+            if n - out[-1] == 2:
+                out.append(out[-1] + 1)
+            elif n - out[-1] > 2:
+                out.append("…")
+        out.append(n)
+    return out
+
+
 def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
     """Halaman /admin/member: daftar user (read-only), 20 per halaman.
 
@@ -1044,8 +1065,10 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
             return (f'<a class="{cls}" href="/admin/member?page={n}">'
                     f'{label}</a>')
         nums = "".join(
+            '<span class="pager-ellipsis" aria-hidden="true">…</span>'
+            if n == "…" else
             _pager_link(n, str(n), "current" if n == page else "")
-            for n in range(1, pages + 1)
+            for n in _page_window(page, pages)
         )
         prev_link = (_pager_link(page - 1, "Sebelumnya") if page > 1
                      else '<a class="disabled" aria-disabled="true">Sebelumnya</a>')

@@ -3019,6 +3019,22 @@ class MiniAppWebEndpointTest(unittest.TestCase):
             self.assertIn('href="/admin/member?page=3"', page2)
             self.assertIn("Total User", page1)
             self.assertNotIn("Total Member", page1)
+            # Pagination ringkas: 72 halaman, aktif di tengah jendela kecil.
+            huge = [dict(many[0], user_id=5000 + i, username=f"huge{i}")
+                    for i in range(72 * 20)]
+            page6 = webhook._admin_list_html(huge, page=6)
+            self.assertIn("Halaman 6 dari 72", page6)
+            self.assertIn("pager-ellipsis", page6)
+            for n in (1, 2, 6, 71, 72):
+                self.assertIn(f'href="/admin/member?page={n}"', page6)
+            self.assertNotIn('href="/admin/member?page=40"', page6)
+            self.assertEqual(webhook._page_window(6, 72),
+                             [1, 2, "…", 6, "…", 71, 72])
+            self.assertEqual(webhook._page_window(40, 72),
+                             [1, 2, "…", 40, "…", 71, 72])
+            self.assertEqual(webhook._page_window(1, 3), [1, 2, 3])
+            self.assertEqual(webhook._page_window(72, 72),
+                             [1, 2, "…", 71, 72])
             self.assertIn('rel="icon"', page1)
             self.assertIn("data:image/png;base64,", page1)
         finally:

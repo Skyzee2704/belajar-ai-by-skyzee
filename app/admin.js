@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOGO_SRC } from './lib/logo.js';
+import { pageWindow } from './lib/pager.js';
 
 const ACOPY = {
   id: {
@@ -548,18 +549,22 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                   <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label={a.prev}>
                     <Icon name="arrowLeft" className="sm" /> {a.prev}
                   </button>
-                  {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      data-admin-page={n}
-                      aria-current={n === safePage ? 'page' : undefined}
-                      className={n === safePage ? 'current' : ''}
-                      onClick={() => setPage(n)}
-                    >
-                      {num(n)}
-                    </button>
-                  ))}
+                  {pageWindow(safePage, pages).map((n, i) =>
+                    n === '…' ? (
+                      <span key={`gap-${i}`} className="pager-ellipsis" aria-hidden="true">…</span>
+                    ) : (
+                      <button
+                        key={n}
+                        type="button"
+                        data-admin-page={n}
+                        aria-current={n === safePage ? 'page' : undefined}
+                        className={n === safePage ? 'current' : ''}
+                        onClick={() => setPage(n)}
+                      >
+                        {num(n)}
+                      </button>
+                    )
+                  )}
                   <span className="mono">{tr('page', { page: num(safePage), pages: num(pages) })}</span>
                   <button type="button" data-admin-next disabled={safePage >= pages} onClick={() => setPage(safePage + 1)} aria-label={a.next}>
                     {a.next} <Icon name="arrowRight" className="sm" />

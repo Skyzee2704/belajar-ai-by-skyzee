@@ -895,3 +895,61 @@ textarea::placeholder { color: #6f6957; }
   body:has(.tg-bar) .status-card { padding: 17px 19px; margin-top: 22px; }
   body:has(.tg-bar) .section-title { margin: 34px 0 15px; }
 }
+
+/* menu Kategori / Tutorial terpisah (order Sky 16 Des 2026):
+   desktop nav di header, mobile + Mini App bar bawah. */
+.main-nav { display: flex; gap: 6px; margin-left: 20px; }
+.main-nav button {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 42px; padding: 8px 18px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--secondary);
+  font-size: 0.9rem; font-weight: 570;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.main-nav button:hover { color: var(--ink); border-color: rgba(255, 125, 36, 0.5); }
+.main-nav button.active { background: var(--orange); border-color: var(--orange); color: #1d1204; }
+.bottom-nav { display: none; }
+.tut-list { margin-top: 40px; }
+.pager-ellipsis { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; color: var(--muted); }
+
+@media (max-width: 640px) {
+  .main-nav { display: none; }
+  .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .tut-list { margin-top: 26px; }
+  .bottom-nav {
+    display: flex; gap: 6px;
+    position: fixed; left: 12px; right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 50; padding: 6px;
+    background: rgba(22, 20, 16, 0.96);
+    border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .bottom-nav button {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 48px; padding: 10px 12px; border-radius: 11px;
+    color: var(--secondary); font-size: 0.84rem; font-weight: 600;
+    transition: color 0.2s, background 0.2s;
+  }
+  .bottom-nav button.active { background: var(--orange); color: #1d1204; }
+}
+
+/* Mini App jendela lebar: bar bawah tetap, terpusat selebar konten. */
+body:has(.tg-bar) .wrap { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+body:has(.tg-bar) .bottom-nav {
+  display: flex; gap: 6px;
+  position: fixed; left: 50%; transform: translateX(-50%);
+  width: min(calc(100% - 24px), 576px);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 50; padding: 6px;
+  background: rgba(22, 20, 16, 0.96);
+  border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+body:has(.tg-bar) .bottom-nav button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 48px; padding: 10px 12px; border-radius: 11px;
+  color: var(--secondary); font-size: 0.84rem; font-weight: 600;
+  transition: color 0.2s, background 0.2s;
+}
+body:has(.tg-bar) .bottom-nav button.active { background: var(--orange); color: #1d1204; }

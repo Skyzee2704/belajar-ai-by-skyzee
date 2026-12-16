@@ -335,7 +335,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       <section className="flow-layout admin-login">
         <div className="flow-heading">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
-            <img src={LOGO_SRC} alt="Logo Sky, Belajar AI" width="40" height="40" />
+            <img src={LOGO_SRC} alt="Logo Skyzee, Belajar AI" width="40" height="40" />
             <span>
               <span className="logo-title">Belajar AI</span>
               <small>@BelajarAI_SkyBOT</small>
@@ -383,7 +383,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         <div className="admin-head">
           <div>
             <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
-              <img src={LOGO_SRC} alt="Logo Sky, Belajar AI" width="40" height="40" />
+              <img src={LOGO_SRC} alt="Logo Skyzee, Belajar AI" width="40" height="40" />
               <span>
                 <span className="logo-title">Belajar AI</span>
                 <small>@BelajarAI_SkyBOT</small>

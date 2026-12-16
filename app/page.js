@@ -17,11 +17,11 @@ const SHOPEE = [
 const COPY = {
   id: {
     pageTitle: 'Belajar AI | Skill, repo, dan tutorial',
-    logoAlt: 'Logo Sky, Belajar AI', language: 'Bahasa',
+    logoAlt: 'Logo Skyzee, Belajar AI', language: 'Bahasa',
     telegramMini: 'Aplikasi mini Telegram',
     accessLocked: 'Akses terkunci', accessOpen: 'Akses aktif',
-    heroEyebrow: 'Pilihan repo dari Sky',
-    heroLead: 'Mau bikin web, video, atau game? Cari bahan di katalog Sky, baca catatan pakainya, lalu coba langsung di agent kamu.',
+    heroEyebrow: 'Pilihan repo dari Skyzee',
+    heroLead: 'Mau bikin web, video, atau game? Cari bahan di katalog Skyzee, baca catatan pakainya, lalu coba langsung di agent kamu.',
     repos: 'Repo', categories: 'Kategori', tutorials: 'Tutorial', skillsTools: 'Skill & Tool',
     accountStep: '01 / Akun', loginTitle: 'Masuk pakai email',
     loginLead: 'Setelah verifikasi email, jawab kuis Shopee untuk akses katalog selama 12 jam.',
@@ -75,25 +75,25 @@ const COPY = {
     repoCredit: 'Sumber: {author}. Isi repo tersedia di tautan aslinya.',
     tutorialBadge: 'Catatan belajar', tutorialLabel: 'Baca tutorial',
     menuCategory: 'Kategori', menuTutorial: 'Tutorial', mainMenu: 'Menu utama',
-    tutorialLead: '{n} tutorial dari Sky. Pilih satu untuk dibaca, tidak perlu scroll melewati katalog.',
+    tutorialLead: '{n} tutorial dari Skyzee. Pilih satu untuk dibaca, tidak perlu scroll melewati katalog.',
     backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web email', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
-    support: 'Support Me', supportTitle: 'Support Sky',
-    supportBody: 'Belajar AI gratis buat semua. Kalau katalog ini ngebantu, support lewat QRIS bikin Sky makin semangat nambah skill dan tutorial baru.',
+    support: 'Support Me', supportTitle: 'Support Skyzee',
+    supportBody: 'Belajar AI gratis buat semua. Kalau katalog ini ngebantu, support lewat QRIS bikin Skyzee makin semangat nambah skill dan tutorial baru.',
     supportScan: 'Scan pakai aplikasi pembayaran apa pun yang mendukung QRIS.', supportSave: 'Simpan gambar QRIS',
     supportClose: 'Tutup', creator: 'Creator', footerNav: 'Navigasi',
-    footerTagline: 'Katalog skill AI, repo pilihan, dan tutorial dari Sky. Tautan mengarah ke sumber asli, isi repo tetap milik masing-masing author.',
-    footerRights: 'Belajar AI oleh Sky. Dibuat untuk yang mau belajar AI tanpa muter-muter.',
+    footerTagline: 'Katalog skill AI, repo pilihan, dan tutorial dari Skyzee. Tautan mengarah ke sumber asli, isi repo tetap milik masing-masing author.',
+    footerRights: 'Belajar AI oleh Skyzee. Dibuat untuk yang mau belajar AI tanpa muter-muter.',
     checking: 'Mengecek akses kamu di server...',
     serverError: 'Server belum bisa dihubungi. Coba lagi sebentar ya.',
   },
   en: {
     pageTitle: 'Belajar AI | Skills, repos, and tutorials',
-    logoAlt: 'Sky logo, Belajar AI', language: 'Language',
+    logoAlt: 'Skyzee logo, Belajar AI', language: 'Language',
     telegramMini: 'Telegram Mini App',
     accessLocked: 'Access locked', accessOpen: 'Access active',
-    heroEyebrow: "Sky's repo collection",
-    heroLead: "Building a website, video, or game? Find a repo in Sky's catalog, read the notes, and try it with your agent.",
+    heroEyebrow: "Skyzee's repo collection",
+    heroLead: "Building a website, video, or game? Find a repo in Skyzee's catalog, read the notes, and try it with your agent.",
     repos: 'Repos', categories: 'Categories', tutorials: 'Tutorials', skillsTools: 'Skills & Tools',
     accountStep: '01 / Account', loginTitle: 'Sign in with email',
     loginLead: 'After verifying your email, answer a Shopee quiz for 12 hours of catalog access.',
@@ -147,15 +147,15 @@ const COPY = {
     repoCredit: 'Source: {author}. Repo content is available at the original link.',
     tutorialBadge: 'Learning notes', tutorialLabel: 'Read tutorial',
     menuCategory: 'Category', menuTutorial: 'Tutorial', mainMenu: 'Main menu',
-    tutorialLead: '{n} tutorials from Sky. Pick one to read, no scrolling past the catalog.',
+    tutorialLead: '{n} tutorials from Skyzee. Pick one to read, no scrolling past the catalog.',
     backTutorials: 'Back to tutorials',
     previewModes: 'Preview mode', webMode: 'Email web', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
-    support: 'Support Me', supportTitle: 'Support Sky',
-    supportBody: 'Belajar AI is free for everyone. If this catalog helps you, supporting via QRIS keeps Sky motivated to add more skills and tutorials.',
+    support: 'Support Me', supportTitle: 'Support Skyzee',
+    supportBody: 'Belajar AI is free for everyone. If this catalog helps you, supporting via QRIS keeps Skyzee motivated to add more skills and tutorials.',
     supportScan: 'Scan with any payment app that supports QRIS.', supportSave: 'Save QRIS image',
     supportClose: 'Close', creator: 'Creator', footerNav: 'Navigate',
-    footerTagline: "Sky's AI skill catalog, curated repos, and tutorials. Links go to the original sources, repo content belongs to its authors.",
-    footerRights: 'Belajar AI by Sky. Built for learning AI without the runaround.',
+    footerTagline: "Skyzee's AI skill catalog, curated repos, and tutorials. Links go to the original sources, repo content belongs to its authors.",
+    footerRights: 'Belajar AI by Skyzee. Built for learning AI without the runaround.',
     checking: 'Checking your access on the server...',
     serverError: 'The server could not be reached. Please try again shortly.',
   },
@@ -172,7 +172,7 @@ const CATEGORY = {
   Development: { icon: 'code', id: 'Coding, pengujian, debugging, dan MCP.', en: 'Coding, testing, debugging, and MCP.' },
   Tool: { icon: 'wrench', id: 'Aplikasi untuk video, teks, dan kerja agent.', en: 'Apps for video, text, and agent workflows.' },
   'Games Building': { icon: 'gamepad', id: 'Pengembangan game dan pembuatan aset 3D.', en: 'Game development and 3D assets.' },
-  'Make Fun': { icon: 'spark', id: 'Proyek make.fun dari Sky.', en: 'Projects from Sky on make.fun.' },
+  'Make Fun': { icon: 'spark', id: 'Proyek make.fun dari Skyzee.', en: 'Projects from Skyzee on make.fun.' },
 };
 
 const PATHS = {
@@ -792,7 +792,7 @@ export default function Page() {
         <div className="footer-col">
           <h3>{t.creator}</h3>
           <a className="creator-link" href="https://www.threads.net/@rizianazubistra" target="_blank" rel="noopener noreferrer">
-            <svg className="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.63 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.66-3.73 1.66-1.087 0-2.043-.33-2.694-.933-1.023-.95-1.244-2.446-.537-3.72.647-1.17 1.91-1.96 3.39-2.118.4-.042.805-.049 1.2-.02.874.064 1.7.35 2.383.827.114-.292.2-.6.256-.92.078-.45.11-.926.095-1.42-.01-.36-.054-.72-.13-1.07-.19-.85-.62-1.61-1.24-2.2-.75-.7-1.77-1.08-2.93-1.09-.35 0-.7.04-1.04.12l-.49-2.06c.53-.13 1.08-.2 1.63-.2 1.72.01 3.24.62 4.4 1.75 1.02.98 1.7 2.28 1.96 3.76.09.53.14 1.07.15 1.6.01.72-.04 1.42-.16 2.08 1.36.62 2.4 1.55 3.02 2.7.98 1.82.82 4.36-.42 6.55-.65 1.15-1.62 2.1-2.9 2.84-1.35.78-3.05 1.18-5.05 1.2Zm.24-7.68c-.21 0-.43.01-.64.04-.83.11-1.56.55-1.86 1.13-.24.47-.15 1 .23 1.35.3.28.78.42 1.35.4.87-.03 1.57-.4 2.02-1.07.34-.5.56-1.18.66-2.02-.53-.5-1.17-.79-1.76-.83Z" /></svg>
+            <svg className="brand-icon threads-icon" viewBox="0 0 640 640" aria-hidden="true"><path d="M427.5 299.7c2.2.9 4.2 1.9 6.3 2.8c29.2 14.1 50.6 35.2 61.8 61.4c15.7 36.5 17.2 95.8-30.3 143.2c-36.2 36.2-80.3 52.5-142.6 53h-.3c-70.2-.5-124.1-24.1-160.4-70.2c-32.3-41-48.9-98.1-49.5-169.6v-.5c.5-71.5 17.1-128.6 49.4-169.6c36.3-46.1 90.3-69.7 160.5-70.2h.3c70.3.5 124.9 24 162.3 69.9c18.4 22.7 32 50 40.6 81.7l-40.4 10.8c-7.1-25.8-17.8-47.8-32.2-65.4c-29.2-35.8-73-54.2-130.5-54.6c-57 .5-100.1 18.8-128.2 54.4c-26.2 33.3-39.8 81.5-40.3 143.2c.5 61.7 14.1 109.9 40.3 143.3c28 35.6 71.2 53.9 128.2 54.4c51.4-.4 85.4-12.6 113.7-40.9c32.3-32.2 31.7-71.8 21.4-95.9c-6.1-14.2-17.1-26-31.9-34.9c-3.7 26.9-11.8 48.3-24.7 64.8c-17.1 21.8-41.4 33.6-72.7 35.3c-23.6 1.3-46.3-4.4-63.9-16c-20.8-13.8-33-34.8-34.3-59.3c-2.5-48.3 35.7-83 95.2-86.4c21.1-1.2 40.9-.3 59.2 2.8c-2.4-14.8-7.3-26.6-14.6-35.2c-10-11.7-25.6-17.7-46.2-17.8h-.7c-16.6 0-39 4.6-53.3 26.3l-34.4-23.6c19.2-29.1 50.3-45.1 87.8-45.1h.8c62.6.4 99.9 39.5 103.7 107.7l-.2.2zm-156 68.8c1.3 25.1 28.4 36.8 54.6 35.3c25.6-1.4 54.6-11.4 59.5-73.2c-13.2-2.9-27.8-4.4-43.4-4.4c-4.8 0-9.6.1-14.4.4c-42.9 2.4-57.2 23.2-56.2 41.8z" /></svg>
             <span>@rizianazubistra</span>
           </a>
           <a className="creator-link" href="https://x.com/SkyzeeReal" target="_blank" rel="noopener noreferrer">

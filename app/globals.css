@@ -1072,6 +1072,7 @@ footer.site {
 }
 .footer-col button:hover, .footer-col a:hover { color: var(--ink); transform: translateX(3px); }
 .brand-icon { width: 19px; height: 19px; flex: none; fill: currentColor; }
+.brand-icon.threads-icon { width: 21px; height: 21px; margin: -1px; }
 .creator-link:hover .brand-icon { color: var(--orange); }
 .footer-bottom {
   display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between;

@@ -332,7 +332,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               message,
               target,
               send_id: sendId,
-              batch_size: 20,
+              batch_size: 120,
             }),
           });
           retries = 0;

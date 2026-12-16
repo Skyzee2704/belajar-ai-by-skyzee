@@ -635,6 +635,12 @@ def _admin_path_token_valid(token: str | None) -> bool:
 # bukan path broadcast -> 404, sama seperti /admin. Tidak ada token/secret
 # baru — pakai token path admin yang sudah ada.
 _BROADCAST_SEND_DELAY_SECONDS = 0.05
+_BROADCAST_BATCH_SIZE = 120
+_BROADCAST_BATCH_MAX = 200
+# 15 pesan paralel per 1.0 detik = tepat 30 pesan per 2 detik (aman di bawah
+# limit 30 pesan/detik Telegram, tanpa burst spike, dan 120 user selesai ~8 dtk).
+_BROADCAST_WAVE_SIZE = 15
+_BROADCAST_WAVE_INTERVAL = 1.0
 _BROADCAST_STALE_MINUTES = 10
 # Umur klaim 'sending' minimum sebelum boleh di-resume (detik): pemilik
 # lama pasti sudah mati karena batas Vercel 30 detik; di bawah ini pemilik
@@ -852,26 +858,19 @@ async def _broadcast_send(
                 res["remaining"] = 0
                 return res
     # Kami pemilik klaim ini (baru atau resume/batch): baca user Telegram.
-    async with pool.acquire() as conn:
-        if resume is None and target in ("web", "all"):
-            web_total = int(await conn.fetchval(
-                "SELECT COUNT(*) FROM web_users w WHERE "
-                + _EVER_UNLOCKED_WEB_WHERE) or 0)
-            await conn.execute(
-                "UPDATE broadcasts SET web_total = $1 WHERE send_id = $2",
-                web_total, send_id,
-            )
-        all_rows = await conn.fetch(
-            "SELECT u.user_id FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
-            + " ORDER BY u.user_id")
     if target == "web":
         async with pool.acquire() as conn:
+            if resume is None:
+                web_total = int(await conn.fetchval(
+                    "SELECT COUNT(*) FROM web_users w WHERE "
+                    + _EVER_UNLOCKED_WEB_WHERE) or 0)
             row = await conn.fetchrow(
                 "UPDATE broadcasts SET total = 0, sent = 0, failed = 0, "
-                "status = 'done', failures = '[]'::jsonb "
+                "web_total = $2, status = 'done', failures = '[]'::jsonb "
                 "WHERE send_id = $1 RETURNING send_id, total, sent, failed, "
                 "failures, target, web_total",
                 send_id,
+                web_total,
             )
         assert row is not None
         res = _broadcast_result(dict(row), duplicate=False)
@@ -879,24 +878,7 @@ async def _broadcast_send(
         res["done"] = 0
         res["remaining"] = 0
         return res
-    if resume is None:
-        rows = all_rows
-        total = len(rows)
-        async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
-                total,
-                send_id,
-            )
-    elif resume[0] == "id":
-        rows = [r for r in all_rows if int(r["user_id"]) > resume[1]]
-        if total <= 0:
-            total = len(all_rows)
-    else:  # ("index", skip)
-        rows = all_rows[resume[1]:]
-        if total <= 0:
-            total = len(all_rows)
-    application = await _get_application()
+
     # Normalisasi CRLF -> LF (Enter Windows) dan escape `&` polos yang bukan
     # HTML entity supaya Telegram parse_mode=HTML tidak gagal karena "A & B".
     tg_text = re.sub(
@@ -906,22 +888,70 @@ async def _broadcast_send(
     ) if parse_mode == "HTML" else message
 
     if is_batch_mode:
-        chunk = rows[:batch_size]
-        remaining_after = max(0, len(rows) - len(chunk))
-        has_more = remaining_after > 0
+        assert batch_size is not None
+        async with pool.acquire() as conn:
+            if resume is None and target == "all":
+                web_total = int(await conn.fetchval(
+                    "SELECT COUNT(*) FROM web_users w WHERE "
+                    + _EVER_UNLOCKED_WEB_WHERE) or 0)
+                await conn.execute(
+                    "UPDATE broadcasts SET web_total = $1 WHERE send_id = $2",
+                    web_total, send_id,
+                )
+            if resume is None:
+                total = int(await conn.fetchval(
+                    "SELECT COUNT(*) FROM users u WHERE "
+                    + _EVER_UNLOCKED_TG_WHERE) or 0)
+                await conn.execute(
+                    "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
+                    total, send_id,
+                )
+                fetched = await conn.fetch(
+                    "SELECT u.user_id FROM users u WHERE "
+                    + _EVER_UNLOCKED_TG_WHERE
+                    + " ORDER BY u.user_id LIMIT $1",
+                    batch_size + 1,
+                )
+            elif resume[0] == "id":
+                if total <= 0:
+                    total = int(await conn.fetchval(
+                        "SELECT COUNT(*) FROM users u WHERE "
+                        + _EVER_UNLOCKED_TG_WHERE) or 0)
+                fetched = await conn.fetch(
+                    "SELECT u.user_id FROM users u WHERE "
+                    + _EVER_UNLOCKED_TG_WHERE
+                    + " AND u.user_id > $1 ORDER BY u.user_id LIMIT $2",
+                    resume[1], batch_size + 1,
+                )
+            else:  # ("index", skip)
+                if total <= 0:
+                    total = int(await conn.fetchval(
+                        "SELECT COUNT(*) FROM users u WHERE "
+                        + _EVER_UNLOCKED_TG_WHERE) or 0)
+                fetched = await conn.fetch(
+                    "SELECT u.user_id FROM users u WHERE "
+                    + _EVER_UNLOCKED_TG_WHERE
+                    + " ORDER BY u.user_id OFFSET $1 LIMIT $2",
+                    resume[1], batch_size + 1,
+                )
+
+        has_more = len(fetched) > batch_size
+        chunk = list(fetched[:batch_size])
+        application = await _get_application()
         photo_file_id: str | None = (
             photo
             if isinstance(photo, str) and not photo.startswith(("http://", "https://"))
             else None
         )
-        active_photo = photo
-        last_uid = int(chunk[-1]["user_id"]) if chunk else (resume[1] if resume and resume[0] == "id" else 0)
-        # Kirim dalam sub-batch paralel 5 user (~20 msg/detik, aman di bawah
-        # batas 30 msg/detik Telegram dan selesai dalam ~2 detik per batch).
-        for sub_idx in range(0, len(chunk), 5):
-            sub = chunk[sub_idx : sub_idx + 5]
+        active_photo: bytes | str | None = photo
+        last_uid = (
+            int(chunk[-1]["user_id"])
+            if chunk
+            else (resume[1] if resume and resume[0] == "id" else 0)
+        )
 
-            async def _send_one(uid: int) -> tuple[int, bool, str | None, str | None]:
+        async def _send_one(uid: int) -> tuple[int, bool, str | None, str | None]:
+            for attempt in range(2):
                 try:
                     if active_photo is not None:
                         msg_res = await application.bot.send_photo(
@@ -938,9 +968,37 @@ async def _broadcast_send(
                     )
                     return uid, True, None, None
                 except Exception as exc:  # noqa: BLE001
+                    retry_after = getattr(exc, "retry_after", None)
+                    if retry_after is not None and attempt == 0:
+                        await asyncio.sleep(min(float(retry_after) + 0.2, 5.0))
+                        continue
                     return uid, False, str(exc)[:200], None
+            return uid, False, "retry_failed", None
 
-            results = await asyncio.gather(*(_send_one(int(r["user_id"])) for r in sub))
+        # Kalau ada gambar baru (bytes/URL), kirim 1 user dulu untuk ambil
+        # Telegram file_id supaya sisa batch & batch berikutnya tidak upload ulang.
+        start_idx = 0
+        if active_photo is not None and photo_file_id is None and chunk:
+            prime_limit = min(3, len(chunk))
+            while start_idx < prime_limit and photo_file_id is None:
+                uid, ok_one, err_one, fid = await _send_one(int(chunk[start_idx]["user_id"]))
+                start_idx += 1
+                if ok_one:
+                    sent += 1
+                    if fid:
+                        photo_file_id = fid
+                        active_photo = fid
+                else:
+                    failed += 1
+                    if len(failures) < 100:
+                        failures.append({"user_id": uid, "error": err_one or "failed"})
+
+        # Kirim dalam gelombang 15 user per 1.0 detik = tepat 30 pesan per 2 detik.
+        remaining_chunk = chunk[start_idx:]
+        for wave_idx in range(0, len(remaining_chunk), _BROADCAST_WAVE_SIZE):
+            wave_started = time.monotonic()
+            wave = remaining_chunk[wave_idx : wave_idx + _BROADCAST_WAVE_SIZE]
+            results = await asyncio.gather(*(_send_one(int(r["user_id"])) for r in wave))
             for uid, ok_one, err_one, fid in results:
                 if ok_one:
                     sent += 1
@@ -951,10 +1009,19 @@ async def _broadcast_send(
                     failed += 1
                     if len(failures) < 100:
                         failures.append({"user_id": uid, "error": err_one or "failed"})
-            if sub_idx + 5 < len(chunk):
-                await asyncio.sleep(0.18)
+            if wave_idx + _BROADCAST_WAVE_SIZE < len(remaining_chunk):
+                elapsed = time.monotonic() - wave_started
+                wait_s = _BROADCAST_WAVE_INTERVAL - elapsed
+                if wait_s > 0:
+                    await asyncio.sleep(wait_s)
+
         done_now = sent + failed
-        total = max(total, done_now + remaining_after)
+        if has_more:
+            total = max(total, done_now + 1)
+            remaining_after = max(1, total - done_now)
+        else:
+            total = max(total, done_now)
+            remaining_after = 0
         next_status = "batching" if has_more else "done"
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
@@ -978,6 +1045,37 @@ async def _broadcast_send(
         if photo_file_id:
             res["photo_file_id"] = photo_file_id
         return res
+
+    async with pool.acquire() as conn:
+        if resume is None and target == "all":
+            web_total = int(await conn.fetchval(
+                "SELECT COUNT(*) FROM web_users w WHERE "
+                + _EVER_UNLOCKED_WEB_WHERE) or 0)
+            await conn.execute(
+                "UPDATE broadcasts SET web_total = $1 WHERE send_id = $2",
+                web_total, send_id,
+            )
+        all_rows = await conn.fetch(
+            "SELECT u.user_id FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
+            + " ORDER BY u.user_id")
+    if resume is None:
+        rows = all_rows
+        total = len(rows)
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE broadcasts SET total = $1 WHERE send_id = $2",
+                total,
+                send_id,
+            )
+    elif resume[0] == "id":
+        rows = [r for r in all_rows if int(r["user_id"]) > resume[1]]
+        if total <= 0:
+            total = len(all_rows)
+    else:  # ("index", skip)
+        rows = all_rows[resume[1]:]
+        if total <= 0:
+            total = len(all_rows)
+    application = await _get_application()
 
     for row in rows:
         user_id = int(row["user_id"])
@@ -2562,7 +2660,7 @@ class handler(BaseHTTPRequestHandler):
                 result = _run_cancellable(
                     _broadcast_send(
                         send_id, message, "HTML", photo=photo,
-                        target=target, batch_size=20,
+                        target=target, batch_size=_BROADCAST_BATCH_SIZE,
                     )
                 )
             except Exception:  # noqa: BLE001
@@ -2779,7 +2877,7 @@ class handler(BaseHTTPRequestHandler):
                     return
                 batch_raw = data.get("batch_size")
                 batch_size = (
-                    max(1, min(50, int(batch_raw)))
+                    max(1, min(_BROADCAST_BATCH_MAX, int(batch_raw)))
                     if isinstance(batch_raw, int) and batch_raw > 0
                     else None
                 )

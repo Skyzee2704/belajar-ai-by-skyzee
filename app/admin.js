@@ -68,6 +68,11 @@ const ACOPY = {
     broadcastNote: 'Pesan ke user Telegram dikirim langsung. Penerima web dicatat di database karena pengiriman email belum tersedia.',
     bold: 'Tebal',
     italic: 'Miring',
+    underline: 'Garis bawah',
+    strike: 'Coret',
+    code: 'Kode',
+    quote: 'Kutipan',
+    spoiler: 'Spoiler',
     link: 'Tautan',
     totalClicks: 'Total Klik Repo',
     clicks7: 'Klik 7 Hari Terakhir',
@@ -145,6 +150,11 @@ const ACOPY = {
     broadcastNote: 'Telegram messages are delivered live. Web recipients are logged in the database only until email delivery is enabled.',
     bold: 'Bold',
     italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Strikethrough',
+    code: 'Code',
+    quote: 'Quote',
+    spoiler: 'Spoiler',
     link: 'Link',
     totalClicks: 'Total Repo Clicks',
     clicks7: 'Clicks (Last 7 Days)',
@@ -603,9 +613,14 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               <div className="broadcast-toolbar">
                 <label htmlFor="broadcastText" style={{ marginBottom: 0 }}>{a.messageLabel}</label>
                 <span className="toolbar-btns">
-                  <button type="button" aria-label={a.bold} onClick={() => wrapSelection('**', '**')}><b>B</b></button>
-                  <button type="button" aria-label={a.italic} onClick={() => wrapSelection('_', '_')}><i>I</i></button>
-                  <button type="button" aria-label={a.link} onClick={() => wrapSelection('[', '](https://)')}><Icon name="external" className="sm" /></button>
+                  <button type="button" aria-label={a.bold} title={a.bold} onClick={() => wrapSelection('<b>', '</b>')}><b>B</b></button>
+                  <button type="button" aria-label={a.italic} title={a.italic} onClick={() => wrapSelection('<i>', '</i>')}><i>I</i></button>
+                  <button type="button" aria-label={a.underline} title={a.underline} onClick={() => wrapSelection('<u>', '</u>')}><u>U</u></button>
+                  <button type="button" aria-label={a.strike} title={a.strike} onClick={() => wrapSelection('<s>', '</s>')}><s>S</s></button>
+                  <button type="button" aria-label={a.code} title={a.code} onClick={() => wrapSelection('<code>', '</code>')}><span className="mono">&lt;/&gt;</span></button>
+                  <button type="button" aria-label={a.quote} title={a.quote} onClick={() => wrapSelection('<blockquote>', '</blockquote>')}>“</button>
+                  <button type="button" aria-label={a.spoiler} title={a.spoiler} onClick={() => wrapSelection('<tg-spoiler>', '</tg-spoiler>')}>••</button>
+                  <button type="button" aria-label={a.link} title={a.link} onClick={() => wrapSelection('<a href="https://">', '</a>')}><Icon name="external" className="sm" /></button>
                 </span>
               </div>
               <textarea

@@ -885,17 +885,24 @@ async def _broadcast_send(
         if total <= 0:
             total = len(all_rows)
     application = await _get_application()
+    # Normalisasi CRLF -> LF (Enter Windows) dan escape `&` polos yang bukan
+    # HTML entity supaya Telegram parse_mode=HTML tidak gagal karena "A & B".
+    tg_text = re.sub(
+        r"&(?!(?:amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);)",
+        "&amp;",
+        message.replace("\r\n", "\n").replace("\r", "\n"),
+    ) if parse_mode == "HTML" else message
     for row in rows:
         user_id = int(row["user_id"])
         try:
             if photo is not None:
                 await application.bot.send_photo(
-                    chat_id=user_id, photo=photo, caption=message,
+                    chat_id=user_id, photo=photo, caption=tg_text,
                     parse_mode=parse_mode,
                 )
             else:
                 await application.bot.send_message(
-                    chat_id=user_id, text=message, parse_mode=parse_mode,
+                    chat_id=user_id, text=tg_text, parse_mode=parse_mode,
                     disable_web_page_preview=True,
                 )
             sent += 1
@@ -1069,12 +1076,22 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .empty-state{text-align:center;color:var(--muted);padding:36px 8px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .bcast-toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-.bcast-toolbar button{min-height:42px;padding:9px 16px;border-radius:11px;border:1px solid var(--line);background:none;color:var(--secondary);font-family:var(--serif);font-size:1rem;font-weight:560}
+.bcast-toolbar button{min-height:38px;padding:7px 13px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--secondary);font-family:var(--sans);font-size:.86rem;font-weight:580;transition:color .2s,border-color .2s,background .2s}
 .bcast-toolbar button:hover{color:var(--orange-soft);border-color:rgba(255,125,36,.5);background:var(--orange-dim)}
-.bcast-preview{background:#100f0c;border:1px solid var(--line-soft);border-radius:13px;padding:16px 18px;min-height:56px;margin:14px 0;overflow-wrap:anywhere;line-height:1.7}
-.bcast-preview:empty:before{content:"Preview pesan akan tampil di sini.";color:var(--muted)}
-.bcast-counter{font-size:.85rem;margin:10px 2px 0;color:var(--muted)}
-.bcast-help{font-size:.85rem;margin-top:10px}
+.bcast-preview-wrap{margin:16px 0 6px}
+.bcast-preview-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--muted);font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}
+.bcast-preview{background:#12151a;border:1px solid rgba(140,180,220,.2);border-radius:16px 16px 16px 6px;padding:16px 18px;min-height:64px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;line-height:1.65;color:#eff3f8;font-size:.95rem}
+.bcast-preview:empty:before{content:"Pratinjau tampilan pesan di Telegram akan muncul di sini.";color:var(--muted)}
+.bcast-preview a{color:#7cc2ff;text-decoration:underline;text-underline-offset:3px}
+.bcast-preview code{font-family:var(--mono);font-size:.86em;padding:2px 6px;border-radius:6px;background:rgba(124,194,255,.12);color:#9fd4ff}
+.bcast-preview pre{font-family:var(--mono);font-size:.84em;padding:12px 14px;border-radius:10px;background:#0b0d11;border:1px solid rgba(140,180,220,.16);overflow-x:auto;margin:8px 0;white-space:pre}
+.bcast-preview blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid #6ab3f3;background:rgba(106,179,243,.09);border-radius:0 8px 8px 0;color:#dce6f2}
+.bcast-preview tg-spoiler{background:rgba(243,236,221,.22);color:transparent;border-radius:4px;padding:0 4px;cursor:pointer;transition:color .2s,background .2s}
+.bcast-preview tg-spoiler:hover,.bcast-preview tg-spoiler.revealed{color:#eff3f8;background:rgba(243,236,221,.08)}
+.bcast-guide{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.bcast-guide span{font-family:var(--mono);font-size:.72rem;color:var(--muted);padding:3px 9px;border-radius:999px;border:1px solid var(--line-soft);background:rgba(255,255,255,.02)}
+.bcast-counter{font-size:.82rem;margin:8px 2px 0;color:var(--muted);font-family:var(--mono)}
+.bcast-help{font-size:.83rem;margin-top:8px;color:var(--muted)}
 .bcast-submit{margin-top:22px}
 .login-wrap{width:min(100%,1240px);margin:0 auto;padding:64px 28px 80px;display:grid;place-items:center}
 .login-inner{width:min(100%,460px)}
@@ -1346,18 +1363,84 @@ var photo=document.getElementById("bcast-photo");
 var photoUrl=document.getElementById("bcast-photo-url");
 var form=document.getElementById("bcast-form");
 function hasPhoto(){return (photo.files&&photo.files.length>0)||photoUrl.value.trim()!=="";}
-function update(){prev.innerHTML=ta.value;var lim=hasPhoto()?1024:4096;limit.textContent=lim;count.textContent=ta.value.length;}
+function renderPreview(raw){
+var txt=raw.replace(/\r\n/g,"\n");
+if(!txt){prev.innerHTML="";return;}
+var ALLOWED={B:1,STRONG:1,I:1,EM:1,U:1,INS:1,S:1,STRIKE:1,DEL:1,CODE:1,PRE:1,BLOCKQUOTE:1,"TG-SPOILER":1,A:1};
+var doc=new DOMParser().parseFromString("<div>"+txt+"</div>","text/html");
+function walk(node){
+if(node.nodeType===3){
+var frag=document.createDocumentFragment();
+var parts=node.nodeValue.split(/(https?:\/\/[^\s<]+)/g);
+for(var i=0;i<parts.length;i++){
+if(/^https?:\/\//.test(parts[i])){
+var clean=parts[i].replace(/[.,;:!?)]+$/,""),trail=parts[i].slice(clean.length);
+var a=document.createElement("a");a.href=clean;a.target="_blank";a.rel="noopener noreferrer";a.textContent=clean;
+frag.appendChild(a);
+if(trail)frag.appendChild(document.createTextNode(trail));
+}else if(parts[i]){frag.appendChild(document.createTextNode(parts[i]));}
+}
+return frag;
+}
+if(node.nodeType!==1)return document.createDocumentFragment();
+var tag=node.tagName.toUpperCase();
+if(!ALLOWED[tag]){
+var out=document.createDocumentFragment();
+for(var c=0;c<node.childNodes.length;c++)out.appendChild(walk(node.childNodes[c]));
+return out;
+}
+var el=document.createElement(tag.toLowerCase());
+if(tag==="A"){
+var href=(node.getAttribute("href")||"").trim();
+if(/^(https?:\/\/|tg:\/\/)/i.test(href)){el.setAttribute("href",href);el.target="_blank";el.rel="noopener noreferrer";}
+}
+if(tag==="TG-SPOILER"){el.addEventListener("click",function(){this.classList.toggle("revealed");});}
+for(var j=0;j<node.childNodes.length;j++)el.appendChild(walk(node.childNodes[j]));
+return el;
+}
+prev.innerHTML="";
+var root=doc.body.firstChild;
+if(root){for(var k=0;k<root.childNodes.length;k++)prev.appendChild(walk(root.childNodes[k]));}
+}
+function update(){renderPreview(ta.value);var lim=hasPhoto()?1024:4096;limit.textContent=lim;count.textContent=ta.value.length;}
 ta.addEventListener("input",update);
 photo.addEventListener("change",update);
 photoUrl.addEventListener("input",update);
-function wrap(o,c){var s=ta.selectionStart,e=ta.selectionEnd;var sel=ta.value.substring(s,e)||"teks";ta.setRangeText(o+sel+c,s,e,"end");ta.focus();update();}
+function wrap(o,c,placeholder){
+var s=ta.selectionStart,e=ta.selectionEnd;
+var sel=ta.value.substring(s,e)||placeholder||"teks";
+ta.setRangeText(o+sel+c,s,e,"end");
+ta.focus();update();
+}
+function insertLink(){
+var s=ta.selectionStart,e=ta.selectionEnd;
+var sel=ta.value.substring(s,e);
+var url=prompt("Masukkan URL (https://...):","https://");
+if(!url)return;
+url=url.trim();
+if(!/^(https?:\/\/|tg:\/\/)/i.test(url)||url.indexOf('"')!==-1){alert("URL harus diawali https:// atau http://");return;}
+var label=sel||prompt("Teks link yang tampil:","Buka link")||url;
+ta.setRangeText('<a href="'+url+'">'+label+"</a>",s,e,"end");
+ta.focus();update();
+}
 var btns=document.querySelectorAll("#bcast-form [data-fmt]");
 for(var i=0;i<btns.length;i++){btns[i].addEventListener("click",function(){
 var f=this.getAttribute("data-fmt");
-if(f==="link"){var url=prompt("URL link:","https://");if(!url||url.indexOf('"')!==-1){alert("URL tidak valid.");return;}var s=ta.selectionStart,e=ta.selectionEnd;var sel=ta.value.substring(s,e)||"teks link";ta.setRangeText('<a href="'+url+'">'+sel+"</a>",s,e,"end");ta.focus();update();}
-else if(f==="code"){wrap("<code>","</code>");}
+if(f==="link"){insertLink();}
+else if(f==="code"){wrap("<code>","</code>","kode");}
+else if(f==="pre"){wrap("<pre>","</pre>","kode");}
+else if(f==="blockquote"){wrap("<blockquote>","</blockquote>","kutipan");}
+else if(f==="tg-spoiler"){wrap("<tg-spoiler>","</tg-spoiler>","spoiler");}
 else{wrap("<"+f+">","</"+f+">");}
 });}
+ta.addEventListener("keydown",function(ev){
+if(!(ev.ctrlKey||ev.metaKey))return;
+var k=ev.key.toLowerCase();
+if(k==="b"){ev.preventDefault();wrap("<b>","</b>");}
+else if(k==="i"){ev.preventDefault();wrap("<i>","</i>");}
+else if(k==="u"){ev.preventDefault();wrap("<u>","</u>");}
+else if(k==="k"){ev.preventDefault();insertLink();}
+});
 form.addEventListener("submit",function(ev){if(!confirm("Kirim pesan ini ke "+form.getAttribute("data-user-count")+" user?")){ev.preventDefault();}});
 update();
 })();
@@ -1366,7 +1449,7 @@ update();
 
 def _admin_broadcast_html(user_count: int) -> str:
     """Seksi compose broadcast di halaman /admin/broadcast: form multipart
-    + toolbar format HTML Telegram + preview live + gambar opsional.
+    + toolbar format HTML resmi Telegram + preview live + gambar opsional.
 
     Form tidak punya action (submit ke URL halaman saat ini) supaya tidak
     ada URL yang tertulis di HTML — routing membedakan form ini dari login
@@ -1385,26 +1468,36 @@ def _admin_broadcast_html(user_count: int) -> str:
         '<option value="all">Semua user (Telegram terkirim, web tercatat)</option>'
         '<option value="web">Web email saja (tercatat, belum diemail)</option>'
         '</select>'
-        '<label for="bcast-message">Pesan</label>'
-        '<div class="row bcast-toolbar" role="toolbar" aria-label="Format teks">'
-        '<button type="button" data-fmt="b" title="Tebal"><b>B</b></button>'
-        '<button type="button" data-fmt="i" title="Miring"><i>I</i></button>'
-        '<button type="button" data-fmt="u" title="Garis bawah"><u>U</u></button>'
+        '<label for="bcast-message">Pesan (Format Resmi Telegram HTML)</label>'
+        '<div class="row bcast-toolbar" role="toolbar" aria-label="Format teks Telegram">'
+        '<button type="button" data-fmt="b" title="Tebal (Ctrl+B)"><b>B</b></button>'
+        '<button type="button" data-fmt="i" title="Miring (Ctrl+I)"><i>I</i></button>'
+        '<button type="button" data-fmt="u" title="Garis bawah (Ctrl+U)"><u>U</u></button>'
         '<button type="button" data-fmt="s" title="Coret"><s>S</s></button>'
-        '<button type="button" data-fmt="code" title="Kode"><span class="mono">kode</span></button>'
-        '<button type="button" data-fmt="link" title="Link">Link</button>'
+        '<button type="button" data-fmt="code" title="Kode (tap-to-copy di Telegram)"><span class="mono">kode</span></button>'
+        '<button type="button" data-fmt="pre" title="Blok kode"><span class="mono">blok</span></button>'
+        '<button type="button" data-fmt="blockquote" title="Kutipan Telegram">Kutipan</button>'
+        '<button type="button" data-fmt="tg-spoiler" title="Spoiler Telegram">Spoiler</button>'
+        '<button type="button" data-fmt="link" title="Sisipkan Link (Ctrl+K)">Link</button>'
         '</div>'
-        '<textarea id="bcast-message" name="message" rows="6" '
-        'placeholder="Tulis pesan untuk semua user..."></textarea>'
+        '<textarea id="bcast-message" name="message" rows="8" '
+        'placeholder="Tulis pesan untuk semua user... (Enter untuk baris baru, Ctrl+B/I/U/K untuk format)"></textarea>'
         '<p class="muted bcast-counter"><span id="bcast-count">0</span> / '
         '<span id="bcast-limit">4096</span> karakter</p>'
-        '<p class="muted bcast-help">Format yang didukung Telegram (HTML): '
-        '&lt;b&gt; / &lt;strong&gt; tebal, &lt;i&gt; / &lt;em&gt; miring, '
-        '&lt;u&gt; / &lt;ins&gt; garis bawah, &lt;s&gt; / &lt;strike&gt; / &lt;del&gt; coret, '
-        '&lt;a href="https://..."&gt;teks&lt;/a&gt; link, &lt;code&gt; kode, '
-        '&lt;pre&gt; blok kode, &lt;blockquote&gt; kutipan, &lt;tg-spoiler&gt; spoiler. '
-        'Untuk menulis &amp;, &lt;, &gt; sebagai teks, pakai &amp;amp;, &amp;lt;, &amp;gt;.</p>'
+        '<div class="bcast-guide" aria-label="Ringkasan format Telegram">'
+        '<span>&lt;b&gt;tebal&lt;/b&gt;</span>'
+        '<span>&lt;i&gt;miring&lt;/i&gt;</span>'
+        '<span>&lt;u&gt;garis bawah&lt;/u&gt;</span>'
+        '<span>&lt;s&gt;coret&lt;/s&gt;</span>'
+        '<span>&lt;code&gt;salin&lt;/code&gt;</span>'
+        '<span>&lt;blockquote&gt;kutipan&lt;/blockquote&gt;</span>'
+        '<span>&lt;tg-spoiler&gt;spoiler&lt;/tg-spoiler&gt;</span>'
+        '<span>&lt;a href="https://..."&gt;link&lt;/a&gt;</span>'
+        '</div>'
+        '<div class="bcast-preview-wrap">'
+        '<div class="bcast-preview-label"><span>Pratinjau di Telegram</span><span>Enter &amp; link otomatis aktif</span></div>'
         '<div class="bcast-preview" id="bcast-preview" aria-label="Preview pesan"></div>'
+        '</div>'
         '<label for="bcast-photo">Gambar (opsional)</label>'
         '<input id="bcast-photo" type="file" name="photo" accept="image/*">'
         '<label for="bcast-photo-url">atau URL gambar (opsional)</label>'

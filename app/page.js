@@ -12,7 +12,8 @@ const PRIVY_CONFIGURED = Boolean((process.env.NEXT_PUBLIC_PRIVY_APP_ID || '').tr
 const STORAGE_EMAIL = 'belajarai.web.email';
 const STORAGE_UNLOCK = 'belajarai.web.unlockUntil';
 const STORAGE_OTP_COOLDOWNS = 'belajarai.otp.cooldowns';
-const OTP_COOLDOWN_MS = 120 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
 const LIFETIME_EMAILS = new Set(['rizianazubistra27@gmail.com']);
 const isLifetimeEmail = (value) => LIFETIME_EMAILS.has(String(value || '').trim().toLowerCase());
 
@@ -26,28 +27,41 @@ function readOtpCooldowns() {
   }
 }
 
-function getOtpCooldownUntil(addr) {
+function getOtpState(addr) {
   const key = String(addr || '').trim().toLowerCase();
-  if (!key) return 0;
+  if (!key) return { until: 0, fails: 0 };
   const map = readOtpCooldowns();
-  const until = Number(map[key] || 0);
-  return until > Date.now() ? until : 0;
+  const entry = map[key];
+  if (typeof entry === 'number') {
+    return { until: entry > Date.now() ? entry : 0, fails: 0 };
+  }
+  if (entry && typeof entry === 'object') {
+    const until = Number(entry.until || 0);
+    const active = until > Date.now();
+    return { until: active ? until : 0, fails: active ? Number(entry.fails || 0) : 0 };
+  }
+  return { until: 0, fails: 0 };
 }
 
-function setOtpCooldown(addr) {
+function saveOtpState(addr, until, fails = 0) {
   const key = String(addr || '').trim().toLowerCase();
-  const until = Date.now() + OTP_COOLDOWN_MS;
-  if (!key) return until;
+  if (!key) return;
   try {
     const nowTs = Date.now();
     const map = readOtpCooldowns();
     const cleaned = {};
     for (const [k, v] of Object.entries(map)) {
-      if (Number(v) > nowTs) cleaned[k] = Number(v);
+      const exp = typeof v === 'number' ? v : Number(v && v.until ? v.until : 0);
+      if (exp > nowTs) cleaned[k] = typeof v === 'number' ? { until: exp, fails: 0 } : { until: exp, fails: Number(v.fails || 0) };
     }
-    cleaned[key] = until;
+    if (until > nowTs) cleaned[key] = { until, fails };
     localStorage.setItem(STORAGE_OTP_COOLDOWNS, JSON.stringify(cleaned));
   } catch {}
+}
+
+function setOtpCooldown(addr) {
+  const until = Date.now() + OTP_COOLDOWN_MS;
+  saveOtpState(addr, until, 0);
   return until;
 }
 
@@ -91,7 +105,8 @@ const COPY = {
     otpInboxNote: 'Cek inbox atau folder spam email kamu untuk kode 6 digit dari Belajar AI.',
     sendingCode: 'Mengirim kode...', verifyingCode: 'Memverifikasi...',
     otpSendFailed: 'Gagal mengirim kode ke email. Coba lagi sebentar.',
-    otpWrong: 'Kode verifikasi salah atau sudah kedaluwarsa. Coba lagi atau kirim ulang kode.',
+    otpWrong: 'Kode verifikasi salah (percobaan {n} dari 5). Periksa lagi kode 6 digit di email kamu.',
+    otpExpiredMax: 'Kode OTP hangus karena sudah 5 kali salah. Silakan tunggu cooldown selesai lalu kirim ulang dan masukkan kode baru.',
     fillCode: 'Isi otomatis',
     verifyCode: 'Verifikasi & Lanjut', resend: 'Kirim ulang kode', changeEmail: 'Ganti email',
     otpMissing: 'Lengkapi keenam digit kodenya terlebih dahulu.',
@@ -170,7 +185,8 @@ const COPY = {
     otpInboxNote: 'Check your inbox or spam folder for the 6-digit code from Belajar AI.',
     sendingCode: 'Sending code...', verifyingCode: 'Verifying...',
     otpSendFailed: 'Could not send code to your email. Please try again shortly.',
-    otpWrong: 'Invalid or expired code. Please check again or resend a new code.',
+    otpWrong: 'Incorrect verification code (attempt {n} of 5). Please check the 6-digit code in your email.',
+    otpExpiredMax: 'OTP code has expired after 5 failed attempts. Please wait for the cooldown to finish, then resend and enter a new code.',
     fillCode: 'Auto-fill',
     verifyCode: 'Verify & Continue', resend: 'Resend code', changeEmail: 'Change email',
     otpMissing: 'Please enter all six digits first.',
@@ -326,6 +342,7 @@ export default function Page() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [otpAlert, setOtpAlert] = useState(null);
   const [otpCooldownUntil, setOtpCooldownUntil] = useState(0);
+  const [otpFails, setOtpFails] = useState(0);
   const privySyncedRef = useRef('');
   const [linkIdx, setLinkIdx] = useState(0);
   const [linkOpened, setLinkOpened] = useState(false);
@@ -681,18 +698,24 @@ export default function Page() {
     setEmailAlert('');
     setOtp(['', '', '', '', '', '']);
 
-    // Jika cooldown 2 menit untuk email ini masih aktif, JANGAN kirim kode baru.
-    const activeUntil = getOtpCooldownUntil(value);
-    if (activeUntil > Date.now()) {
-      setOtpCooldownUntil(activeUntil);
+    // Jika cooldown 1 menit untuk email ini masih aktif, JANGAN kirim kode baru.
+    const saved = getOtpState(value);
+    if (saved.until > Date.now()) {
+      setOtpCooldownUntil(saved.until);
+      setOtpFails(saved.fails);
       setNow(Date.now());
-      setOtpAlert({ kind: 'info', key: 'otpAlreadySent' });
+      setOtpAlert(
+        saved.fails >= OTP_MAX_ATTEMPTS
+          ? { kind: 'bad', key: 'otpExpiredMax' }
+          : { kind: 'info', key: 'otpAlreadySent' }
+      );
       go('otp');
       later(() => otpRefs.current[0]?.focus(), 120);
       return;
     }
 
     setOtpAlert(null);
+    setOtpFails(0);
     if (auth.enabled && typeof auth.sendCode === 'function') {
       setAuthBusy('sending');
       try {
@@ -718,13 +741,14 @@ export default function Page() {
 
   async function resendOtp() {
     if (authBusy) return;
-    const activeUntil = getOtpCooldownUntil(email);
-    if (activeUntil > Date.now()) {
-      setOtpCooldownUntil(activeUntil);
+    const saved = getOtpState(email);
+    if (saved.until > Date.now()) {
+      setOtpCooldownUntil(saved.until);
       setNow(Date.now());
       return;
     }
     setOtp(['', '', '', '', '', '']);
+    setOtpFails(0);
     if (auth.enabled && typeof auth.sendCode === 'function') {
       setAuthBusy('sending');
       try {
@@ -779,6 +803,10 @@ export default function Page() {
   async function submitOtp(e) {
     e.preventDefault();
     if (authBusy) return;
+    if (otpFails >= OTP_MAX_ATTEMPTS) {
+      setOtpAlert({ kind: 'bad', key: 'otpExpiredMax' });
+      return;
+    }
     if (otp.some((d) => !d)) {
       setOtpAlert({ kind: 'bad', key: 'otpMissing' });
       return;
@@ -789,11 +817,22 @@ export default function Page() {
       try {
         await auth.loginWithCode({ code: otp.join('') });
         privySyncedRef.current = email;
-      } catch {
+      } catch (err) {
+        const msg = String((err && err.message) || err || '').toLowerCase();
+        const exhausted = msg.includes('too many') || msg.includes('max') || msg.includes('invalidated') || msg.includes('expired');
+        const nextFails = exhausted ? OTP_MAX_ATTEMPTS : otpFails + 1;
+        setOtpFails(nextFails);
+        if (otpCooldownUntil > Date.now()) {
+          saveOtpState(email, otpCooldownUntil, nextFails);
+        }
         setAuthBusy('');
         setOtp(['', '', '', '', '', '']);
-        setOtpAlert({ kind: 'bad', key: 'otpWrong' });
-        otpRefs.current[0]?.focus();
+        if (nextFails >= OTP_MAX_ATTEMPTS) {
+          setOtpAlert({ kind: 'bad', key: 'otpExpiredMax' });
+        } else {
+          setOtpAlert({ kind: 'bad', key: 'otpWrong', values: { n: nextFails } });
+          otpRefs.current[0]?.focus();
+        }
         return;
       }
     }
@@ -1016,7 +1055,7 @@ export default function Page() {
   const alertBox = (alert) =>
     alert ? (
       <div className={`alert ${alert.kind} show`} role="status">
-        {tr(alert.key)}
+        {tr(alert.key, alert.values)}
       </div>
     ) : null;
 
@@ -1357,7 +1396,7 @@ export default function Page() {
                       </button>
                     </div>
                   )}
-                  <button className="btn big" type="submit" disabled={authBusy === 'verifying'}>
+                  <button className="btn big" type="submit" disabled={authBusy === 'verifying' || otpFails >= OTP_MAX_ATTEMPTS}>
                     {authBusy === 'verifying' ? t.verifyingCode : t.verifyCode}
                     <Icon name="arrowRight" className="arr" />
                   </button>

@@ -329,6 +329,25 @@ UNLOCK_HOURS = _parse_int_env("UNLOCK_HOURS", 1, minimum=1)
 MINI_APP_UNLOCK_HOURS = 12
 WEB_UNLOCK_HOURS = 12
 
+# Akses lifetime permanen (hardcoded, bukan dari env).
+LIFETIME_EMAILS: frozenset[str] = frozenset({
+    "rizianazubistra27@gmail.com",
+})
+LIFETIME_TELEGRAM_USERNAMES: frozenset[str] = frozenset({
+    "skyzee2704",
+})
+LIFETIME_EXPIRES_AT = datetime(2099, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+
+def is_lifetime_email(email: str | None) -> bool:
+    norm = normalize_email(email or "")
+    return bool(norm and norm in LIFETIME_EMAILS)
+
+
+def is_lifetime_telegram(username: str | None) -> bool:
+    clean = (username or "").strip().lstrip("@").lower()
+    return bool(clean and clean in LIFETIME_TELEGRAM_USERNAMES)
+
 DB_PATH = BASE_DIR / "unlocked.db"  # legacy: tidak dipakai lagi (Postgres), dipertahankan agar signature fungsi DB lama tetap kompatibel.
 
 TELEGRAM_MAX_MESSAGE_LEN = 4096
@@ -676,6 +695,7 @@ async def record_unlock_click(
 async def get_unlock_status(
     user_id: int,
     db_path: Path = DB_PATH,
+    username: str | None = None,
 ) -> dict[str, Any]:
     """Ambil status unlock user beserta sisa waktu dan total klik tercatat."""
     pool = await get_pool()
@@ -688,11 +708,25 @@ async def get_unlock_status(
             user_id,
         )
     total_clicks = int(row["total_clicks"] or 0)
+    now = _utc_now()
+
+    if is_lifetime_telegram(username) or is_lifetime_telegram(row["username"]):
+        unlocked_at = _parse_iso_utc(row["unlocked_at"]) if row["unlocked_at"] else now
+        return {
+            "is_unlocked": True,
+            "ever_unlocked": True,
+            "lifetime": True,
+            "unlocked_at": unlocked_at,
+            "unlock_expires_at": LIFETIME_EXPIRES_AT,
+            "remaining": LIFETIME_EXPIRES_AT - now,
+            "total_clicks": total_clicks,
+        }
 
     if row["user_id"] is None:
         return {
             "is_unlocked": False,
             "ever_unlocked": False,
+            "lifetime": False,
             "unlocked_at": None,
             "unlock_expires_at": None,
             "remaining": timedelta(0),
@@ -701,13 +735,13 @@ async def get_unlock_status(
 
     unlocked_at = _parse_iso_utc(row["unlocked_at"])
     expires_at = _parse_iso_utc(row["unlock_expires_at"])
-    now = _utc_now()
     remaining = expires_at - now
     is_unlocked = remaining.total_seconds() > 0
 
     return {
         "is_unlocked": is_unlocked,
         "ever_unlocked": True,
+        "lifetime": False,
         "unlocked_at": unlocked_at,
         "unlock_expires_at": expires_at,
         "remaining": remaining if is_unlocked else timedelta(0),
@@ -1321,20 +1355,34 @@ def validate_telegram_init_data(
 async def ensure_telegram_user(user_id: int, username: str | None) -> None:
     """Pastikan baris users ada (Mini App user baru = terkunci, bukan error).
 
-    Baris baru: unlocked_at = unlock_expires_at = sekarang (sudah habis).
-    Baris lama: hanya username diperbarui, unlock tidak disentuh.
+    Baris baru: unlocked_at = unlock_expires_at = sekarang (sudah habis), kecuali
+    username lifetime yang langsung diberi unlock_expires_at = LIFETIME_EXPIRES_AT.
+    Baris lama: hanya username diperbarui, unlock tidak disentuh (kecuali lifetime).
     """
     now = _utc_now()
+    expires = LIFETIME_EXPIRES_AT if is_lifetime_telegram(username) else now
     pool = await get_pool()
     async with pool.acquire() as conn:
-        await conn.execute(
-            """
-            INSERT INTO users (user_id, username, unlocked_at, unlock_expires_at)
-            VALUES ($1, $2, $3, $3)
-            ON CONFLICT(user_id) DO UPDATE SET username = excluded.username
-            """,
-            user_id, username or "", now,
-        )
+        if is_lifetime_telegram(username):
+            await conn.execute(
+                """
+                INSERT INTO users (user_id, username, unlocked_at, unlock_expires_at)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    username = excluded.username,
+                    unlock_expires_at = GREATEST(users.unlock_expires_at, excluded.unlock_expires_at)
+                """,
+                user_id, username or "", now, expires,
+            )
+        else:
+            await conn.execute(
+                """
+                INSERT INTO users (user_id, username, unlocked_at, unlock_expires_at)
+                VALUES ($1, $2, $3, $3)
+                ON CONFLICT(user_id) DO UPDATE SET username = excluded.username
+                """,
+                user_id, username or "", now,
+            )
 
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -1352,18 +1400,38 @@ async def ensure_web_user(email: str) -> dict[str, Any]:
     await init_db_pg()
     pool = await get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            """
-            INSERT INTO web_users (email) VALUES ($1)
-            ON CONFLICT(email) DO UPDATE SET last_seen_at = now()
-            RETURNING email, unlock_until, created_at, last_seen_at
-            """,
-            email,
-        )
+        if is_lifetime_email(email):
+            row = await conn.fetchrow(
+                """
+                INSERT INTO web_users (email, unlock_until) VALUES ($1, $2)
+                ON CONFLICT(email) DO UPDATE SET
+                    last_seen_at = now(),
+                    unlock_until = GREATEST(COALESCE(web_users.unlock_until, excluded.unlock_until), excluded.unlock_until)
+                RETURNING email, unlock_until, created_at, last_seen_at
+                """,
+                email, LIFETIME_EXPIRES_AT,
+            )
+        else:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO web_users (email) VALUES ($1)
+                ON CONFLICT(email) DO UPDATE SET last_seen_at = now()
+                RETURNING email, unlock_until, created_at, last_seen_at
+                """,
+                email,
+            )
     return _web_status_from_row(row)
 
 
 def _web_status_from_row(row: Any) -> dict[str, Any]:
+    if is_lifetime_email(row["email"]):
+        return {
+            "email": row["email"],
+            "is_unlocked": True,
+            "lifetime": True,
+            "unlock_until": LIFETIME_EXPIRES_AT,
+            "remaining": LIFETIME_EXPIRES_AT - _utc_now(),
+        }
     unlock_until = row["unlock_until"]
     expires = _parse_iso_utc(unlock_until) if unlock_until else None
     remaining = (expires - _utc_now()) if expires else timedelta(0)
@@ -1371,12 +1439,21 @@ def _web_status_from_row(row: Any) -> dict[str, Any]:
     return {
         "email": row["email"],
         "is_unlocked": is_unlocked,
+        "lifetime": False,
         "unlock_until": expires,
         "remaining": remaining if is_unlocked else timedelta(0),
     }
 
 
 async def get_web_unlock_status(email: str) -> dict[str, Any]:
+    if is_lifetime_email(email):
+        return {
+            "email": email,
+            "is_unlocked": True,
+            "lifetime": True,
+            "unlock_until": LIFETIME_EXPIRES_AT,
+            "remaining": LIFETIME_EXPIRES_AT - _utc_now(),
+        }
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -1385,7 +1462,7 @@ async def get_web_unlock_status(email: str) -> dict[str, Any]:
             email,
         )
     if row is None:
-        return {"email": email, "is_unlocked": False,
+        return {"email": email, "is_unlocked": False, "lifetime": False,
                 "unlock_until": None, "remaining": timedelta(0)}
     return _web_status_from_row(row)
 
@@ -1698,13 +1775,18 @@ async def build_quiz_prompt(
     return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
 
 
-def build_main_menu_text(remaining: timedelta | None = None) -> str:
+def build_main_menu_text(
+    remaining: timedelta | None = None,
+    *,
+    lifetime: bool = False,
+) -> str:
     """Bangun teks menu utama setelah user berhasil unlock."""
-    remaining_line = (
-        f"⏱️ Sisa waktu akses: <b>{format_duration(remaining)}</b>\n\n"
-        if remaining is not None
-        else ""
-    )
+    if lifetime:
+        remaining_line = "♾️ Status akses: <b>Lifetime</b>\n\n"
+    elif remaining is not None:
+        remaining_line = f"⏱️ Sisa waktu akses: <b>{format_duration(remaining)}</b>\n\n"
+    else:
+        remaining_line = ""
     return (
         f"📚 <b>Menu Utama — {html.escape(CATALOG_TITLE)}</b>\n"
         f"{remaining_line}"
@@ -2119,7 +2201,7 @@ async def ensure_unlocked(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not user or not message:
         return False
 
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if status["is_unlocked"]:
         return True
 
@@ -2150,11 +2232,13 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.user_data is not None:
         context.user_data.pop("awaiting_search", None)
 
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if status["is_unlocked"]:
+        if status.get("lifetime"):
+            await ensure_telegram_user(user.id, user.username)
         await message.reply_text(
             f"Halo, <b>{html.escape(user.first_name or 'teman')}</b>! Akses kamu masih aktif.\n\n"
-            + build_main_menu_text(status["remaining"]),
+            + build_main_menu_text(status["remaining"], lifetime=bool(status.get("lifetime"))),
             parse_mode=ParseMode.HTML,
             reply_markup=build_main_menu_keyboard(),
         )
@@ -2326,7 +2410,7 @@ async def cb_category_skills(update: Update, context: ContextTypes.DEFAULT_TYPE)
         context.user_data.pop("awaiting_search", None)
 
     # Cek status unlock (gate yang sama dengan menu lainnya) — 1 bubble: edit.
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if not status["is_unlocked"]:
         prompt_text, prompt_kb = await build_quiz_prompt(
             user.id, user.username, expired=status["ever_unlocked"]
@@ -2386,7 +2470,7 @@ async def cb_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         context.user_data.pop("awaiting_search", None)
 
     # Cek status unlock (gate yang sama dengan menu lainnya) — 1 bubble: edit.
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if not status["is_unlocked"]:
         prompt_text, prompt_kb = await build_quiz_prompt(
             user.id, user.username, expired=status["ever_unlocked"]
@@ -2465,7 +2549,7 @@ async def msg_search_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     context.user_data["awaiting_search"] = False
 
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if not status["is_unlocked"]:
         prompt_text, prompt_kb = await build_quiz_prompt(
             user.id, user.username, expired=status["ever_unlocked"]
@@ -2561,7 +2645,15 @@ async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def _render_status_text(
     user_id: int, username: str | None = None
 ) -> tuple[str, InlineKeyboardMarkup | None]:
-    status = await get_unlock_status(user_id)
+    status = await get_unlock_status(user_id, username=username)
+    if status.get("lifetime"):
+        text = (
+            "📊 <b>Status Akses Kamu</b>\n\n"
+            "Status: <b>✅ UNLOCKED (Lifetime)</b>\n"
+            "Masa aktif: <b>♾️ Selamanya</b>\n"
+            f"Total konfirmasi klik tercatat: <b>{status['total_clicks']}</b>"
+        )
+        return text, build_main_menu_keyboard()
     if status["is_unlocked"]:
         unlocked_str = _format_wita(status["unlocked_at"])
         expires_str = _format_wita(status["unlock_expires_at"])
@@ -2642,7 +2734,7 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
 
     # Menu konten tetap wajib lolos pengecekan unlock
-    status = await get_unlock_status(user.id)
+    status = await get_unlock_status(user.id, username=user.username)
     if not status["is_unlocked"]:
         prompt_text, prompt_kb = await build_quiz_prompt(
             user.id, user.username, expired=status["ever_unlocked"]
@@ -2663,7 +2755,7 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             context.user_data.pop("search_prompt_chat_id", None)
         await _safe_edit_message_text(
             query,
-            build_main_menu_text(status["remaining"]),
+            build_main_menu_text(status["remaining"], lifetime=bool(status.get("lifetime"))),
             parse_mode=ParseMode.HTML,
             reply_markup=build_main_menu_keyboard(),
             disable_web_page_preview=True,

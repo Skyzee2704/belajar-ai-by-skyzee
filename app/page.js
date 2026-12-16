@@ -11,6 +11,8 @@ import { useWebAuth } from './providers';
 const PRIVY_CONFIGURED = Boolean((process.env.NEXT_PUBLIC_PRIVY_APP_ID || '').trim());
 const STORAGE_EMAIL = 'belajarai.web.email';
 const STORAGE_UNLOCK = 'belajarai.web.unlockUntil';
+const LIFETIME_EMAILS = new Set(['rizianazubistra27@gmail.com']);
+const isLifetimeEmail = (value) => LIFETIME_EMAILS.has(String(value || '').trim().toLowerCase());
 
 const SHOPEE = [
   { brand: 'Credifox', url: 'https://s.shopee.co.id/5fqkTUxbAQ' },
@@ -287,6 +289,7 @@ export default function Page() {
   const [picked, setPicked] = useState('');
   const [quizAlert, setQuizAlert] = useState(null);
   const [unlockUntil, setUnlockUntil] = useState(0);
+  const [lifetime, setLifetime] = useState(false);
   const [serverMode, setServerMode] = useState(null); // 'miniapp' | 'web' | null (mock preview)
   const [goUrl, setGoUrl] = useState('');
   const [tgUser, setTgUser] = useState('');
@@ -321,7 +324,7 @@ export default function Page() {
     new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
   const catLabel = (name) => name;
   const catDesc = (name) => CATEGORY[name][lang];
-  const unlocked = unlockUntil > 0 && unlockUntil > now;
+  const unlocked = lifetime || (unlockUntil > 0 && unlockUntil > now);
 
   useEffect(() => {
     setNow(Date.now());
@@ -433,6 +436,12 @@ export default function Page() {
         })
         .catch(() => {
           if (process.env.NODE_ENV !== 'production') {
+            if (isLifetimeEmail(verifiedEmail)) {
+              setLifetime(true);
+              setGateAlert(null);
+              setView('catalog');
+              return;
+            }
             let savedUntil = 0;
             try { savedUntil = Number(localStorage.getItem(STORAGE_UNLOCK) || 0); } catch {}
             setGateAlert(null);
@@ -540,6 +549,10 @@ export default function Page() {
     let token = null;
     if (auth.enabled && typeof auth.getAccessToken === 'function') {
       try { token = await auth.getAccessToken(); } catch {}
+      if (!token) {
+        await new Promise((r) => setTimeout(r, 350));
+        try { token = await auth.getAccessToken(); } catch {}
+      }
     }
     return apiPost(path, body, token);
   }
@@ -554,12 +567,14 @@ export default function Page() {
   }
 
   function applySession(payload) {
-    if (payload.unlocked && payload.unlock_until) {
-      setUnlockUntil(Date.parse(payload.unlock_until));
+    if (payload.unlocked && (payload.lifetime || payload.unlock_until)) {
+      setLifetime(Boolean(payload.lifetime));
+      setUnlockUntil(payload.unlock_until ? Date.parse(payload.unlock_until) : 0);
       setNow(Date.now());
       setGateAlert(null);
       go('catalog');
     } else {
+      setLifetime(false);
       setUnlockUntil(0);
       applyQuiz(payload.quiz);
       setGateAlert(null);
@@ -593,6 +608,7 @@ export default function Page() {
     setAuthBusy('');
     setOtp(['', '', '', '', '', '']);
     setOtpAlert(null);
+    setLifetime(false);
     setUnlockUntil(0);
     setServerMode(null);
     setGoUrl('');
@@ -717,8 +733,13 @@ export default function Page() {
       setAuthBusy('');
       if (process.env.NODE_ENV !== 'production') {
         try { localStorage.setItem(STORAGE_EMAIL, email); } catch {}
-        newQuestion(linkIdx);
-        go('gate');
+        if (isLifetimeEmail(email)) {
+          setLifetime(true);
+          go('catalog');
+        } else {
+          newQuestion(linkIdx);
+          go('gate');
+        }
       } else {
         setOtpAlert({ kind: 'bad', key: 'serverError' });
       }
@@ -1386,12 +1407,22 @@ export default function Page() {
                       <span className="status-pulse" aria-hidden="true" />
                       <span className="status-line-text">
                         <b>{t.accessOpen}</b>
-                        {' · '}{t.timeLeft}{' '}
-                        <span className="status-timer mono">{countdown}</span>
-                        {' · '}
-                        {mode === 'telegram'
-                          ? tr('statusTelegram', { user: tgUser || t.telegramUser, time: fmtWITA(unlockUntil) })
-                          : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
+                        {lifetime ? (
+                          <>
+                            {' · '}<span className="status-timer mono">Lifetime</span>
+                            {' · '}
+                            {mode === 'telegram' ? (tgUser || t.telegramUser) : email}
+                          </>
+                        ) : (
+                          <>
+                            {' · '}{t.timeLeft}{' '}
+                            <span className="status-timer mono">{countdown}</span>
+                            {' · '}
+                            {mode === 'telegram'
+                              ? tr('statusTelegram', { user: tgUser || t.telegramUser, time: fmtWITA(unlockUntil) })
+                              : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
+                          </>
+                        )}
                       </span>
                     </div>
                     <nav className="catalog-tabs" aria-label={t.mainMenu}>

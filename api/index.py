@@ -117,10 +117,25 @@ def _privy_api_get(path: str, app_id: str, secret: str) -> dict[str, Any] | None
         return None
 
 
+def _normalize_pem(raw: str) -> str:
+    text = raw.replace("\\n", "\n").strip()
+    m = re.match(
+        r"-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \1-----",
+        text,
+        flags=re.DOTALL,
+    )
+    if not m:
+        return text
+    label = m.group(1)
+    body = re.sub(r"\s+", "", m.group(2))
+    lines = [body[i : i + 64] for i in range(0, len(body), 64)]
+    return f"-----BEGIN {label}-----\n" + "\n".join(lines) + f"\n-----END {label}-----\n"
+
+
 def _privy_verification_key(app_id: str, secret: str) -> str | None:
     env_key = os.getenv("PRIVY_VERIFICATION_KEY", "").strip()
     if env_key:
-        return env_key.replace("\\n", "\n")
+        return _normalize_pem(env_key)
     now = time.monotonic()
     with _privy_cache_lock:
         if _privy_key_cache and _privy_key_cache[1] > now:
@@ -128,7 +143,7 @@ def _privy_verification_key(app_id: str, secret: str) -> str | None:
     data = _privy_api_get(f"/apps/{app_id}", app_id, secret)
     key = (data or {}).get("verification_key")
     if isinstance(key, str) and key.strip():
-        cleaned = key.replace("\\n", "\n").strip()
+        cleaned = _normalize_pem(key)
         with _privy_cache_lock:
             _privy_key_cache = (cleaned, now + 3600)
         return cleaned
@@ -1659,12 +1674,14 @@ def _quiz_payload(question: dict[str, Any]) -> dict[str, Any]:
 async def _miniapp_session(user: dict[str, Any]) -> dict[str, Any]:
     await bot_module.init_db_pg()
     await bot_module.ensure_telegram_user(user["user_id"], user.get("username"))
-    status = await bot_module.get_unlock_status(user["user_id"])
+    status = await bot_module.get_unlock_status(
+        user["user_id"], username=user.get("username"))
     base = {
         "ok": True,
         "user": {"username": user.get("username"),
                  "first_name": user.get("first_name")},
         "unlocked": bool(status["is_unlocked"]),
+        "lifetime": bool(status.get("lifetime")),
         "unlock_until": (status["unlock_expires_at"].isoformat()
                          if status["is_unlocked"] else None),
         "remaining_seconds": int(status["remaining"].total_seconds()),
@@ -1685,6 +1702,7 @@ async def _web_session(email: str) -> dict[str, Any]:
         "ok": True,
         "user": {"email": email},
         "unlocked": bool(status["is_unlocked"]),
+        "lifetime": bool(status.get("lifetime")),
         "unlock_until": (status["unlock_until"].isoformat()
                          if status["is_unlocked"] else None),
         "remaining_seconds": int(status["remaining"].total_seconds()),

@@ -11,8 +11,50 @@ import { useWebAuth } from './providers';
 const PRIVY_CONFIGURED = Boolean((process.env.NEXT_PUBLIC_PRIVY_APP_ID || '').trim());
 const STORAGE_EMAIL = 'belajarai.web.email';
 const STORAGE_UNLOCK = 'belajarai.web.unlockUntil';
+const STORAGE_OTP_COOLDOWNS = 'belajarai.otp.cooldowns';
+const OTP_COOLDOWN_MS = 120 * 1000;
 const LIFETIME_EMAILS = new Set(['rizianazubistra27@gmail.com']);
 const isLifetimeEmail = (value) => LIFETIME_EMAILS.has(String(value || '').trim().toLowerCase());
+
+function readOtpCooldowns() {
+  try {
+    const raw = localStorage.getItem(STORAGE_OTP_COOLDOWNS);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function getOtpCooldownUntil(addr) {
+  const key = String(addr || '').trim().toLowerCase();
+  if (!key) return 0;
+  const map = readOtpCooldowns();
+  const until = Number(map[key] || 0);
+  return until > Date.now() ? until : 0;
+}
+
+function setOtpCooldown(addr) {
+  const key = String(addr || '').trim().toLowerCase();
+  const until = Date.now() + OTP_COOLDOWN_MS;
+  if (!key) return until;
+  try {
+    const nowTs = Date.now();
+    const map = readOtpCooldowns();
+    const cleaned = {};
+    for (const [k, v] of Object.entries(map)) {
+      if (Number(v) > nowTs) cleaned[k] = Number(v);
+    }
+    cleaned[key] = until;
+    localStorage.setItem(STORAGE_OTP_COOLDOWNS, JSON.stringify(cleaned));
+  } catch {}
+  return until;
+}
+
+function fmtCooldown(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
 
 const SHOPEE = [
   { brand: 'Credifox', url: 'https://s.shopee.co.id/5fqkTUxbAQ' },
@@ -54,6 +96,7 @@ const COPY = {
     verifyCode: 'Verifikasi & Lanjut', resend: 'Kirim ulang kode', changeEmail: 'Ganti email',
     otpMissing: 'Lengkapi keenam digit kodenya terlebih dahulu.',
     otpResent: 'Kode baru sudah dikirim. Cek inbox atau folder spam email kamu.',
+    otpAlreadySent: 'Kode untuk email ini sudah dikirim sebelumnya. Gunakan kode di inbox atau tunggu cooldown habis untuk kirim ulang.',
     gateStep: '02 / Buka Akses', gateTitle: 'Buka Shopee, Cek Nama Brand',
     gateLead: 'Jawab satu pertanyaan singkat tentang brand untuk membuka katalog selama 12 jam.',
     gateMeta: 'Akses tersinkron dengan bot Telegram',
@@ -132,6 +175,7 @@ const COPY = {
     verifyCode: 'Verify & Continue', resend: 'Resend code', changeEmail: 'Change email',
     otpMissing: 'Please enter all six digits first.',
     otpResent: 'A fresh code has been sent. Check your inbox or spam folder.',
+    otpAlreadySent: 'A code was already sent to this email. Use the code in your inbox or wait for the cooldown to resend.',
     gateStep: '02 / Unlock Access', gateTitle: 'Open Shopee, Check the Brand',
     gateLead: 'Answer one quick question about the brand to unlock 12 hours of catalog access.',
     gateMeta: 'Synced with the Telegram bot',
@@ -281,6 +325,7 @@ export default function Page() {
   const [authBusy, setAuthBusy] = useState(''); // '' | 'sending' | 'verifying'
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [otpAlert, setOtpAlert] = useState(null);
+  const [otpCooldownUntil, setOtpCooldownUntil] = useState(0);
   const privySyncedRef = useRef('');
   const [linkIdx, setLinkIdx] = useState(0);
   const [linkOpened, setLinkOpened] = useState(false);
@@ -635,11 +680,26 @@ export default function Page() {
     setEmail(value);
     setEmailAlert('');
     setOtp(['', '', '', '', '', '']);
+
+    // Jika cooldown 2 menit untuk email ini masih aktif, JANGAN kirim kode baru.
+    const activeUntil = getOtpCooldownUntil(value);
+    if (activeUntil > Date.now()) {
+      setOtpCooldownUntil(activeUntil);
+      setNow(Date.now());
+      setOtpAlert({ kind: 'info', key: 'otpAlreadySent' });
+      go('otp');
+      later(() => otpRefs.current[0]?.focus(), 120);
+      return;
+    }
+
     setOtpAlert(null);
     if (auth.enabled && typeof auth.sendCode === 'function') {
       setAuthBusy('sending');
       try {
         await auth.sendCode({ email: value });
+        const nextUntil = setOtpCooldown(value);
+        setOtpCooldownUntil(nextUntil);
+        setNow(Date.now());
         setAuthBusy('');
         go('otp');
         later(() => otpRefs.current[0]?.focus(), 120);
@@ -649,17 +709,29 @@ export default function Page() {
       }
       return;
     }
+    const nextUntil = setOtpCooldown(value);
+    setOtpCooldownUntil(nextUntil);
+    setNow(Date.now());
     go('otp');
     later(() => otpRefs.current[0]?.focus(), 120);
   }
 
   async function resendOtp() {
     if (authBusy) return;
+    const activeUntil = getOtpCooldownUntil(email);
+    if (activeUntil > Date.now()) {
+      setOtpCooldownUntil(activeUntil);
+      setNow(Date.now());
+      return;
+    }
     setOtp(['', '', '', '', '', '']);
     if (auth.enabled && typeof auth.sendCode === 'function') {
       setAuthBusy('sending');
       try {
         await auth.sendCode({ email });
+        const nextUntil = setOtpCooldown(email);
+        setOtpCooldownUntil(nextUntil);
+        setNow(Date.now());
         setOtpAlert({ kind: 'info', key: 'otpResent' });
       } catch {
         setOtpAlert({ kind: 'bad', key: 'otpSendFailed' });
@@ -667,6 +739,9 @@ export default function Page() {
         setAuthBusy('');
       }
     } else {
+      const nextUntil = setOtpCooldown(email);
+      setOtpCooldownUntil(nextUntil);
+      setNow(Date.now());
       setOtpAlert({ kind: 'info', key: 'otpResent' });
     }
     otpRefs.current[0]?.focus();
@@ -879,6 +954,7 @@ export default function Page() {
   }
 
   const remain = Math.max(0, unlockUntil - now);
+  const otpCooldownSec = otpCooldownUntil > now ? Math.ceil((otpCooldownUntil - now) / 1000) : 0;
   const countdown = [Math.floor(remain / 3600000), Math.floor((remain % 3600000) / 60000), Math.floor((remain % 60000) / 1000)]
     .map((x) => String(x).padStart(2, '0'))
     .join(':');
@@ -1288,7 +1364,14 @@ export default function Page() {
                 </form>
                 {alertBox(otpAlert)}
                 <p className="note">
-                  <button type="button" className="text-action" disabled={!!authBusy} onClick={resendOtp}>{t.resend}</button>
+                  <button
+                    type="button"
+                    className="text-action"
+                    disabled={!!authBusy || otpCooldownSec > 0}
+                    onClick={resendOtp}
+                  >
+                    {otpCooldownSec > 0 ? `${t.resend} (${fmtCooldown(otpCooldownSec)})` : t.resend}
+                  </button>
                   {' · '}
                   <button type="button" className="text-action" onClick={() => go('landing')}>{t.changeEmail}</button>
                 </p>

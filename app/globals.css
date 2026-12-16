@@ -374,7 +374,8 @@ input:focus, textarea:focus {
   color: var(--orange-soft); text-decoration: underline; text-underline-offset: 4px;
   min-height: 40px; padding: 6px 2px; font-size: 0.86rem;
 }
-.text-action:hover { color: var(--ink); }
+.text-action:hover:not(:disabled) { color: var(--ink); }
+.text-action:disabled { opacity: 0.52; cursor: not-allowed; text-decoration: none; color: var(--muted); }
 
 /* ===== landing ===== */
 .hero { position: relative; padding: 72px 0 28px; }

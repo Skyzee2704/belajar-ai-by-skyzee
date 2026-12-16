@@ -10,6 +10,10 @@
   ],
   "rewrites": [
     {
+      "source": "/health",
+      "destination": "/api/index.py"
+    },
+    {
       "source": "/api/health",
       "destination": "/api/index.py"
     },

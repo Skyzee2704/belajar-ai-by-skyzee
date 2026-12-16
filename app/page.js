@@ -5,6 +5,7 @@ import data from './lib/data.json';
 import AdminView from './admin';
 import { LOGO_SRC } from './lib/logo.js';
 import { pageWindow } from './lib/pager.js';
+import { QRIS_SRC } from './lib/qris.js';
 
 const SHOPEE = [
   { brand: 'Credifox', url: 'https://s.shopee.co.id/5fqkTUxbAQ' },
@@ -77,6 +78,12 @@ const COPY = {
     tutorialLead: '{n} tutorial dari Sky. Pilih satu untuk dibaca, tidak perlu scroll melewati katalog.',
     backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web email', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
+    support: 'Support Me', supportTitle: 'Support Sky',
+    supportBody: 'Belajar AI gratis buat semua. Kalau katalog ini ngebantu, support lewat QRIS bikin Sky makin semangat nambah skill dan tutorial baru.',
+    supportScan: 'Scan pakai aplikasi pembayaran apa pun yang mendukung QRIS.', supportSave: 'Simpan gambar QRIS',
+    supportClose: 'Tutup', creator: 'Creator', footerNav: 'Navigasi',
+    footerTagline: 'Katalog skill AI, repo pilihan, dan tutorial dari Sky. Tautan mengarah ke sumber asli, isi repo tetap milik masing-masing author.',
+    footerRights: 'Belajar AI oleh Sky. Dibuat untuk yang mau belajar AI tanpa muter-muter.',
     checking: 'Mengecek akses kamu di server...',
     serverError: 'Server belum bisa dihubungi. Coba lagi sebentar ya.',
   },
@@ -143,6 +150,12 @@ const COPY = {
     tutorialLead: '{n} tutorials from Sky. Pick one to read, no scrolling past the catalog.',
     backTutorials: 'Back to tutorials',
     previewModes: 'Preview mode', webMode: 'Email web', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
+    support: 'Support Me', supportTitle: 'Support Sky',
+    supportBody: 'Belajar AI is free for everyone. If this catalog helps you, supporting via QRIS keeps Sky motivated to add more skills and tutorials.',
+    supportScan: 'Scan with any payment app that supports QRIS.', supportSave: 'Save QRIS image',
+    supportClose: 'Close', creator: 'Creator', footerNav: 'Navigate',
+    footerTagline: "Sky's AI skill catalog, curated repos, and tutorials. Links go to the original sources, repo content belongs to its authors.",
+    footerRights: 'Belajar AI by Sky. Built for learning AI without the runaround.',
     checking: 'Checking your access on the server...',
     serverError: 'The server could not be reached. Please try again shortly.',
   },
@@ -190,6 +203,8 @@ const PATHS = {
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" /></>,
   spark: <path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4Z" />,
+  heart: <path d="M12 20.5C7 16.5 3.5 13.2 3.5 9.6 3.5 7 5.4 5 7.9 5c1.6 0 3.1.9 4.1 2.3C13 5.9 14.5 5 16.1 5c2.5 0 4.4 2 4.4 4.6 0 3.6-3.5 6.9-8.5 10.9Z" />,
+  x: <path d="M5 5l14 14M19 5 5 19" />,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
 };
 
@@ -258,6 +273,13 @@ export default function Page() {
   const [tutId, setTutId] = useState('');
   const [backTo, setBackTo] = useState('catalog');
   const [scrolled, setScrolled] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  useEffect(() => {
+    if (!supportOpen) return;
+    const onKey = (e) => { if (e.key === 'Escape') setSupportOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [supportOpen]);
   const progressRef = useRef(null);
   const heroRef = useRef(null);
   const otpRefs = useRef([]);
@@ -717,10 +739,72 @@ export default function Page() {
     </Reveal>
   );
 
+  const supportButton = (
+    <button type="button" className="support-btn" onClick={() => setSupportOpen(true)}>
+      <Icon name="heart" className="sm" />
+      <span>{t.support}</span>
+    </button>
+  );
+
+  const supportModal = supportOpen && (
+    <div className="modal-backdrop" role="presentation" onClick={() => setSupportOpen(false)}>
+      <div
+        className="support-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.supportTitle}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="modal-close" aria-label={t.supportClose} onClick={() => setSupportOpen(false)}>
+          <Icon name="x" className="sm" />
+        </button>
+        <span className="eyebrow">{t.support}</span>
+        <h2>{t.supportTitle}</h2>
+        <p className="muted small">{t.supportBody}</p>
+        <div className="qris-frame">
+          <img src={QRIS_SRC} alt="QRIS SKYZEE - TELECOMMUNICATION" />
+        </div>
+        <p className="note">{t.supportScan}</p>
+        <a className="text-action" href={QRIS_SRC} download="qris-skyzee.jpg">{t.supportSave}</a>
+      </div>
+    </div>
+  );
+
   const footer = (
     <footer className="site">
-      <p>{t.footer}</p>
-      <span className="mono">@BelajarAI_SkyBOT</span>
+      <div className="footer-grid">
+        <div className="footer-brand">
+          <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go(unlocked ? 'catalog' : 'landing'); }}>
+            <img src={LOGO_SRC} alt={t.logoAlt} width="40" height="40" />
+            <span>
+              <span className="logo-title">Belajar AI</span>
+              <small>@BelajarAI_SkyBOT</small>
+            </span>
+          </a>
+          <p>{t.footerTagline}</p>
+        </div>
+        <nav className="footer-col" aria-label={t.footerNav}>
+          <h3>{t.footerNav}</h3>
+          <button type="button" onClick={() => (unlocked ? goMenu('kategori') : go('landing'))}>{t.menuCategory}</button>
+          <button type="button" onClick={() => (unlocked ? goMenu('tutorial') : go('landing'))}>{t.menuTutorial}</button>
+          <a href="https://t.me/BelajarAI_SkyBOT" target="_blank" rel="noopener noreferrer">Telegram Bot</a>
+        </nav>
+        <div className="footer-col">
+          <h3>{t.creator}</h3>
+          <a className="creator-link" href="https://www.threads.net/@rizianazubistra" target="_blank" rel="noopener noreferrer">
+            <svg className="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.63 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.66-3.73 1.66-1.087 0-2.043-.33-2.694-.933-1.023-.95-1.244-2.446-.537-3.72.647-1.17 1.91-1.96 3.39-2.118.4-.042.805-.049 1.2-.02.874.064 1.7.35 2.383.827.114-.292.2-.6.256-.92.078-.45.11-.926.095-1.42-.01-.36-.054-.72-.13-1.07-.19-.85-.62-1.61-1.24-2.2-.75-.7-1.77-1.08-2.93-1.09-.35 0-.7.04-1.04.12l-.49-2.06c.53-.13 1.08-.2 1.63-.2 1.72.01 3.24.62 4.4 1.75 1.02.98 1.7 2.28 1.96 3.76.09.53.14 1.07.15 1.6.01.72-.04 1.42-.16 2.08 1.36.62 2.4 1.55 3.02 2.7.98 1.82.82 4.36-.42 6.55-.65 1.15-1.62 2.1-2.9 2.84-1.35.78-3.05 1.18-5.05 1.2Zm.24-7.68c-.21 0-.43.01-.64.04-.83.11-1.56.55-1.86 1.13-.24.47-.15 1 .23 1.35.3.28.78.42 1.35.4.87-.03 1.57-.4 2.02-1.07.34-.5.56-1.18.66-2.02-.53-.5-1.17-.79-1.76-.83Z" /></svg>
+            <span>@rizianazubistra</span>
+          </a>
+          <a className="creator-link" href="https://x.com/SkyzeeReal" target="_blank" rel="noopener noreferrer">
+            <svg className="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+            <span>@SkyzeeReal</span>
+          </a>
+        </div>
+      </div>
+      <div className="footer-bottom">
+        <span>© {new Date().getFullYear()} {t.footerRights}</span>
+        <span className="mono">@BelajarAI_SkyBOT</span>
+      </div>
     </footer>
   );
 
@@ -734,6 +818,7 @@ export default function Page() {
             Belajar AI
             <small>{t.telegramMini}</small>
           </div>
+          {supportButton}
           {langToggle}
         </div>
       ) : (
@@ -752,6 +837,7 @@ export default function Page() {
               </nav>
             )}
             <div className="header-right">
+              {supportButton}
               <span className={`pill${unlocked ? ' open' : ''}`}>
                 <span className="dot" />
                 {unlocked ? t.accessOpen : t.accessLocked}
@@ -1282,6 +1368,8 @@ export default function Page() {
           )}
         </div>
       </main>
+
+      {supportModal}
 
       {showMenu && (
         <nav className="bottom-nav" aria-label={t.mainMenu}>

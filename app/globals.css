@@ -953,3 +953,181 @@ body:has(.tg-bar) .bottom-nav button {
   transition: color 0.2s, background 0.2s;
 }
 body:has(.tg-bar) .bottom-nav button.active { background: var(--orange); color: #1d1204; }
+
+/* ===== Rombak futuristik (order Sky 16 Des 2026, kolaborasi Codex) =====
+   Arah: observatorium belajar. Presisi layout, kedalaman, tipografi.
+   Header melayang kapsul kaca, footer profesional, menu bawah
+   transparan blur aktif oranye, Support Me hanya di header. */
+body {
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgba(255, 125, 36, 0.10), transparent 65%),
+    radial-gradient(760px 480px at -10% 30%, rgba(255, 125, 36, 0.05), transparent 60%),
+    var(--bg);
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    linear-gradient(rgba(243, 236, 221, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243, 236, 221, 0.025) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
+}
+.wrap, .tg-bar { position: relative; z-index: 1; }
+
+/* header melayang kapsul kaca */
+header.site {
+  position: sticky; top: 14px; z-index: 40;
+  width: min(1240px, calc(100% - 32px)); margin: 14px auto 0;
+  background: rgba(22, 20, 16, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgba(255, 125, 36, 0.16);
+  border-radius: 22px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(243, 236, 221, 0.06);
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+header.site.scrolled {
+  border-color: rgba(255, 125, 36, 0.32);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 125, 36, 0.05), inset 0 1px 0 rgba(243, 236, 221, 0.07);
+}
+.header-in { max-width: none; min-height: 64px; padding: 10px 20px; }
+.main-nav { margin-left: 14px; padding: 4px; border: 1px solid var(--line-soft); border-radius: 999px; background: rgba(14, 13, 11, 0.45); }
+.main-nav button { border-color: transparent; min-height: 38px; padding: 7px 16px; }
+.main-nav button.active { box-shadow: 0 6px 18px rgba(255, 125, 36, 0.35); }
+
+/* tombol Support Me, hanya header */
+.support-btn {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  min-height: 40px; padding: 8px 16px; border-radius: 999px;
+  background: linear-gradient(135deg, #ffa25e, var(--orange) 55%, #f06414);
+  color: #1d1204; font-size: 0.86rem; font-weight: 650;
+  box-shadow: 0 8px 22px rgba(255, 125, 36, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.support-btn:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(255, 125, 36, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.support-btn:active { transform: scale(0.97); }
+.tg-bar .support-btn { margin-left: auto; min-height: 36px; padding: 6px 13px; font-size: 0.8rem; }
+.tg-bar .language { margin-left: 0; }
+
+/* tg-bar kaca */
+.tg-bar {
+  background: rgba(22, 20, 16, 0.66);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid rgba(255, 125, 36, 0.14);
+}
+
+/* kartu dan panel kaca futuristik */
+.card, .cat-card, .repo-card, .step-card, .detail-box, .status-card, .broadcast-box, .stats-box {
+  background: linear-gradient(160deg, rgba(255, 162, 94, 0.055), rgba(22, 20, 16, 0.88) 42%);
+  border-color: rgba(255, 125, 36, 0.13);
+  box-shadow: inset 0 1px 0 rgba(243, 236, 221, 0.05), 0 14px 34px rgba(0, 0, 0, 0.28);
+}
+.cat-card:hover, .repo-card:hover, .step-card:hover {
+  border-color: rgba(255, 125, 36, 0.42);
+  box-shadow: inset 0 1px 0 rgba(243, 236, 221, 0.06), 0 18px 42px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 125, 36, 0.08);
+}
+.btn { background: linear-gradient(135deg, #ffa25e, var(--orange) 55%, #f06414); box-shadow: 0 10px 26px rgba(255, 125, 36, 0.28); }
+.btn:hover { background: linear-gradient(135deg, #ffb27a, #ff8a3d 55%, #f56f1d); }
+.btn.ghost { background: rgba(22, 20, 16, 0.5); box-shadow: none; }
+.hero::before { background: radial-gradient(closest-side, rgba(255, 125, 36, 0.14), transparent 72%); }
+.stat.hot b { text-shadow: 0 0 26px rgba(255, 125, 36, 0.45); }
+.index-row:hover { background: linear-gradient(90deg, rgba(255, 125, 36, 0.06), transparent 70%); }
+
+/* menu bawah transparan blur, aktif oranye */
+.bottom-nav, body:has(.tg-bar) .bottom-nav {
+  background: rgba(22, 20, 16, 0.52);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 125, 36, 0.20);
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(243, 236, 221, 0.07);
+}
+.bottom-nav button, body:has(.tg-bar) .bottom-nav button { border-radius: 14px; }
+.bottom-nav button.active, body:has(.tg-bar) .bottom-nav button.active {
+  background: linear-gradient(135deg, #ffa25e, var(--orange) 60%, #f06414);
+  color: #1d1204;
+  box-shadow: 0 8px 22px rgba(255, 125, 36, 0.38);
+}
+
+/* footer profesional */
+footer.site {
+  display: block; margin-top: 110px; padding: 44px 0 0;
+  border-top: 1px solid rgba(255, 125, 36, 0.14);
+  color: var(--muted); font-size: 0.88rem;
+}
+.footer-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+.footer-brand p { margin-top: 16px; max-width: 380px; line-height: 1.75; color: var(--secondary); font-size: 0.9rem; }
+.footer-col h3 {
+  font-family: var(--mono); font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--orange-soft);
+  margin-bottom: 16px;
+}
+.footer-col button, .footer-col a {
+  display: flex; align-items: center; gap: 9px;
+  min-height: 40px; padding: 6px 0;
+  color: var(--secondary); font-size: 0.92rem; text-decoration: none; text-align: left;
+  transition: color 0.2s, transform 0.2s;
+}
+.footer-col button:hover, .footer-col a:hover { color: var(--ink); transform: translateX(3px); }
+.brand-icon { width: 19px; height: 19px; flex: none; fill: currentColor; }
+.creator-link:hover .brand-icon { color: var(--orange); }
+.footer-bottom {
+  display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between;
+  margin-top: 40px; padding: 20px 0 6px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.8rem;
+}
+.footer-bottom .mono { font-size: 0.76rem; }
+
+/* modal Support QRIS */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center; padding: 18px;
+  background: rgba(8, 7, 5, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: viewIn 0.3s both;
+}
+.support-modal {
+  position: relative; width: min(100%, 400px); max-height: calc(100dvh - 36px); overflow-y: auto;
+  padding: 28px 26px 24px; border-radius: 24px; text-align: center;
+  background: linear-gradient(165deg, rgba(255, 162, 94, 0.08), rgba(22, 20, 16, 0.97) 45%);
+  border: 1px solid rgba(255, 125, 36, 0.28);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(243, 236, 221, 0.07);
+}
+.support-modal .eyebrow { justify-content: center; }
+.support-modal .eyebrow::before { display: none; }
+.support-modal h2 { font-size: 1.7rem; margin: 10px 0 8px; }
+.modal-close {
+  position: absolute; top: 12px; right: 12px;
+  width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); color: var(--secondary);
+  background: rgba(14, 13, 11, 0.55);
+  transition: color 0.2s, border-color 0.2s;
+}
+.modal-close:hover { color: var(--ink); border-color: rgba(255, 125, 36, 0.5); }
+.qris-frame {
+  margin: 20px auto 16px; padding: 10px; max-width: 300px;
+  background: #ffffff; border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.qris-frame img { width: 100%; height: auto; border-radius: 10px; }
+
+@media (max-width: 640px) {
+  header.site { top: 10px; width: calc(100% - 20px); margin-top: 10px; border-radius: 18px; }
+  .header-in { min-height: 54px; padding: 8px 14px; gap: 10px; }
+  .header-right { gap: 9px; }
+  .header-right .pill { display: none; }
+  .support-btn { min-height: 37px; padding: 7px 13px; font-size: 0.8rem; }
+  .logo small { display: none; }
+  footer.site { margin-top: 56px; padding-top: 30px; }
+  .footer-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px 20px; }
+  .footer-brand { grid-column: 1 / -1; }
+  .footer-brand p { margin-top: 12px; font-size: 0.86rem; }
+  .footer-bottom { margin-top: 28px; }
+  .support-modal { padding: 24px 20px 20px; }
+  .qris-frame { max-width: 262px; }
+}

@@ -11,3 +11,4 @@ venv/
 .venv/
 .neon
 node_modules/
+.next/

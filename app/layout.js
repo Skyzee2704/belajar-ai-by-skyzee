@@ -24,7 +24,7 @@ export const metadata = {
     description: OG_DESCRIPTION,
     images: [
       {
-        url: '/og-preview.png',
+        url: '/og-preview.png?v=2',
         width: 1200,
         height: 630,
         alt: OG_TITLE,
@@ -36,7 +36,7 @@ export const metadata = {
     creator: '@SkyzeeReal',
     title: OG_TITLE,
     description: OG_DESCRIPTION,
-    images: ['/og-preview.png'],
+    images: ['/og-preview.png?v=2'],
   },
 };
 

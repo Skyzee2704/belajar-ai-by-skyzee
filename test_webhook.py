@@ -351,8 +351,12 @@ class AdminTimeDisplayTest(unittest.TestCase):
         self.assertIn('<td class="mono date">02 Des 2026, 02:45 WITA</td>', body)
         self.assertIn('<td class="mono date">02 Des 2026, 03:45 WITA</td>', body)
         self.assertEqual(body.count('<td class="mono date">—</td>'), 2)
-        self.assertEqual(body.count('<span class="pill ok">Aktif</span>'), 1)
-        self.assertEqual(body.count('<span class="pill muted">Kadaluarsa</span>'), 2)
+        self.assertEqual(
+            body.count('<span class="status-badge on"><span class="dot"></span>Aktif</span>'), 1
+        )
+        self.assertEqual(
+            body.count('<span class="status-badge"><span class="dot"></span>Kadaluarsa</span>'), 2
+        )
         self.assertEqual(users[0]["unlock_expires_at"], now + timedelta(minutes=30))
 
 

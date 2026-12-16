@@ -514,3 +514,195 @@ textarea::placeholder { color: #6f6957; }
   .demo-switch button { flex: 1; justify-content: center; padding: 10px 4px; font-size: 0.74rem; gap: 5px; }
   .demo-switch button .icon { display: none; }
 }
+
+/* skala kompak mobile + mini app: padat seperti aplikasi, bukan poster.
+   Desktop di atas 640px tidak berubah, kecuali mode Mini App yang
+   selalu kompak di lebar berapa pun lewat body:has(.tg-bar). */
+@media (max-width: 640px) {
+  :root { --radius: 15px; }
+  body { font-size: 0.9375rem; line-height: 1.55; }
+  .icon { width: 18px; height: 18px; }
+  .icon.sm { width: 15px; height: 15px; }
+  .reveal { transform: translateY(14px); }
+  .wrap { padding: 0 16px calc(72px + env(safe-area-inset-bottom)); }
+
+  .header-in { min-height: 56px; padding: 8px 16px; gap: 12px; }
+  .logo { gap: 9px; }
+  .logo img { width: 32px; height: 32px; border-radius: 9px; }
+  .logo-title { font-size: 1rem; }
+  .header-right { gap: 12px; }
+  .language { padding: 2px; }
+  .language button { min-width: 40px; min-height: 32px; font-size: 0.76rem; }
+  .tg-bar { padding: 8px 16px; gap: 10px; }
+  .tg-bar img { width: 30px; height: 30px; border-radius: 8px; }
+  .tg-title { font-size: 0.98rem; }
+  .tg-title small { font-size: 0.68rem; }
+
+  .eyebrow { font-size: 0.66rem; letter-spacing: 0.14em; gap: 8px; }
+  .eyebrow::before { width: 18px; }
+  h1 { font-size: clamp(1.9rem, 8.2vw, 2.2rem); line-height: 1.12; }
+  h2 { font-size: 1.45rem; line-height: 1.18; }
+  h3 { font-size: 1rem; }
+  .lead { font-size: 0.98rem; line-height: 1.62; }
+  .note { font-size: 0.8rem; line-height: 1.6; }
+  .small { font-size: 0.86rem; }
+
+  .btn { min-height: 46px; padding: 11px 20px; gap: 8px; font-size: 0.9rem; }
+  .card { padding: 20px 18px; }
+  label, legend { font-size: 0.78rem; margin-bottom: 6px; }
+  input[type="email"], input[type="search"], input[type="password"] {
+    min-height: 48px; padding: 11px 14px; border-radius: 11px; font-size: 0.95rem;
+  }
+  .alert { margin-top: 12px; padding: 11px 13px; font-size: 0.84rem; line-height: 1.55; }
+  .text-action { min-height: 40px; font-size: 0.85rem; }
+
+  .hero { padding: 30px 0 8px; }
+  .landing-layout, .flow-layout { gap: 28px; }
+  .flow-layout { padding-top: 28px; }
+  .hero-signature { gap: 12px; margin-bottom: 18px; }
+  .hero-signature img { width: 48px; height: 48px; border-radius: 13px; }
+  .hero h1 { margin: 14px 0 12px; }
+  .stats { gap: 18px 14px; margin-top: 30px; padding-top: 20px; }
+  .stat b { font-size: 1.7rem; }
+  .stat span { margin-top: 4px; font-size: 0.62rem; }
+  .auth-box, .gate-box { padding: 20px 18px; }
+  .auth-box h2 { font-size: 1.4rem; margin: 10px 0 8px; }
+  .auth-box form { margin-top: 18px; gap: 10px; }
+  .auth-box .note { margin-top: 12px; }
+  .access-note { margin-top: 16px; padding-top: 14px; font-size: 0.82rem; line-height: 1.6; }
+
+  .section { margin-top: 52px; }
+  .section-head { margin-bottom: 20px; gap: 8px 20px; }
+  .section-head h2 { margin-top: 10px; }
+  .index-row { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; padding: 16px 4px; }
+  .index-row:hover { padding-left: 8px; }
+  .index-num { font-size: 0.76rem; }
+  .index-row h3 { font-size: 1.05rem; }
+  .index-row p { font-size: 0.84rem; margin-top: 3px; }
+  .steps { gap: 12px; }
+  .step-card { padding: 20px 18px; }
+  .step-num { font-size: 1.5rem; }
+  .step-card h3 { margin: 12px 0 6px; font-size: 1.02rem; }
+  .step-card p { font-size: 0.88rem; line-height: 1.6; }
+  footer.site { margin-top: 64px; padding-top: 22px; font-size: 0.8rem; gap: 8px 20px; }
+
+  .flow-heading h1 { font-size: clamp(1.85rem, 8vw, 2.15rem); margin: 12px 0 10px; }
+  .flow-meta { margin-top: 18px; gap: 9px; font-size: 0.84rem; }
+  .badge-line { gap: 8px; font-size: 0.82rem; padding-bottom: 14px; }
+  .gate-step { gap: 12px; padding: 18px 0 2px; }
+  .gate-step .num { width: 30px; height: 30px; font-size: 0.95rem; }
+  .gate-step h3 { margin: 4px 0 5px; }
+  .gate-step p { font-size: 0.88rem; line-height: 1.6; margin-bottom: 12px; }
+  .gate-box .note { margin-top: 16px; }
+  .otp-ico { width: 44px; height: 44px; border-radius: 13px; margin-bottom: 16px; }
+  .otp-email { font-size: 0.88rem; margin-bottom: 18px; }
+  .otp-row { gap: 6px; margin-bottom: 14px; }
+  .otp-row input { min-height: 50px; font-size: 1.15rem; border-radius: 11px; }
+  .otp-note { font-size: 0.84rem; margin-bottom: 16px; }
+  .quiz-q { font-size: 1.3rem; line-height: 1.35; margin: 18px 0 16px; }
+  .options { gap: 9px; }
+  .opt { min-height: 50px; padding: 12px 16px; font-size: 0.95rem; border-radius: 12px; }
+
+  .cat-head { padding-top: 26px; }
+  .cat-head h1 { margin: 12px 0 10px; }
+  .status-card { margin-top: 26px; padding: 18px; gap: 14px; }
+  .status-card .big-ico { width: 42px; height: 42px; border-radius: 12px; }
+  .status-card h3 { font-size: 1.12rem; }
+  .status-card p { font-size: 0.85rem; }
+  .countdown b { font-size: 1.55rem; }
+  .countdown span { font-size: 0.62rem; }
+  .searchbar { margin-top: 20px; }
+  .searchbar .ico { left: 14px; }
+  .searchbar input { min-height: 50px; padding-left: 44px; border-radius: 13px; }
+  .section-title { margin: 40px 0 16px; gap: 14px; }
+  .section-title h2 { font-size: 1.35rem; }
+  .section-title span { font-size: 0.72rem; }
+  .cat-grid, .repo-list { gap: 11px; }
+  .cat-card { padding: 18px; }
+  .cat-card .ico { width: 38px; height: 38px; border-radius: 11px; margin-bottom: 13px; }
+  .cat-card h3 { font-size: 1.14rem; }
+  .cat-card p { font-size: 0.86rem; line-height: 1.55; margin-top: 5px; }
+  .cat-card .meta { padding-top: 13px; font-size: 0.72rem; }
+  .repo-card { padding: 18px; }
+  .repo-card h3 { font-size: 1.02rem; }
+  .repo-card .author { font-size: 0.74rem; margin-top: 4px; }
+  .repo-card p { font-size: 0.88rem; line-height: 1.6; margin-top: 9px; }
+  .chips { gap: 6px; margin-top: 13px; }
+  .chip { padding: 4px 10px; font-size: 0.7rem; }
+  .empty { padding: 24px 18px; }
+
+  .back-btn { min-height: 42px; margin-top: 24px; gap: 7px; font-size: 0.88rem; }
+  .detail-box { margin-top: 14px; padding: 22px 18px; }
+  .detail-box h1 { font-size: 1.7rem; margin: 14px 0 8px; }
+  .detail-box .author { font-size: 0.8rem; }
+  .detail-box .desc { font-size: 0.96rem; line-height: 1.7; margin-top: 14px; }
+  .detail-box .btn { margin-top: 22px; }
+  .detail-box .note { margin-top: 14px; }
+  .examples-label { margin-top: 22px; font-size: 0.66rem; }
+  .tut-body { margin-top: 18px; font-size: 0.94rem; line-height: 1.75; }
+  .tut-body p { margin-bottom: 13px; }
+  .tut-body .step-line { gap: 12px; margin-bottom: 12px; }
+  .tut-body .step-line .n { width: 26px; height: 26px; font-size: 0.85rem; }
+  .tut-body ul { margin-bottom: 13px; }
+
+  .admin-wrap { padding-top: 26px; }
+  .admin-head h1 { font-size: 1.9rem; margin: 12px 0 10px; }
+  .admin-mock { padding: 6px 11px; font-size: 0.66rem; }
+  .admin-nav { margin: 26px 0 22px; padding-bottom: 14px; gap: 10px 16px; }
+  .admin-tabs { padding: 4px; }
+  .admin-tabs button { min-height: 42px; padding: 9px 10px; gap: 7px; font-size: 0.85rem; }
+  .admin-exit { min-height: 40px; font-size: 0.88rem; }
+  .admin-summary { gap: 10px; }
+  .admin-stat { padding: 16px; }
+  .admin-stat b { font-size: 1.65rem; }
+  .admin-stat span { margin-top: 5px; font-size: 0.62rem; }
+  .admin-tools { margin: 22px 0 14px; }
+  .admin-search input { min-height: 48px; }
+  .admin-filter { padding: 3px; }
+  .admin-filter button { min-height: 40px; padding: 8px 8px; font-size: 0.8rem; }
+  .admin-table tr { padding: 14px 16px; }
+  .admin-table td { padding: 5px 0; gap: 14px; }
+  .member-ava { width: 32px; height: 32px; border-radius: 10px; }
+  .member-id .mono { font-size: 0.84rem; }
+  .source-badge, .status-badge { padding: 4px 10px; font-size: 0.76rem; }
+  .small-cell { font-size: 0.84rem; }
+  .admin-pager { padding: 14px 16px; font-size: 0.82rem; }
+  .pager-btns button { min-height: 40px; padding: 7px 12px; }
+  .broadcast-box, .stats-box { padding: 20px 18px; }
+  textarea { min-height: 140px; padding: 11px 14px; font-size: 0.95rem; border-radius: 11px; }
+  .toolbar-btns button { width: 40px; height: 40px; }
+  .broadcast-meta { margin: 11px 2px 18px; font-size: 0.82rem; }
+  .preview-head { padding: 14px 18px; gap: 11px; }
+  .preview-head img { width: 32px; height: 32px; border-radius: 9px; }
+  .preview-body { padding: 18px; line-height: 1.65; min-height: 110px; }
+  .stats-layout { gap: 14px; margin-top: 14px; }
+  .stats-title { font-size: 1.3rem; margin-bottom: 18px; }
+  .top-row { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 10px 6px; }
+  .split-rows { gap: 18px; }
+}
+
+/* Mini App di jendela lebar (Telegram desktop): tetap kompak,
+   konten dibatasi lebar aplikasi, bukan melebar full layar. */
+@media (min-width: 641px) {
+  body:has(.tg-bar) { font-size: 0.9375rem; line-height: 1.55; }
+  body:has(.tg-bar) .wrap { width: min(100%, 640px); padding: 0 20px 80px; }
+  body:has(.tg-bar) .tg-bar { padding: 9px 20px; }
+  body:has(.tg-bar) .tg-bar img { width: 32px; height: 32px; border-radius: 9px; }
+  body:has(.tg-bar) .tg-title { font-size: 1rem; }
+  body:has(.tg-bar) h1 { font-size: 2.1rem; line-height: 1.12; }
+  body:has(.tg-bar) .flow-heading h1 { font-size: 2rem; }
+  body:has(.tg-bar) h2 { font-size: 1.5rem; }
+  body:has(.tg-bar) .lead { font-size: 0.98rem; line-height: 1.62; }
+  body:has(.tg-bar) .landing-layout, body:has(.tg-bar) .flow-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  body:has(.tg-bar) .flow-layout { padding-top: 30px; }
+  body:has(.tg-bar) .cat-head { padding-top: 28px; }
+  body:has(.tg-bar) .cat-grid, body:has(.tg-bar) .repo-list { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  body:has(.tg-bar) .cat-card { min-height: 0; padding: 20px; }
+  body:has(.tg-bar) .repo-card { padding: 20px; }
+  body:has(.tg-bar) .card, body:has(.tg-bar) .auth-box, body:has(.tg-bar) .gate-box { padding: 22px 20px; }
+  body:has(.tg-bar) .btn { min-height: 46px; padding: 11px 20px; font-size: 0.9rem; }
+  body:has(.tg-bar) .detail-box { padding: 26px 22px; }
+  body:has(.tg-bar) .detail-box h1 { font-size: 1.9rem; }
+  body:has(.tg-bar) .status-card { padding: 20px 22px; margin-top: 28px; }
+  body:has(.tg-bar) .section-title { margin: 42px 0 18px; }
+}

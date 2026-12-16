@@ -191,6 +191,8 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   const [target, setTarget] = useState('all');
   const [sendState, setSendState] = useState('idle');
   const [sendResult, setSendResult] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0, sent: 0, failed: 0 });
   const [members, setMembers] = useState([]);
   const [summary, setSummary] = useState({ total: 0, telegram: 0, web: 0, active: 0 });
   const [stats, setStats] = useState(null);
@@ -312,20 +314,47 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
 
   async function sendBroadcast() {
     if (!message.trim() || sendState === 'sending') return;
+    setConfirmOpen(false);
     setSendState('sending');
     setSendResult(null);
+    const estTotal = target === 'web' ? 0 : summary.telegram;
+    setProgress({ done: 0, total: estTotal, sent: 0, failed: 0 });
+    const sendId = 'admin-web-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    let retries = 0;
     try {
-      const result = await adminFetch('/admin/api/broadcast', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message,
-          target,
-          send_id: 'admin-web-' + Math.random().toString(36).slice(2) + Date.now().toString(36),
-        }),
-      });
-      setSendResult(result);
-      setSendState('sent');
+      while (true) {
+        let result;
+        try {
+          result = await adminFetch('/admin/api/broadcast', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message,
+              target,
+              send_id: sendId,
+              batch_size: 20,
+            }),
+          });
+          retries = 0;
+        } catch (err) {
+          if (retries < 3) {
+            retries += 1;
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
+          throw err;
+        }
+        const total = Number(result.total || 0);
+        const sent = Number(result.sent || 0);
+        const failed = Number(result.failed || 0);
+        const done = Number(result.done ?? (sent + failed));
+        setProgress({ done, total, sent, failed });
+        if (result.status === 'done' || result.remaining === 0) {
+          setSendResult(result);
+          setSendState('sent');
+          break;
+        }
+      }
     } catch {
       setSendState('error');
     }
@@ -638,11 +667,37 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                 type="button"
                 className="btn big"
                 disabled={!message.trim() || sendState === 'sending'}
-                onClick={sendBroadcast}
+                onClick={() => setConfirmOpen(true)}
               >
                 <Icon name="send" />
-                {sendState === 'sending' ? a.sending : a.sendBroadcast}
+                {sendState === 'sending'
+                  ? `${a.sending} (${num(progress.done)} / ${num(progress.total)})`
+                  : a.sendBroadcast}
               </button>
+              {sendState === 'sending' && (
+                <div className="alert info show" role="status" style={{ marginTop: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <b>{num(progress.done)} / {num(progress.total)}</b>
+                    <span className="mono">{progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0}%</span>
+                  </div>
+                  <div className="bar"><span style={{ width: `${progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0}%` }} /></div>
+                  <small className="mono">Terkirim: {num(progress.sent)} · Gagal: {num(progress.failed)}</small>
+                </div>
+              )}
+              {confirmOpen && (
+                <div className="modal-backdrop" role="presentation" onClick={() => setConfirmOpen(false)}>
+                  <div className="support-modal" role="dialog" aria-modal="true" style={{ textAlign: 'left' }} onClick={(e) => e.stopPropagation()}>
+                    <h2 style={{ fontSize: '1.45rem', marginTop: 0 }}>{a.sendBroadcast}</h2>
+                    <p className="muted small" style={{ marginTop: 8 }}>
+                      {targetName} · <b>{tr('recipients', { n: num(recipients) })}</b>
+                    </p>
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 22 }}>
+                      <button type="button" className="btn ghost" onClick={() => setConfirmOpen(false)}>Batal</button>
+                      <button type="button" className="btn" onClick={sendBroadcast}>{a.sendBroadcast}</button>
+                    </div>
+                  </div>
+                </div>
+              )}
               {sendState === 'sent' && sendResult && (
                 <div className="alert ok show" role="status">
                   {tr('sentReal', { sent: num(sendResult.sent || 0), failed: num(sendResult.failed || 0), web: num(sendResult.web_total || 0) })}

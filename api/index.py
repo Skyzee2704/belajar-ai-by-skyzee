@@ -727,36 +727,23 @@ async def _broadcast_send(
     send_id: str, message: str, parse_mode: str,
     photo: bytes | str | None = None,
     target: str = "telegram",
+    batch_size: int | None = None,
 ) -> dict[str, Any]:
     """Kirim satu pesan ke semua user; send_id yang sama tidak pernah
     dikirim dua kali dari awal. Klaim send_id dulu (INSERT ... ON CONFLICT
     DO NOTHING), baru kirim — jadi dua request bersamaan pun hanya satu
     yang mengirim.
 
-    Resume (8 Des 2026): total user sudah 230, loop kirim tidak muat dalam
-    batas 30 detik Vercel — pemilik klaim bisa mati di tengah jalan dengan
-    status 'sending'. Progres ditulis SETIAP user (sent, failed,
-    last_user_id), jadi POST duplikat atas klaim 'sending' yang umurnya
-    > 35 detik (pemilik lama pasti sudah mati — batas Vercel 30 detik)
-    MELANJUTKAN kirim dari posisi terakhir, bukan dari awal:
-      - last_user_id > 0: lanjut dari user berikutnya (ORDER BY user_id).
-      - last_user_id = 0 tapi sent+failed > 0 dan total > 0 (klaim kode
-        lama, progres tiap 10 user): lanjut dari indeks sent+failed —
-        batas bawah jumlah yang sudah diproses, jadi risiko duplikat
-        maksimal ~9 user (yang diproses setelah write progres terakhir).
-    Klaim 'sending' muda (<= 35 detik) hanya mengembalikan progres —
-    pemiliknya mungkin masih hidup. Klaim tanpa info posisi sama sekali
-    (last_user_id = 0 dan sent+failed = 0) yang basi (> 10 menit) tetap
-    ditandai 'stale' dan TIDAK PERNAH dikirim ulang.
-    Resume diklaim atomik (UPDATE sent_at WHERE sent_at = nilai lama):
-    dua POST duplikat bersamaan hanya satu yang melanjutkan; yang kalah
-    mengembalikan progres. Total ditulis di awal supaya tetap benar walau
-    request kehabisan waktu.
-    `photo`: bytes (file upload) atau str URL -> send_photo dengan caption;
-    None -> send_message seperti biasa.
+    Jika `batch_size` diisi (mode AJAX progres real-time): tiap panggilan
+    mengirim maksimal `batch_size` user (mis. 20) dengan `status='batching'`,
+    menyimpan progres ke Neon, lalu langsung mengembalikan JSON progres
+    (sent/failed/total/remaining) supaya tidak pernah kena timeout 30 detik
+    Vercel dan UI bisa menampilkan counter live (20/1473 -> ... -> 1473/1473).
     """
     if target not in ("telegram", "web", "all"):
         target = "telegram"
+    is_batch_mode = isinstance(batch_size, int) and batch_size > 0
+    initial_status = "batching" if is_batch_mode else "sending"
     await _broadcast_ensure_table()
     await bot_module.init_db_pg()
     pool = await bot_module.get_pool()
@@ -765,11 +752,12 @@ async def _broadcast_send(
     failed = 0
     failures: list[dict[str, Any]] = []
     total = 0
+    web_total = 0
     async with pool.acquire() as conn:
         claimed = await conn.fetchrow(
-            "INSERT INTO broadcasts (send_id, target) VALUES ($1, $2) "
+            "INSERT INTO broadcasts (send_id, target, status) VALUES ($1, $2, $3) "
             "ON CONFLICT (send_id) DO NOTHING RETURNING send_id",
-            send_id, target,
+            send_id, target, initial_status,
         )
         if claimed is None:
             row = await conn.fetchrow(
@@ -780,7 +768,32 @@ async def _broadcast_send(
             )
             assert row is not None  # baru saja diklaim request lain
             row = dict(row)
-            if row["status"] == "sending":
+            if is_batch_mode and row["status"] == "batching":
+                claimed_batch = await conn.fetchval(
+                    "UPDATE broadcasts SET sent_at = now() "
+                    "WHERE send_id = $1 AND status = 'batching' "
+                    "AND sent_at = $2 RETURNING send_id",
+                    send_id,
+                    row["sent_at"],
+                )
+                if claimed_batch is None:
+                    return {
+                        **_broadcast_result(row, duplicate=True),
+                        "status": "sending",
+                        "done": int(row["sent"]) + int(row["failed"]),
+                        "remaining": max(0, int(row["total"]) - int(row["sent"]) - int(row["failed"])),
+                    }
+                stored_failures = row.get("failures") or []
+                if isinstance(stored_failures, str):
+                    stored_failures = json.loads(stored_failures)
+                sent = int(row["sent"])
+                failed = int(row["failed"])
+                failures = list(stored_failures)
+                total = int(row["total"])
+                web_total = int(row.get("web_total") or 0)
+                last_uid = int(row.get("last_user_id") or 0)
+                resume = ("id", last_uid) if last_uid > 0 else ("index", sent + failed)
+            elif row["status"] == "sending":
                 age = datetime.now(timezone.utc) - row["sent_at"]
                 age_s = age.total_seconds()
                 if age_s <= _BROADCAST_RESUME_MIN_AGE_SECONDS:
@@ -795,12 +808,8 @@ async def _broadcast_send(
                 if last_uid > 0:
                     resume = ("id", last_uid)
                 elif done_count > 0 and int(row["total"]) > 0:
-                    # Klaim kode lama: tanpa last_user_id, posisi =
-                    # indeks sent+failed (batas bawah; duplikat maks ~9).
                     resume = ("index", done_count)
                 else:
-                    # Tanpa info posisi sama sekali: klaim basi -> 'stale',
-                    # TIDAK PERNAH kirim ulang.
                     if age_s > _BROADCAST_STALE_MINUTES * 60:
                         row = await conn.fetchrow(
                             "UPDATE broadcasts SET status = 'stale' "
@@ -815,8 +824,6 @@ async def _broadcast_send(
                         }
                     return {**_broadcast_result(row, duplicate=True),
                             "status": "sending"}
-                # Klaim resume atomik: hanya satu POST duplikat yang
-                # melanjutkan; yang kalah mengembalikan progres.
                 claimed_resume = await conn.fetchval(
                     "UPDATE broadcasts SET sent_at = now() "
                     "WHERE send_id = $1 AND status = 'sending' "
@@ -837,13 +844,16 @@ async def _broadcast_send(
                 failed = int(row["failed"])
                 failures = list(stored_failures)
                 total = int(row["total"])
+                web_total = int(row.get("web_total") or 0)
             else:
-                return _broadcast_result(row, duplicate=True)
-    # Kami pemilik klaim ini (baru atau resume): baca semua user, kirim
-    # satu per satu dari posisi awal/lanjutan.
+                res = _broadcast_result(row, duplicate=True)
+                res["status"] = row.get("status") or "done"
+                res["done"] = int(row["sent"]) + int(row["failed"])
+                res["remaining"] = 0
+                return res
+    # Kami pemilik klaim ini (baru atau resume/batch): baca user Telegram.
     async with pool.acquire() as conn:
-        web_total = 0
-        if target in ("web", "all"):
+        if resume is None and target in ("web", "all"):
             web_total = int(await conn.fetchval(
                 "SELECT COUNT(*) FROM web_users w WHERE "
                 + _EVER_UNLOCKED_WEB_WHERE) or 0)
@@ -855,8 +865,6 @@ async def _broadcast_send(
             "SELECT u.user_id FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
             + " ORDER BY u.user_id")
     if target == "web":
-        # Target web saja: penerima dicatat dari web_users, tidak ada email
-        # yang dikirim (belum ada jalur email asli), tidak ada kirim Telegram.
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
                 "UPDATE broadcasts SET total = 0, sent = 0, failed = 0, "
@@ -866,7 +874,11 @@ async def _broadcast_send(
                 send_id,
             )
         assert row is not None
-        return _broadcast_result(dict(row), duplicate=False)
+        res = _broadcast_result(dict(row), duplicate=False)
+        res["status"] = "done"
+        res["done"] = 0
+        res["remaining"] = 0
+        return res
     if resume is None:
         rows = all_rows
         total = len(rows)
@@ -880,7 +892,7 @@ async def _broadcast_send(
         rows = [r for r in all_rows if int(r["user_id"]) > resume[1]]
         if total <= 0:
             total = len(all_rows)
-    else:  # ("index", skip) — klaim lama, lewati N user pertama.
+    else:  # ("index", skip)
         rows = all_rows[resume[1]:]
         if total <= 0:
             total = len(all_rows)
@@ -892,6 +904,81 @@ async def _broadcast_send(
         "&amp;",
         message.replace("\r\n", "\n").replace("\r", "\n"),
     ) if parse_mode == "HTML" else message
+
+    if is_batch_mode:
+        chunk = rows[:batch_size]
+        remaining_after = max(0, len(rows) - len(chunk))
+        has_more = remaining_after > 0
+        photo_file_id: str | None = (
+            photo
+            if isinstance(photo, str) and not photo.startswith(("http://", "https://"))
+            else None
+        )
+        active_photo = photo
+        last_uid = int(chunk[-1]["user_id"]) if chunk else (resume[1] if resume and resume[0] == "id" else 0)
+        # Kirim dalam sub-batch paralel 5 user (~20 msg/detik, aman di bawah
+        # batas 30 msg/detik Telegram dan selesai dalam ~2 detik per batch).
+        for sub_idx in range(0, len(chunk), 5):
+            sub = chunk[sub_idx : sub_idx + 5]
+
+            async def _send_one(uid: int) -> tuple[int, bool, str | None, str | None]:
+                try:
+                    if active_photo is not None:
+                        msg_res = await application.bot.send_photo(
+                            chat_id=uid, photo=active_photo, caption=tg_text,
+                            parse_mode=parse_mode,
+                        )
+                        fid = None
+                        if getattr(msg_res, "photo", None):
+                            fid = msg_res.photo[-1].file_id
+                        return uid, True, None, fid
+                    await application.bot.send_message(
+                        chat_id=uid, text=tg_text, parse_mode=parse_mode,
+                        disable_web_page_preview=True,
+                    )
+                    return uid, True, None, None
+                except Exception as exc:  # noqa: BLE001
+                    return uid, False, str(exc)[:200], None
+
+            results = await asyncio.gather(*(_send_one(int(r["user_id"])) for r in sub))
+            for uid, ok_one, err_one, fid in results:
+                if ok_one:
+                    sent += 1
+                    if fid and not photo_file_id:
+                        photo_file_id = fid
+                        active_photo = fid
+                else:
+                    failed += 1
+                    if len(failures) < 100:
+                        failures.append({"user_id": uid, "error": err_one or "failed"})
+            if sub_idx + 5 < len(chunk):
+                await asyncio.sleep(0.18)
+        done_now = sent + failed
+        total = max(total, done_now + remaining_after)
+        next_status = "batching" if has_more else "done"
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "UPDATE broadcasts SET total = $1, sent = $2, failed = $3, "
+                "last_user_id = $4, status = $5, failures = $6::jsonb, sent_at = now() "
+                "WHERE send_id = $7 "
+                "RETURNING send_id, total, sent, failed, failures, target, web_total",
+                total,
+                sent,
+                failed,
+                last_uid,
+                next_status,
+                json.dumps(failures),
+                send_id,
+            )
+        assert row is not None
+        res = _broadcast_result(dict(row), duplicate=False)
+        res["status"] = "sending" if has_more else "done"
+        res["done"] = done_now
+        res["remaining"] = remaining_after
+        if photo_file_id:
+            res["photo_file_id"] = photo_file_id
+        return res
+
     for row in rows:
         user_id = int(row["user_id"])
         try:
@@ -1093,6 +1180,27 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .bcast-counter{font-size:.82rem;margin:8px 2px 0;color:var(--muted);font-family:var(--mono)}
 .bcast-help{font-size:.83rem;margin-top:8px;color:var(--muted)}
 .bcast-submit{margin-top:22px}
+.bcast-inline-err{display:none;margin-top:12px;padding:12px 15px;border-radius:12px;border:1px solid rgba(255,181,157,.38);background:rgba(255,120,90,.09);color:var(--bad);font-size:.88rem}
+.bcast-inline-err.show{display:block}
+.bcast-modal-bg{position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:18px;background:rgba(7,6,5,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.bcast-modal-bg.open{display:grid}
+.bcast-modal{width:min(100%,460px);padding:26px 24px 22px;border-radius:22px;background:linear-gradient(165deg,rgba(255,162,94,.08),rgba(20,18,14,.98) 45%);border:1px solid rgba(255,146,68,.3);box-shadow:0 30px 70px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,248,235,.08)}
+.bcast-modal h3{font-family:var(--serif);font-size:1.45rem;font-weight:550;margin:0 0 8px}
+.bcast-modal p{color:var(--secondary);font-size:.9rem;line-height:1.6;margin:0 0 14px}
+.bcast-modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.bcast-modal-actions button{min-height:44px;padding:10px 20px;font-size:.9rem}
+.bcast-prog-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:12px 0 10px}
+.bcast-prog-count{font-family:var(--mono);font-size:1.65rem;font-weight:600;letter-spacing:-.03em;color:var(--ink)}
+.bcast-prog-pct{font-family:var(--mono);font-size:.9rem;color:var(--orange-soft)}
+.bcast-prog-track{height:10px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;border:1px solid var(--line-soft)}
+.bcast-prog-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ea5e0c,#ff7d24,#ffaa66);box-shadow:0 0 16px rgba(255,125,36,.45);transition:width .35s cubic-bezier(.22,1,.36,1)}
+.bcast-prog-fill.done{background:linear-gradient(90deg,#52b788,#8be0a4);box-shadow:0 0 16px rgba(110,231,160,.4)}
+.bcast-prog-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bcast-prog-chip{font-family:var(--mono);font-size:.76rem;padding:4px 11px;border-radius:999px;border:1px solid var(--line);color:var(--secondary);background:rgba(255,255,255,.025)}
+.bcast-prog-chip.ok{color:var(--ok);border-color:rgba(191,232,176,.35)}
+.bcast-prog-chip.bad{color:var(--bad);border-color:rgba(255,180,158,.35)}
+.bcast-spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,162,94,.3);border-top-color:var(--orange);border-radius:50%;animation:bcastSpin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes bcastSpin{to{transform:rotate(360deg)}}
 .login-wrap{width:min(100%,1240px);margin:0 auto;padding:64px 28px 80px;display:grid;place-items:center}
 .login-inner{width:min(100%,460px)}
 .login-inner .logo{margin-bottom:34px}
@@ -1361,7 +1469,31 @@ var count=document.getElementById("bcast-count");
 var limit=document.getElementById("bcast-limit");
 var photo=document.getElementById("bcast-photo");
 var photoUrl=document.getElementById("bcast-photo-url");
+var targetEl=document.getElementById("bcast-target");
 var form=document.getElementById("bcast-form");
+var errBox=document.getElementById("bcast-inline-err");
+var confirmBg=document.getElementById("bcast-confirm-bg");
+var confirmSummary=document.getElementById("bcast-confirm-summary");
+var confirmCancel=document.getElementById("bcast-confirm-cancel");
+var confirmGo=document.getElementById("bcast-confirm-go");
+var linkBg=document.getElementById("bcast-link-bg");
+var linkUrlIn=document.getElementById("bcast-link-url");
+var linkTextIn=document.getElementById("bcast-link-text");
+var linkCancel=document.getElementById("bcast-link-cancel");
+var linkInsert=document.getElementById("bcast-link-insert");
+var progBg=document.getElementById("bcast-prog-bg");
+var progTitle=document.getElementById("bcast-prog-title");
+var progSub=document.getElementById("bcast-prog-sub");
+var progCount=document.getElementById("bcast-prog-count");
+var progPct=document.getElementById("bcast-prog-pct");
+var progFill=document.getElementById("bcast-prog-fill");
+var progSent=document.getElementById("bcast-prog-sent");
+var progFail=document.getElementById("bcast-prog-fail");
+var progRem=document.getElementById("bcast-prog-rem");
+var progClose=document.getElementById("bcast-prog-close");
+var sending=false,savedSel=[0,0];
+function fmtNum(n){return Number(n||0).toLocaleString("id-ID");}
+function showErr(msg){if(msg){errBox.textContent=msg;errBox.classList.add("show");}else{errBox.textContent="";errBox.classList.remove("show");}}
 function hasPhoto(){return (photo.files&&photo.files.length>0)||photoUrl.value.trim()!=="";}
 function renderPreview(raw){
 var txt=raw.replace(/\r\n/g,"\n");
@@ -1402,7 +1534,7 @@ prev.innerHTML="";
 var root=doc.body.firstChild;
 if(root){for(var k=0;k<root.childNodes.length;k++)prev.appendChild(walk(root.childNodes[k]));}
 }
-function update(){renderPreview(ta.value);var lim=hasPhoto()?1024:4096;limit.textContent=lim;count.textContent=ta.value.length;}
+function update(){showErr("");renderPreview(ta.value);var lim=hasPhoto()?1024:4096;limit.textContent=lim;count.textContent=ta.value.length;}
 ta.addEventListener("input",update);
 photo.addEventListener("change",update);
 photoUrl.addEventListener("input",update);
@@ -1412,21 +1544,27 @@ var sel=ta.value.substring(s,e)||placeholder||"teks";
 ta.setRangeText(o+sel+c,s,e,"end");
 ta.focus();update();
 }
-function insertLink(){
-var s=ta.selectionStart,e=ta.selectionEnd;
-var sel=ta.value.substring(s,e);
-var url=prompt("Masukkan URL (https://...):","https://");
-if(!url)return;
-url=url.trim();
-if(!/^(https?:\/\/|tg:\/\/)/i.test(url)||url.indexOf('"')!==-1){alert("URL harus diawali https:// atau http://");return;}
-var label=sel||prompt("Teks link yang tampil:","Buka link")||url;
-ta.setRangeText('<a href="'+url+'">'+label+"</a>",s,e,"end");
-ta.focus();update();
+function openLinkModal(){
+savedSel=[ta.selectionStart,ta.selectionEnd];
+linkUrlIn.value="https://";
+linkTextIn.value=ta.value.substring(savedSel[0],savedSel[1])||"";
+linkBg.classList.add("open");
+setTimeout(function(){linkUrlIn.focus();linkUrlIn.select();},50);
 }
+linkCancel.addEventListener("click",function(){linkBg.classList.remove("open");ta.focus();});
+linkBg.addEventListener("click",function(ev){if(ev.target===linkBg){linkBg.classList.remove("open");ta.focus();}});
+linkInsert.addEventListener("click",function(){
+var url=linkUrlIn.value.trim();
+if(!/^(https?:\/\/|tg:\/\/)/i.test(url)||url.indexOf('"')!==-1){linkUrlIn.focus();return;}
+var label=linkTextIn.value.trim()||url;
+ta.setRangeText('<a href="'+url+'">'+label+"</a>",savedSel[0],savedSel[1],"end");
+linkBg.classList.remove("open");
+ta.focus();update();
+});
 var btns=document.querySelectorAll("#bcast-form [data-fmt]");
 for(var i=0;i<btns.length;i++){btns[i].addEventListener("click",function(){
 var f=this.getAttribute("data-fmt");
-if(f==="link"){insertLink();}
+if(f==="link"){openLinkModal();}
 else if(f==="code"){wrap("<code>","</code>","kode");}
 else if(f==="pre"){wrap("<pre>","</pre>","kode");}
 else if(f==="blockquote"){wrap("<blockquote>","</blockquote>","kutipan");}
@@ -1439,9 +1577,119 @@ var k=ev.key.toLowerCase();
 if(k==="b"){ev.preventDefault();wrap("<b>","</b>");}
 else if(k==="i"){ev.preventDefault();wrap("<i>","</i>");}
 else if(k==="u"){ev.preventDefault();wrap("<u>","</u>");}
-else if(k==="k"){ev.preventDefault();insertLink();}
+else if(k==="k"){ev.preventDefault();openLinkModal();}
 });
-form.addEventListener("submit",function(ev){if(!confirm("Kirim pesan ini ke "+form.getAttribute("data-user-count")+" user?")){ev.preventDefault();}});
+function setProgress(done,total,sent,failed,isDone,note){
+var pct=total>0?Math.min(100,Math.round((done/total)*100)):(isDone?100:0);
+progCount.textContent=fmtNum(done)+" / "+fmtNum(total);
+progPct.textContent=pct+"%";
+progFill.style.width=pct+"%";
+progFill.classList.toggle("done",!!isDone);
+progSent.textContent="Terkirim: "+fmtNum(sent);
+progFail.textContent="Gagal: "+fmtNum(failed);
+progRem.textContent="Sisa: "+fmtNum(Math.max(0,total-done));
+if(isDone){
+progTitle.textContent="Broadcast Selesai";
+progSub.innerHTML=note||"Semua penerima telah selesai diproses.";
+progClose.style.display="inline-flex";
+}else{
+progTitle.textContent="Mengirim Broadcast...";
+progSub.innerHTML='<span class="bcast-spin"></span>'+(note||"Pengiriman berjalan otomatis per batch. Jangan tutup tab ini.");
+progClose.style.display="none";
+}
+}
+async function runBatchBroadcast(){
+if(sending)return;
+sending=true;
+confirmBg.classList.remove("open");
+var totalEst=parseInt(form.getAttribute("data-user-count")||"0",10);
+var target=targetEl.value||"telegram";
+var lastDone=0,lastTot=(target==="web"?0:totalEst),lastSent=0,lastFail=0;
+setProgress(lastDone,lastTot,lastSent,lastFail,false,"Menyiapkan pengiriman...");
+progBg.classList.add("open");
+var sendId="admin-ui-"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+var cachedFileId="";
+var retries=0;
+try{
+while(true){
+var fd=new FormData();
+fd.append("send_id",sendId);
+fd.append("target",target);
+fd.append("message",ta.value);
+if(cachedFileId){
+fd.append("photo_file_id",cachedFileId);
+}else if(photo.files&&photo.files.length>0){
+fd.append("photo",photo.files[0]);
+}else if(photoUrl.value.trim()){
+fd.append("photo_url",photoUrl.value.trim());
+}
+var res=await fetch(window.location.pathname,{
+method:"POST",
+credentials:"same-origin",
+headers:{"X-Broadcast-Ajax":"1"},
+body:fd
+});
+var data=await res.json().catch(function(){return null;});
+if(!res.ok||!data||data.ok!==true){
+if(res.status>=500&&retries<3){
+retries+=1;
+setProgress(lastDone,lastTot,lastSent,lastFail,false,"Koneksi tersendat, mencoba ulang ("+retries+"/3)...");
+await new Promise(function(r){setTimeout(r,1500);});
+continue;
+}
+throw new Error((data&&data.error)||("HTTP "+res.status));
+}
+retries=0;
+if(data.photo_file_id){cachedFileId=data.photo_file_id;}
+lastTot=Number(data.total||0);
+lastSent=Number(data.sent||0);
+lastFail=Number(data.failed||0);
+lastDone=Number(data.done!=null?data.done:(lastSent+lastFail));
+if(data.status==="done"){
+var doneMsg="Selesai! Terkirim ke <b>"+fmtNum(lastSent)+"</b> user Telegram"
++(lastFail?" (<b>"+fmtNum(lastFail)+"</b> gagal)":"")
++(data.web_total?". Penerima web tercatat: <b>"+fmtNum(data.web_total)+"</b>":"")+".";
+setProgress(lastTot,lastTot,lastSent,lastFail,true,doneMsg);
+break;
+}
+setProgress(lastDone,lastTot,lastSent,lastFail,false,"Mengirim batch berikutnya... Jangan tutup halaman ini.");
+}
+}catch(err){
+progTitle.textContent="Pengiriman Terhenti";
+progSub.textContent="Terjadi kesalahan: "+((err&&err.message)||"gagal menghubungi server");
+progClose.style.display="inline-flex";
+}finally{
+sending=false;
+}
+}
+form.addEventListener("submit",function(ev){
+ev.preventDefault();
+showErr("");
+var msg=ta.value;
+var lim=hasPhoto()?1024:4096;
+if(!msg.trim()){showErr("Pesan tidak boleh kosong.");ta.focus();return;}
+if(msg.length>lim){showErr("Pesan terlalu panjang (maks "+lim+" karakter).");ta.focus();return;}
+if(photo.files&&photo.files.length>0){
+var f=photo.files[0];
+if(!f.type||f.type.indexOf("image/")!==0){showErr("File harus berupa gambar.");return;}
+if(f.size>4*1024*1024){showErr("Ukuran gambar maksimal 4 MB.");return;}
+}
+var targetLabel=targetEl.options[targetEl.selectedIndex].text;
+var totalEst=parseInt(form.getAttribute("data-user-count")||"0",10);
+if(targetEl.value==="web"){
+confirmSummary.innerHTML="Pesan akan dicatat untuk target <b>"+targetLabel+"</b>.";
+}else{
+confirmSummary.innerHTML="Pesan akan dikirim ke <b>"+targetLabel+"</b> ("+fmtNum(totalEst)+" user Telegram). Pengiriman berjalan otomatis per batch dengan progres langsung.";
+}
+confirmBg.classList.add("open");
+});
+confirmCancel.addEventListener("click",function(){confirmBg.classList.remove("open");});
+confirmBg.addEventListener("click",function(ev){if(ev.target===confirmBg){confirmBg.classList.remove("open");}});
+confirmGo.addEventListener("click",runBatchBroadcast);
+progClose.addEventListener("click",function(){if(!sending){progBg.classList.remove("open");}});
+document.addEventListener("keydown",function(ev){
+if(ev.key==="Escape"&&!sending){confirmBg.classList.remove("open");linkBg.classList.remove("open");progBg.classList.remove("open");}
+});
 update();
 })();
 """
@@ -1449,17 +1697,14 @@ update();
 
 def _admin_broadcast_html(user_count: int) -> str:
     """Seksi compose broadcast di halaman /admin/broadcast: form multipart
-    + toolbar format HTML resmi Telegram + preview live + gambar opsional.
-
-    Form tidak punya action (submit ke URL halaman saat ini) supaya tidak
-    ada URL yang tertulis di HTML — routing membedakan form ini dari login
-    lewat halaman + Content-Type multipart.
+    + toolbar format HTML resmi Telegram + preview live + modal konfirmasi
+    web & progress bar batch anti-timeout.
     """
     return (
         '<section class="card" aria-labelledby="broadcast-title">'
         '<h2 id="broadcast-title">Kirim Pesan ke Semua User</h2>'
-        '<p class="muted">Kirim satu pesan ke <b>' + str(user_count) + ' user</b> '
-        'Telegram. Pesan dikirim sekali saja per pengiriman.</p>'
+        '<p class="muted">Kirim satu pesan ke <b>' + f"{user_count:,}".replace(",", ".") + ' user</b> '
+        'Telegram. Pengiriman berjalan otomatis per batch agar tidak pernah timeout.</p>'
         '<form id="bcast-form" method="post" enctype="multipart/form-data" '
         'data-user-count="' + str(user_count) + '">'
         '<label for="bcast-target">Kirim ke</label>'
@@ -1505,8 +1750,45 @@ def _admin_broadcast_html(user_count: int) -> str:
         '<p class="muted bcast-help">Kalau ada gambar, pesan jadi caption foto '
         '(maks 1024 karakter). Kalau file dan URL sama-sama diisi, file yang dipakai. '
         'Ukuran file maksimal 4 MB.</p>'
+        '<div id="bcast-inline-err" class="bcast-inline-err" role="alert"></div>'
         '<button type="submit" class="bcast-submit">Kirim ke Semua User</button>'
         '</form>'
+        '<div id="bcast-confirm-bg" class="bcast-modal-bg" role="dialog" aria-modal="true" aria-labelledby="bcast-confirm-title">'
+        '<div class="bcast-modal">'
+        '<h3 id="bcast-confirm-title">Konfirmasi Kirim Broadcast</h3>'
+        '<p id="bcast-confirm-summary"></p>'
+        '<div class="bcast-modal-actions">'
+        '<button type="button" id="bcast-confirm-cancel" class="ghost">Batal</button>'
+        '<button type="button" id="bcast-confirm-go">Ya, Kirim Sekarang</button>'
+        '</div></div></div>'
+        '<div id="bcast-link-bg" class="bcast-modal-bg" role="dialog" aria-modal="true" aria-labelledby="bcast-link-title">'
+        '<div class="bcast-modal">'
+        '<h3 id="bcast-link-title">Sisipkan Link</h3>'
+        '<label for="bcast-link-url" style="margin-top:8px">URL</label>'
+        '<input id="bcast-link-url" type="url" placeholder="https://...">'
+        '<label for="bcast-link-text">Teks yang tampil</label>'
+        '<input id="bcast-link-text" type="text" placeholder="Contoh: @SkyzeeReal">'
+        '<div class="bcast-modal-actions">'
+        '<button type="button" id="bcast-link-cancel" class="ghost">Batal</button>'
+        '<button type="button" id="bcast-link-insert">Sisipkan</button>'
+        '</div></div></div>'
+        '<div id="bcast-prog-bg" class="bcast-modal-bg" role="dialog" aria-modal="true" aria-labelledby="bcast-prog-title">'
+        '<div class="bcast-modal">'
+        '<h3 id="bcast-prog-title">Mengirim Broadcast...</h3>'
+        '<p id="bcast-prog-sub"></p>'
+        '<div class="bcast-prog-head">'
+        '<span id="bcast-prog-count" class="bcast-prog-count">0 / 0</span>'
+        '<span id="bcast-prog-pct" class="bcast-prog-pct">0%</span>'
+        '</div>'
+        '<div class="bcast-prog-track"><div id="bcast-prog-fill" class="bcast-prog-fill"></div></div>'
+        '<div class="bcast-prog-chips">'
+        '<span id="bcast-prog-sent" class="bcast-prog-chip ok">Terkirim: 0</span>'
+        '<span id="bcast-prog-fail" class="bcast-prog-chip bad">Gagal: 0</span>'
+        '<span id="bcast-prog-rem" class="bcast-prog-chip">Sisa: 0</span>'
+        '</div>'
+        '<div class="bcast-modal-actions">'
+        '<button type="button" id="bcast-prog-close" style="display:none">Selesai</button>'
+        '</div></div></div>'
         '<script>' + _ADMIN_BROADCAST_JS + '</script>'
         '</section>'
     )
@@ -2213,53 +2495,41 @@ class handler(BaseHTTPRequestHandler):
         klaim yang sama, dan halaman progres ditampilkan — Sky bisa menekan
         LANJUTKAN tanpa duplikat ke penerima awal.
         """
+        is_ajax = (self.headers.get("X-Broadcast-Ajax") or "").strip() == "1"
+
+        def _err_resp(status: int, msg: str) -> None:
+            if is_ajax:
+                self._send_json(status, {"ok": False, "error": msg})
+            else:
+                self._send_html(status, _admin_broadcast_error_html(msg))
+
         fields, files = _parse_multipart_form(raw, content_type)
         target = (fields.get("target") or "telegram").strip()
         if target not in ("telegram", "web", "all"):
             target = "telegram"
         message = fields.get("message") or ""
         photo_url = (fields.get("photo_url") or "").strip()
+        photo_file_id = (fields.get("photo_file_id") or "").strip()
         send_id = (fields.get("send_id") or "").strip()
         had_photo_upload = (fields.get("had_photo_upload") or "").strip() == "1"
-        photo: bytes | str | None = None
+        photo: bytes | str | None = photo_file_id if photo_file_id else None
         photo_file = files.get("photo")
-        if photo_file is not None:
+        if photo is None and photo_file is not None:
             _, ftype, data = photo_file
             if data:
                 if not ftype.startswith("image/"):
-                    self._send_html(
-                        400,
-                        _admin_broadcast_error_html("File harus berupa gambar."),
-                    )
+                    _err_resp(400, "File harus berupa gambar.")
                     return
                 if len(data) > _BROADCAST_MAX_PHOTO_BYTES:
-                    self._send_html(
-                        400,
-                        _admin_broadcast_error_html(
-                            "Ukuran gambar maksimal 4 MB."
-                        ),
-                    )
+                    _err_resp(400, "Ukuran gambar maksimal 4 MB.")
                     return
                 photo = data
         if photo is None and had_photo_upload:
-            # Resume kirim berfoto: file tidak tersimpan di server, jadi
-            # gambar harus dilampirkan ulang — kalau tidak, penerima
-            # berikut akan dapat pesan teks tanpa foto.
-            self._send_html(
-                400,
-                _admin_broadcast_error_html(
-                    "Lampirkan ulang gambarnya untuk melanjutkan."
-                ),
-            )
+            _err_resp(400, "Lampirkan ulang gambarnya untuk melanjutkan.")
             return
         if photo is None and photo_url:
             if not _broadcast_photo_url_ok(photo_url):
-                self._send_html(
-                    400,
-                    _admin_broadcast_error_html(
-                        "URL gambar harus http(s) yang valid."
-                    ),
-                )
+                _err_resp(400, "URL gambar harus http(s) yang valid.")
                 return
             photo = photo_url
         max_len = (
@@ -2268,18 +2538,14 @@ class handler(BaseHTTPRequestHandler):
             else bot_module.TELEGRAM_MAX_MESSAGE_LEN
         )
         if not message.strip():
-            self._send_html(
-                400, _admin_broadcast_error_html("Pesan tidak boleh kosong.")
-            )
+            _err_resp(400, "Pesan tidak boleh kosong.")
             return
         if len(message) > max_len:
-            self._send_html(
+            _err_resp(
                 400,
-                _admin_broadcast_error_html(
-                    "Pesan terlalu panjang (maks "
-                    + ("1024 karakter sebagai caption foto." if photo is not None
-                       else "4096 karakter.")
-                ),
+                "Pesan terlalu panjang (maks "
+                + ("1024 karakter sebagai caption foto." if photo is not None
+                   else "4096 karakter."),
             )
             return
         if send_id:
@@ -2287,13 +2553,24 @@ class handler(BaseHTTPRequestHandler):
                 len(send_id) > _BROADCAST_MAX_SEND_ID_LEN
                 or not send_id.startswith("admin-ui-")
             ):
-                self._send_html(
-                    400,
-                    _admin_broadcast_error_html("send_id tidak valid."),
-                )
+                _err_resp(400, "send_id tidak valid.")
                 return
         else:
             send_id = f"admin-ui-{uuid.uuid4().hex}"
+        if is_ajax:
+            try:
+                result = _run_cancellable(
+                    _broadcast_send(
+                        send_id, message, "HTML", photo=photo,
+                        target=target, batch_size=20,
+                    )
+                )
+            except Exception:  # noqa: BLE001
+                bot_module.logger.exception("Gagal batch broadcast admin")
+                self._send_json(500, {"ok": False, "error": "Gagal mengirim batch."})
+                return
+            self._send_json(200, result)
+            return
         # Foto upload tidak tersimpan di server: halaman progres harus tahu
         # apakah kirim awal memakai file (wajib lampir ulang) atau URL.
         resume_photo_upload = had_photo_upload or isinstance(photo, bytes)
@@ -2500,8 +2777,17 @@ class handler(BaseHTTPRequestHandler):
                         or len(send_id) > _BROADCAST_MAX_SEND_ID_LEN):
                     self._send_json(400, {"ok": False, "error": "invalid broadcast"})
                     return
+                batch_raw = data.get("batch_size")
+                batch_size = (
+                    max(1, min(50, int(batch_raw)))
+                    if isinstance(batch_raw, int) and batch_raw > 0
+                    else None
+                )
                 result = _run_cancellable(
-                    _broadcast_send(send_id, message, "HTML", target=target))
+                    _broadcast_send(
+                        send_id, message, "HTML", target=target,
+                        batch_size=batch_size,
+                    ))
                 self._send_json(200, result)
                 return
         except TimeoutError:

@@ -2015,7 +2015,7 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("7 hari terakhir (top 10)", body)
             self.assertIn(
                 "Metode v2 sejak 6 Des 2026: klik setelah filter bot/preview "
-                "dan dedup 1 detik. Data lama tetap digabung.",
+                "dan dedup 1 detik.",
                 body,
             )
             # All-time: old-repo (9 klik) di atas penthera (5 klik).

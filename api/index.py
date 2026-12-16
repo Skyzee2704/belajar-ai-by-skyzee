@@ -1562,18 +1562,20 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
     split = (top or {}).get("source_split") or {}
     split_html = ""
     if split:
-        labels = {"bot": "Bot Telegram", "miniapp": "Mini App",
-                  "web": "Web email", "unknown": "Tidak tercatat (data lama)"}
+        def _fmt_n(n: int) -> str:
+            return f"{int(n):,}".replace(",", ".")
+
+        labels = {"bot": "Bot Telegram", "miniapp": "Mini App", "web": "Web"}
         split_html = (
             '<h3>Klik menurut sumber</h3><ul>'
             + "".join(
-                '<li>' + labels[k] + ': <b>' + str(int(split.get(k, 0))) + '</b></li>'
-                for k in ("bot", "miniapp", "web", "unknown")
+                '<li>' + labels[k] + ': <b>' + _fmt_n(split.get(k, 0)) + '</b></li>'
+                for k in ("bot", "miniapp", "web")
             )
             + '</ul><p class="muted">Total klik: <b>'
-            + str(int((top or {}).get("total_clicks", 0)))
+            + _fmt_n((top or {}).get("total_clicks", 0))
             + '</b>, 7 hari terakhir: <b>'
-            + str(int((top or {}).get("clicks_7d", 0))) + '</b>.</p>'
+            + _fmt_n((top or {}).get("clicks_7d", 0)) + '</b>.</p>'
         )
     return (
         '<section class="card" aria-labelledby="top-repos-title">'
@@ -1581,7 +1583,7 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
         '<p class="muted">Repo yang paling sering diklik user. '
         'Hanya angka agregat per repo, tanpa riwayat klik per user.</p>'
         '<p class="muted">Metode v2 sejak 6 Des 2026: klik setelah filter '
-        'bot/preview dan dedup 1 detik. Data lama tetap digabung.</p>'
+        'bot/preview dan dedup 1 detik.</p>'
         + split_html
         + '<h3>Sepanjang waktu (top 20)</h3>'
         + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
@@ -1826,12 +1828,13 @@ async def _fetch_admin_stats() -> dict[str, Any]:
             "FROM repo_events WHERE event_type = 'click'"
         )
         split_rows = await conn.fetch(
-            "SELECT COALESCE(source, 'unknown') AS source, COUNT(*) AS clicks "
+            "SELECT COALESCE(source, 'bot') AS source, COUNT(*) AS clicks "
             "FROM repo_events WHERE event_type = 'click' GROUP BY source"
         )
-    split = {"bot": 0, "miniapp": 0, "web": 0, "unknown": 0}
+    split = {"bot": 0, "miniapp": 0, "web": 0}
     for r in split_rows:
-        split[r["source"] if r["source"] in split else "unknown"] = int(r["clicks"])
+        src = r["source"] if r["source"] in ("miniapp", "web") else "bot"
+        split[src] += int(r["clicks"])
     return {
         "total_clicks": int(row["total"] or 0),
         "clicks_7d": int(row["week"] or 0),

@@ -83,9 +83,8 @@ const ACOPY = {
     viaBot: 'Bot Telegram',
     viaMini: 'Mini App',
     viaWeb: 'Web',
-    statsNote: 'Data klik diambil langsung dari database bot. Klik lama sebelum pelacakan sumber masuk ke kategori "Tidak tercatat".',
+    statsNote: 'Data klik diambil langsung dari database bot, Mini App, dan web.',
     mockBadge: 'Terhubung ke Database',
-    viaUnknown: 'Tidak tercatat',
   },
   en: {
     eyebrow: 'Admin Panel',
@@ -165,9 +164,8 @@ const ACOPY = {
     viaBot: 'Telegram Bot',
     viaMini: 'Mini App',
     viaWeb: 'Web',
-    statsNote: 'Live click data synced with the bot database. Historical clicks recorded before source tracking appear under "Not recorded".',
+    statsNote: 'Live click data synced across the Telegram bot, Mini App, and web.',
     mockBadge: 'Live Database',
-    viaUnknown: 'Not recorded',
   },
 };
 
@@ -234,10 +232,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
           author: (repoMeta[r.repo_name] || {}).author || '',
         })),
         split: [
-          ['viaBot', statsPayload.source_split.bot],
-          ['viaMini', statsPayload.source_split.miniapp],
-          ['viaWeb', statsPayload.source_split.web],
-          ['viaUnknown', statsPayload.source_split.unknown],
+          ['viaBot', (statsPayload.source_split.bot || 0) + (statsPayload.source_split.unknown || 0)],
+          ['viaMini', statsPayload.source_split.miniapp || 0],
+          ['viaWeb', statsPayload.source_split.web || 0],
         ].map(([key, n]) => ({ key, pct: Math.round((n / splitTotal) * 100) })),
       });
       setLoadState('ready');

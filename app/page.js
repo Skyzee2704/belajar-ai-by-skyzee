@@ -6,7 +6,9 @@ import AdminView from './admin';
 import { LOGO_SRC } from './lib/logo.js';
 import { pageWindow } from './lib/pager.js';
 import { QRIS_SRC } from './lib/qris.js';
+import { useWebAuth } from './providers';
 
+const PRIVY_CONFIGURED = Boolean((process.env.NEXT_PUBLIC_PRIVY_APP_ID || '').trim());
 const STORAGE_EMAIL = 'belajarai.web.email';
 const STORAGE_UNLOCK = 'belajarai.web.unlockUntil';
 
@@ -42,10 +44,14 @@ const COPY = {
     otpStep: '01 / Verifikasi Email', otpTitle: 'Masukkan Kode Verifikasi', otpLead: 'Isi 6 digit kode untuk melanjutkan ke verifikasi kuis.',
     otpMeta: 'Verifikasi email', codeFor: 'Kode untuk',
     otpLabel: 'Kode verifikasi 6 digit', demoCode: 'Kode akses sementara:',
+    otpInboxNote: 'Cek inbox atau folder spam email kamu untuk kode 6 digit dari Belajar AI.',
+    sendingCode: 'Mengirim kode...', verifyingCode: 'Memverifikasi...',
+    otpSendFailed: 'Gagal mengirim kode ke email. Coba lagi sebentar.',
+    otpWrong: 'Kode verifikasi salah atau sudah kedaluwarsa. Coba lagi atau kirim ulang kode.',
     fillCode: 'Isi otomatis',
     verifyCode: 'Verifikasi & Lanjut', resend: 'Kirim ulang kode', changeEmail: 'Ganti email',
     otpMissing: 'Lengkapi keenam digit kodenya terlebih dahulu.',
-    otpResent: 'Kode diperbarui. Gunakan kode yang tertera di bawah.',
+    otpResent: 'Kode baru sudah dikirim. Cek inbox atau folder spam email kamu.',
     gateStep: '02 / Buka Akses', gateTitle: 'Buka Shopee, Cek Nama Brand',
     gateLead: 'Jawab satu pertanyaan singkat tentang brand untuk membuka katalog selama 12 jam.',
     gateMeta: 'Akses tersinkron dengan bot Telegram',
@@ -116,10 +122,14 @@ const COPY = {
     otpStep: '01 / Email Verification', otpTitle: 'Enter Verification Code', otpLead: 'Enter the 6-digit code to proceed to the access quiz.',
     otpMeta: 'Email verification', codeFor: 'Code for',
     otpLabel: '6-digit verification code', demoCode: 'Temporary access code:',
+    otpInboxNote: 'Check your inbox or spam folder for the 6-digit code from Belajar AI.',
+    sendingCode: 'Sending code...', verifyingCode: 'Verifying...',
+    otpSendFailed: 'Could not send code to your email. Please try again shortly.',
+    otpWrong: 'Invalid or expired code. Please check again or resend a new code.',
     fillCode: 'Auto-fill',
     verifyCode: 'Verify & Continue', resend: 'Resend code', changeEmail: 'Change email',
     otpMissing: 'Please enter all six digits first.',
-    otpResent: 'Code refreshed. Use the code shown below.',
+    otpResent: 'A fresh code has been sent. Check your inbox or spam folder.',
     gateStep: '02 / Unlock Access', gateTitle: 'Open Shopee, Check the Brand',
     gateLead: 'Answer one quick question about the brand to unlock 12 hours of catalog access.',
     gateMeta: 'Synced with the Telegram bot',
@@ -259,14 +269,17 @@ const totalRepos = data.categories.reduce((n, c) => n + c.repos.length, 0);
 const skillsTools = Number(data.stats.total_skills_attributed) + totalRepos;
 
 export default function Page() {
+  const auth = useWebAuth();
   const [lang, setLang] = useState('id');
   const [mode, setMode] = useState('web');
   const [view, setView] = useState('landing');
   const [menu, setMenu] = useState('kategori'); // 'kategori' | 'tutorial'
   const [email, setEmail] = useState('');
   const [emailAlert, setEmailAlert] = useState('');
+  const [authBusy, setAuthBusy] = useState(''); // '' | 'sending' | 'verifying'
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [otpAlert, setOtpAlert] = useState(null);
+  const privySyncedRef = useRef('');
   const [linkIdx, setLinkIdx] = useState(0);
   const [linkOpened, setLinkOpened] = useState(false);
   const [gateAlert, setGateAlert] = useState(null);
@@ -370,7 +383,7 @@ export default function Page() {
       setEmail('skyzee@example.com');
       setUnlockUntil(Date.now() + (11 * 3600 + 58 * 60) * 1000);
       setView('catalog');
-    } else {
+    } else if (!PRIVY_CONFIGURED) {
       let savedEmail = '';
       try { savedEmail = (localStorage.getItem(STORAGE_EMAIL) || '').trim(); } catch {}
       if (savedEmail) {
@@ -400,6 +413,42 @@ export default function Page() {
       }
     }
   }, []);
+
+  // Auto-restore sesi login Privy per device saat refresh/buka ulang.
+  useEffect(() => {
+    if (!auth.enabled || !auth.ready || !auth.authenticated || !auth.email) return;
+    if (mode !== 'web' || view.startsWith('admin') || demoFromUrl) return;
+    if (privySyncedRef.current === auth.email) return;
+    privySyncedRef.current = auth.email;
+    const verifiedEmail = auth.email;
+    setEmail(verifiedEmail);
+    try { localStorage.setItem(STORAGE_EMAIL, verifiedEmail); } catch {}
+    if (view === 'landing' || view === 'otp') {
+      setView('gate');
+      setGateAlert({ kind: 'info', key: 'checking' });
+      webApiPost('/web/session', { email: verifiedEmail })
+        .then((payload) => {
+          setServerMode('web');
+          applySession(payload);
+        })
+        .catch(() => {
+          if (process.env.NODE_ENV !== 'production') {
+            let savedUntil = 0;
+            try { savedUntil = Number(localStorage.getItem(STORAGE_UNLOCK) || 0); } catch {}
+            setGateAlert(null);
+            if (savedUntil > Date.now()) {
+              setUnlockUntil(savedUntil);
+              setView('catalog');
+            } else {
+              setView('gate');
+            }
+          } else {
+            setGateAlert({ kind: 'bad', key: 'serverError' });
+          }
+        });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.enabled, auth.ready, auth.authenticated, auth.email, mode, view, demoFromUrl]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -472,10 +521,12 @@ export default function Page() {
     setGateAlert(null);
   }
 
-  async function apiPost(path, body) {
+  async function apiPost(path, body, bearerToken = null) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
     const res = await fetch(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
     });
     const payload = await res.json().catch(() => null);
@@ -483,6 +534,14 @@ export default function Page() {
       throw new Error((payload && payload.error) || 'request failed');
     }
     return payload;
+  }
+
+  async function webApiPost(path, body) {
+    let token = null;
+    if (auth.enabled && typeof auth.getAccessToken === 'function') {
+      try { token = await auth.getAccessToken(); } catch {}
+    }
+    return apiPost(path, body, token);
   }
 
   function applyQuiz(quiz) {
@@ -514,19 +573,24 @@ export default function Page() {
         .then(applySession)
         .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
     } else if (serverMode === 'web') {
-      apiPost('/web/session', { email })
+      webApiPost('/web/session', { email })
         .then(applySession)
         .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
     }
   }
 
-  function logout() {
+  async function logout() {
+    privySyncedRef.current = '';
+    if (auth.enabled && typeof auth.logout === 'function') {
+      try { await auth.logout(); } catch {}
+    }
     try {
       localStorage.removeItem(STORAGE_EMAIL);
       localStorage.removeItem(STORAGE_UNLOCK);
     } catch {}
     setEmail('');
     setEmailAlert('');
+    setAuthBusy('');
     setOtp(['', '', '', '', '', '']);
     setOtpAlert(null);
     setUnlockUntil(0);
@@ -544,8 +608,9 @@ export default function Page() {
     go('landing');
   }
 
-  function submitLogin(e) {
+  async function submitLogin(e) {
     e.preventDefault();
+    if (authBusy) return;
     const value = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       setEmailAlert(tr('emailInvalid'));
@@ -555,8 +620,40 @@ export default function Page() {
     setEmailAlert('');
     setOtp(['', '', '', '', '', '']);
     setOtpAlert(null);
+    if (auth.enabled && typeof auth.sendCode === 'function') {
+      setAuthBusy('sending');
+      try {
+        await auth.sendCode({ email: value });
+        setAuthBusy('');
+        go('otp');
+        later(() => otpRefs.current[0]?.focus(), 120);
+      } catch {
+        setAuthBusy('');
+        setEmailAlert(tr('otpSendFailed'));
+      }
+      return;
+    }
     go('otp');
     later(() => otpRefs.current[0]?.focus(), 120);
+  }
+
+  async function resendOtp() {
+    if (authBusy) return;
+    setOtp(['', '', '', '', '', '']);
+    if (auth.enabled && typeof auth.sendCode === 'function') {
+      setAuthBusy('sending');
+      try {
+        await auth.sendCode({ email });
+        setOtpAlert({ kind: 'info', key: 'otpResent' });
+      } catch {
+        setOtpAlert({ kind: 'bad', key: 'otpSendFailed' });
+      } finally {
+        setAuthBusy('');
+      }
+    } else {
+      setOtpAlert({ kind: 'info', key: 'otpResent' });
+    }
+    otpRefs.current[0]?.focus();
   }
 
   function setDigit(i, value) {
@@ -590,18 +687,34 @@ export default function Page() {
 
   async function submitOtp(e) {
     e.preventDefault();
+    if (authBusy) return;
     if (otp.some((d) => !d)) {
       setOtpAlert({ kind: 'bad', key: 'otpMissing' });
       return;
     }
     setOtpAlert(null);
+    setAuthBusy('verifying');
+    if (auth.enabled && typeof auth.loginWithCode === 'function') {
+      try {
+        await auth.loginWithCode({ code: otp.join('') });
+        privySyncedRef.current = email;
+      } catch {
+        setAuthBusy('');
+        setOtp(['', '', '', '', '', '']);
+        setOtpAlert({ kind: 'bad', key: 'otpWrong' });
+        otpRefs.current[0]?.focus();
+        return;
+      }
+    }
     try {
       // State web di DB (web_users): sudah unlock langsung katalog.
-      const payload = await apiPost('/web/session', { email });
+      const payload = await webApiPost('/web/session', { email });
       try { localStorage.setItem(STORAGE_EMAIL, email); } catch {}
       setServerMode('web');
+      setAuthBusy('');
       applySession(payload);
     } catch {
+      setAuthBusy('');
       if (process.env.NODE_ENV !== 'production') {
         try { localStorage.setItem(STORAGE_EMAIL, email); } catch {}
         newQuestion(linkIdx);
@@ -617,7 +730,7 @@ export default function Page() {
       try {
         const payload = serverMode === 'miniapp'
           ? await apiPost('/miniapp/quiz-open', { init_data: initDataRef.current })
-          : await apiPost('/web/quiz-open', { email });
+          : await webApiPost('/web/quiz-open', { email });
         if (!payload.verified) {
           setLinkOpened(false);
           setGateAlert({ kind: 'bad', key: 'openFirst' });
@@ -653,7 +766,7 @@ export default function Page() {
       try {
         const payload = serverMode === 'miniapp'
           ? await apiPost('/miniapp/quiz-answer', { init_data: initDataRef.current, answer: brand })
-          : await apiPost('/web/quiz-answer', { email, answer: brand });
+          : await webApiPost('/web/quiz-answer', { email, answer: brand });
         if (payload.status === 'correct') {
           setQuizAlert({ kind: 'ok', key: 'correct' });
           setUnlockUntil(Date.parse(payload.unlock_until));
@@ -990,9 +1103,9 @@ export default function Page() {
                             aria-invalid={emailAlert ? 'true' : 'false'}
                           />
                         </div>
-                        <button className="btn big" type="submit">
+                        <button className="btn big" type="submit" disabled={authBusy === 'sending'}>
                           <Icon name="mail" />
-                          {t.sendCode}
+                          {authBusy === 'sending' ? t.sendingCode : t.sendCode}
                           <Icon name="arrowRight" className="arr" />
                         </button>
                       </form>
@@ -1130,24 +1243,31 @@ export default function Page() {
                       ))}
                     </div>
                   </fieldset>
-                  <div className="otp-note">
-                    <span>{t.demoCode} <span className="demo-code">123456</span></span>
-                    <button
-                      type="button"
-                      className="otp-fill-btn"
-                      onClick={() => {
-                        setOtp(['1', '2', '3', '4', '5', '6']);
-                        setOtpAlert(null);
-                      }}
-                    >
-                      {t.fillCode}
-                    </button>
-                  </div>
-                  <button className="btn big" type="submit">{t.verifyCode}<Icon name="arrowRight" className="arr" /></button>
+                  {auth.enabled ? (
+                    <p className="note" style={{ marginBottom: 18 }}>{t.otpInboxNote}</p>
+                  ) : (
+                    <div className="otp-note">
+                      <span>{t.demoCode} <span className="demo-code">123456</span></span>
+                      <button
+                        type="button"
+                        className="otp-fill-btn"
+                        onClick={() => {
+                          setOtp(['1', '2', '3', '4', '5', '6']);
+                          setOtpAlert(null);
+                        }}
+                      >
+                        {t.fillCode}
+                      </button>
+                    </div>
+                  )}
+                  <button className="btn big" type="submit" disabled={authBusy === 'verifying'}>
+                    {authBusy === 'verifying' ? t.verifyingCode : t.verifyCode}
+                    <Icon name="arrowRight" className="arr" />
+                  </button>
                 </form>
                 {alertBox(otpAlert)}
                 <p className="note">
-                  <button type="button" className="text-action" onClick={() => { setOtp(['', '', '', '', '', '']); setOtpAlert({ kind: 'info', key: 'otpResent' }); otpRefs.current[0]?.focus(); }}>{t.resend}</button>
+                  <button type="button" className="text-action" disabled={!!authBusy} onClick={resendOtp}>{t.resend}</button>
                   {' · '}
                   <button type="button" className="text-action" onClick={() => go('landing')}>{t.changeEmail}</button>
                 </p>

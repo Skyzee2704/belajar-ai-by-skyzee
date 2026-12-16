@@ -4,6 +4,7 @@ import '@fontsource-variable/instrument-sans';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
+import Providers from './providers';
 
 export const metadata = {
   title: 'Belajar AI | Skill, repo, dan tutorial',
@@ -18,7 +19,9 @@ export default function RootLayout({ children }) {
       <head>
         <script src="https://telegram.org/js/telegram-web-app.js" />
       </head>
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

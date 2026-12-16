@@ -49,6 +49,7 @@ import time
 _import_started = time.perf_counter()
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import html
@@ -57,6 +58,8 @@ import os
 import re
 import sys
 import threading
+import urllib.error
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 from email.parser import BytesParser
@@ -72,6 +75,115 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import bot as bot_module  # noqa: E402
 from telegram import Update  # noqa: E402
+
+try:
+    import jwt as _pyjwt  # noqa: E402
+except ImportError:  # pragma: no cover - fallback lokal tanpa PyJWT
+    _pyjwt = None
+
+_privy_key_cache: tuple[str, float] | None = None
+_privy_email_cache: dict[str, tuple[str, float]] = {}
+_privy_cache_lock = threading.Lock()
+_PRIVY_API_BASE = "https://api.privy.io/v1"
+_PRIVY_USER_AGENT = "BelajarAI-Server/1.0"
+
+
+def _privy_credentials() -> tuple[str, str]:
+    app_id = (
+        os.getenv("PRIVY_APP_ID") or os.getenv("NEXT_PUBLIC_PRIVY_APP_ID") or ""
+    ).strip()
+    secret = os.getenv("PRIVY_APP_SECRET", "").strip()
+    return app_id, secret
+
+
+def _privy_api_get(path: str, app_id: str, secret: str) -> dict[str, Any] | None:
+    token = base64.b64encode(f"{app_id}:{secret}".encode("utf-8")).decode("ascii")
+    req = urllib.request.Request(
+        f"{_PRIVY_API_BASE}{path}",
+        headers={
+            "Authorization": f"Basic {token}",
+            "privy-app-id": app_id,
+            "Accept": "application/json",
+            "User-Agent": _PRIVY_USER_AGENT,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if resp.status != 200:
+                return None
+            return json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, ValueError, OSError):
+        bot_module.logger.warning("Gagal memanggil Privy API %s", path)
+        return None
+
+
+def _privy_verification_key(app_id: str, secret: str) -> str | None:
+    env_key = os.getenv("PRIVY_VERIFICATION_KEY", "").strip()
+    if env_key:
+        return env_key.replace("\\n", "\n")
+    now = time.monotonic()
+    with _privy_cache_lock:
+        if _privy_key_cache and _privy_key_cache[1] > now:
+            return _privy_key_cache[0]
+    data = _privy_api_get(f"/apps/{app_id}", app_id, secret)
+    key = (data or {}).get("verification_key")
+    if isinstance(key, str) and key.strip():
+        cleaned = key.replace("\\n", "\n").strip()
+        with _privy_cache_lock:
+            _privy_key_cache = (cleaned, now + 3600)
+        return cleaned
+    return None
+
+
+def _privy_user_email(did: str, app_id: str, secret: str) -> str | None:
+    now = time.monotonic()
+    with _privy_cache_lock:
+        cached = _privy_email_cache.get(did)
+        if cached and cached[1] > now:
+            return cached[0]
+    data = _privy_api_get(f"/users/{did}", app_id, secret)
+    if not isinstance(data, dict):
+        return None
+    linked = data.get("linked_accounts") or []
+    for acc in linked:
+        if isinstance(acc, dict) and acc.get("type") == "email":
+            email = bot_module.normalize_email(str(acc.get("address") or ""))
+            if email:
+                with _privy_cache_lock:
+                    _privy_email_cache[did] = (email, now + 600)
+                return email
+    return None
+
+
+def _verify_privy_bearer(headers: Any) -> str | None:
+    """Verifikasi JWT ES256 Privy di header Authorization dan kembalikan email terverifikasi."""
+    app_id, secret = _privy_credentials()
+    if not (app_id and secret) or _pyjwt is None:
+        return None
+    auth_header = (headers.get("Authorization") or "").strip() if headers else ""
+    if not auth_header.lower().startswith("bearer "):
+        return None
+    token = auth_header[7:].strip()
+    if not token:
+        return None
+    key = _privy_verification_key(app_id, secret)
+    if not key:
+        return None
+    try:
+        claims = _pyjwt.decode(
+            token,
+            key,
+            algorithms=["ES256"],
+            audience=app_id,
+            issuer="privy.io",
+            leeway=30,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    did = str(claims.get("sub") or "").strip()
+    if not did:
+        return None
+    return _privy_user_email(did, app_id, secret)
 
 _application = None
 _loop: asyncio.AbstractEventLoop | None = None
@@ -2069,19 +2181,27 @@ class handler(BaseHTTPRequestHandler):
         self._send_json(200 if payload.get("ok") else 409, payload)
 
     def _handle_web(self, action: str, raw: bytes) -> None:
-        """POST /web/session|quiz-open|quiz-answer {email, answer?}.
+        """POST /web/session|quiz-open|quiz-answer {email?, answer?}.
 
-        Identitas email dari form login (Privy asli menunggu App ID Sky);
-        state unlock/kuis tetap ditulis ke DB Neon (web_users dst).
+        Jika PRIVY_APP_ID & PRIVY_APP_SECRET aktif di server, wajib header
+        Authorization: Bearer <privy_access_token> dan email diambil dari akun
+        Privy terverifikasi; state unlock/kuis tetap ditulis ke DB Neon.
         """
         data = self._json_body(raw)
         if data is None:
             self._send_json(400, {"ok": False, "error": "invalid json"})
             return
-        email = bot_module.normalize_email(str(data.get("email") or ""))
-        if email is None:
-            self._send_json(400, {"ok": False, "error": "invalid email"})
-            return
+        app_id, secret = _privy_credentials()
+        if app_id and secret:
+            email = _verify_privy_bearer(self.headers)
+            if email is None:
+                self._send_json(401, {"ok": False, "error": "unauthorized"})
+                return
+        else:
+            email = bot_module.normalize_email(str(data.get("email") or ""))
+            if email is None:
+                self._send_json(400, {"ok": False, "error": "invalid email"})
+                return
         try:
             if action == "session":
                 payload = _run(_web_session(email))

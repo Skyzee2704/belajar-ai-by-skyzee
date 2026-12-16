@@ -553,7 +553,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
-        self.assertEqual(len(gated_buttons), 2)
+        self.assertEqual(len(gated_buttons), 3)
         # Tombol pertama = link redirect PENDEK /shopee-link<N>/<kode>.
         redirect = urlsplit(gated_buttons[0].url)
         self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
@@ -567,6 +567,15 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         # Tombol kedua = konfirmasi sudah buka, baru kuis terbuka.
         self.assertEqual(gated_buttons[1].callback_data, "quiz:open")
         self.assertIsNone(gated_buttons[1].url)
+        # Tombol ketiga = pilihan Web App Mini App (Sky, 16 Des 2026),
+        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
+        self.assertEqual(gated_buttons[2].text, "📱 Buka Mini App")
+        self.assertIsNone(gated_buttons[2].callback_data)
+        self.assertIsNone(gated_buttons[2].url)
+        self.assertEqual(
+            gated_buttons[2].web_app.url,
+            "https://sky-belajar-ai-bot.vercel.app/?tg=1",
+        )
 
         opened = {**q, "link_opened": True}
         text = bot.build_quiz_text(opened)
@@ -579,6 +588,12 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(buttons[0].url, q["link_url"])
         answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
         self.assertEqual(len(answer_buttons), 4)
+        # Tombol terakhir tetap pilihan Mini App setelah soal terbuka.
+        self.assertEqual(buttons[-1].text, "📱 Buka Mini App")
+        self.assertEqual(
+            buttons[-1].web_app.url,
+            "https://sky-belajar-ai-bot.vercel.app/?tg=1",
+        )
         self.assertEqual(
             sorted(b.text for b in answer_buttons), sorted(BRANDS)
         )
@@ -702,6 +717,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
             b.callback_data
             for row in kb.inline_keyboard[1:]
             for b in row
+            if b.callback_data
         ]
         self.assertEqual(sorted(callbacks), sorted(f"quiz:{b}" for b in BRANDS))
         self.assertEqual(kb.inline_keyboard[0][0].url, q["link_url"])

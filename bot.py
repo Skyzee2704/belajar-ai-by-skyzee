@@ -38,7 +38,13 @@ from urllib.parse import quote, urlencode, urlparse
 
 import asyncpg
 from dotenv import load_dotenv
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import (
+    BotCommand,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Update,
+    WebAppInfo,
+)
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 from telegram.ext import (
@@ -66,6 +72,11 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
 # Domain aplikasi (dipakai link redirect pendek /shopee-link<N>/<kode>).
 APP_BASE_URL = "https://sky-belajar-ai-bot.vercel.app"
+# Mini App Telegram = web Next.js di domain yang sama. Frontend belum
+# mendeteksi initData otomatis, jadi mode Mini App dipicu parameter ?tg=1
+# (samakan dengan menu button bot).
+MINI_APP_URL = f"{APP_BASE_URL}/?tg=1"
+MINI_APP_BUTTON_TEXT = "📱 Buka Mini App"
 # Endpoint lama (HMAC, query string) — dipertahankan supaya tombol di pesan
 # lama yang sudah terkirim tetap bisa diverifikasi server.
 SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
@@ -156,44 +167,6 @@ TUTORIALS = [
             "<b>Tutorial lengkap</b>\n"
             "Navigasi, console, network, screenshot, versi Node, pola integrasi ke agent:\n"
             "<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
-        ),
-    },
-    {
-        "id": "google-ai-ultra-legal",
-        "title": "Metode Legal Google AI Ultra",
-        "body": (
-            "<b>Syarat utama:</b> HP Android/iOS yang sudah support eSIM. Cek dulu di "
-            "pengaturan HP kalian, kalau nggak support eSIM metode ini nggak bisa dipakai.\n\n"
-            "<b>Langkah 1 — Siapkan VPN</b>\n"
-            "Download dan aktifkan Windscribe VPN (gratis), lalu connect ke server "
-            "Amerika Serikat (US). VPN harus tetap nyala selama proses pendaftaran sampai "
-            "pembayaran selesai.\n\n"
-            "<b>Langkah 2 — Buka Google Fi</b>\n"
-            "Buka salah satu link ini di browser:\n"
-            "https://fi.google.com/about/plans/unlimited-premium\n\n"
-            "<b>Langkah 3 — Pilih Plan</b>\n"
-            "Pilih plan Unlimited Premium seharga $65/bulan. Plan ini yang sudah termasuk "
-            "benefit Google AI Ultra-nya, jadi jangan salah pilih plan yang lebih murah.\n\n"
-            "<b>Langkah 4 — Daftar</b>\n"
-            "Klik \"Bring my phone\", lalu ikuti proses pendaftarannya:\n"
-            "• Login pakai akun Google yang mau dipakai (ingat email ini, nanti dipakai lagi di langkah terakhir)\n"
-            "• Isi alamat US (cari contoh alamat US di Google)\n"
-            "• Lanjut sampai ke halaman pembayaran\n\n"
-            "<b>Langkah 5 — Bayar</b>\n"
-            "Selesaikan pembayaran plan $65 tersebut (nanti yang terbayar cuma $0.1 dan "
-            "akan di-refund setelahnya) sampai transaksi berhasil dan akun Google Fi "
-            "kalian aktif.\n\n"
-            "<b>Langkah 6 — Install eSIM</b>\n"
-            "Setelah bayar, download aplikasi Google Fi di HP, login pakai akun yang sama, "
-            "lalu ikuti panduan di aplikasinya untuk download dan install eSIM sampai "
-            "selesai dan aktif.\n\n"
-            "<b>Langkah 7 — Klaim Google AI Ultra</b>\n"
-            "Terakhir, buka di browser:\n"
-            "https://one.google.com\n\n"
-            "Login pakai email yang sama dengan yang dipakai buat daftar dan bayar Google Fi "
-            "tadi. Cari plan 30 TB, lalu klik Upgrade. Di sinilah benefit Google AI Ultra-nya "
-            "aktif di akun kalian.\n\n"
-            "Done, selamat menikmati Google AI Ultra!"
         ),
     },
 ]
@@ -1252,6 +1225,13 @@ def build_quiz_text(
     return header + link_block + question_block
 
 
+def build_mini_app_button() -> InlineKeyboardButton:
+    """Tombol Web App membuka Mini App Belajar AI (web di domain yang sama)."""
+    return InlineKeyboardButton(
+        MINI_APP_BUTTON_TEXT, web_app=WebAppInfo(url=MINI_APP_URL)
+    )
+
+
 def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     """Keyboard kuis.
 
@@ -1260,6 +1240,8 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     (`quiz:open`) yang diketuk setelah user kembali dari Shopee. Tombol
     jawaban belum tampil, jadi kuis belum bisa dijawab.
     Terbuka: tombol URL Shopee + 4 tombol brand (diacak), 2 per baris.
+    Keduanya ditutup tombol Web App "📱 Buka Mini App" sebagai pilihan
+    tambahan (Sky, 16 Des 2026) tanpa mengubah alur kuis.
     """
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
@@ -1273,6 +1255,7 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
                         "✅ Saya Sudah Buka Linknya", callback_data="quiz:open"
                     )
                 ],
+                [build_mini_app_button()],
             ]
         )
     buttons: list[list[InlineKeyboardButton]] = [
@@ -1285,6 +1268,7 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
             for brand in options[i : i + 2]
         ]
         buttons.append(row)
+    buttons.append([build_mini_app_button()])
     return InlineKeyboardMarkup(buttons)
 
 
@@ -1329,6 +1313,7 @@ def build_main_menu_text(remaining: timedelta | None = None) -> str:
         "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 9 kategori repo\n"
         "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
         "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
+        "• 📱 <b>Buka Mini App</b> — Katalog versi web, langsung di Telegram\n"
         "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
         "• /status — Cek status unlock &amp; sisa waktu"
     )
@@ -1345,6 +1330,7 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
                 InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
             ],
+            [build_mini_app_button()],
         ]
     )
 

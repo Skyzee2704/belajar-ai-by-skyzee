@@ -2393,9 +2393,10 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(len(page_text), bot.TELEGRAM_MAX_MESSAGE_LEN)
 
         # Menu utama: row 1 Kategori + Cari Repo, row 2 Tutorial + Status
-        # (tombol menu, BUKAN command /tutorial). Tanpa tombol Repo Berguna.
+        # (tombol menu, BUKAN command /tutorial), row 3 tombol Web App
+        # Mini App (Sky, 16 Des 2026). Tanpa tombol Repo Berguna.
         menu_kb = bot.build_main_menu_keyboard()
-        self.assertEqual(len(menu_kb.inline_keyboard), 2)
+        self.assertEqual(len(menu_kb.inline_keyboard), 3)
         self.assertEqual(
             [b.callback_data for b in menu_kb.inline_keyboard[0]],
             ["menu:kategori", "menu:cari"],
@@ -2403,6 +2404,14 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [b.callback_data for b in menu_kb.inline_keyboard[1]],
             ["menu:tutorial", "menu:status"],
+        )
+        mini_app_btn = menu_kb.inline_keyboard[2][0]
+        self.assertEqual(mini_app_btn.text, "📱 Buka Mini App")
+        self.assertIsNone(mini_app_btn.callback_data)
+        self.assertIsNone(mini_app_btn.url)
+        self.assertEqual(
+            mini_app_btn.web_app.url,
+            "https://sky-belajar-ai-bot.vercel.app/?tg=1",
         )
         self.assertNotIn(
             "menu:repos",

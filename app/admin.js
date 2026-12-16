@@ -514,7 +514,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                         </td>
                         <td data-label={a.colSource}>
                           <span className={`source-badge ${m.source}`}>
-                            <Icon name={m.source === 'telegram' ? 'send' : 'globe'} className="sm" />
+                            <Icon name={m.source === 'telegram' ? 'send' : 'mail'} className="sm" />
                             {m.source === 'telegram' ? a.telegram : a.webEmail}
                           </span>
                         </td>

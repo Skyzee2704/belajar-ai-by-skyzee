@@ -973,14 +973,14 @@ footer.site {
   display: grid; place-items: center;
   background: var(--raised); color: var(--secondary); border: 1px solid var(--line-soft);
 }
-.member-ava.web { background: var(--orange-dim); color: var(--orange); }
+.member-ava.web { background: rgba(235, 115, 115, 0.08); color: #f0a8a8; border-color: rgba(235, 115, 115, 0.32); }
 .source-badge, .status-badge {
   display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px;
   border-radius: 999px; border: 1px solid var(--line); color: var(--secondary);
   font-size: 0.78rem; font-weight: 560; white-space: nowrap;
 }
 .source-badge.telegram { color: #bcd7f0; border-color: rgba(140, 185, 230, 0.32); }
-.source-badge.web { color: var(--orange-soft); border-color: rgba(255, 134, 48, 0.4); }
+.source-badge.web { color: #f0a8a8; border-color: rgba(235, 115, 115, 0.38); }
 .status-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .status-badge.on { color: var(--ok); border-color: rgba(191, 232, 176, 0.35); }
 .status-badge.on .dot { background: var(--ok-dot); box-shadow: 0 0 0 4px rgba(110, 231, 160, 0.14); }

@@ -986,10 +986,12 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .member-id .mono{font-size:.88rem;overflow-wrap:anywhere}
 .member-id small{display:block;color:var(--muted);font-family:var(--mono);font-size:.72rem}
 .member-ava{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--raised);color:var(--secondary);border:1px solid var(--line-soft)}
+.member-ava.web{color:#f0a8a8;border-color:rgba(235,115,115,.32);background:rgba(235,115,115,.08)}
 .member-ava svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .source-badge,.status-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--secondary);font-size:.8rem;font-weight:570;white-space:nowrap}
 .source-badge svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .source-badge.telegram{color:#bcd3e8;border-color:rgba(140,180,220,.35)}
+.source-badge.web{color:#f0a8a8;border-color:rgba(235,115,115,.38)}
 .status-badge .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .status-badge.on{color:var(--ok);border-color:rgba(207,227,184,.4)}
 .status-badge.on .dot{background:#a8d47e;box-shadow:0 0 0 4px rgba(168,212,126,.14)}
@@ -1112,6 +1114,11 @@ _ADMIN_SEND_ICON = (
     '<svg viewBox="0 0 24 24" aria-hidden="true">'
     '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>'
 )
+_ADMIN_MAIL_ICON = (
+    '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    '<rect x="3" y="5" width="18" height="14" rx="2"/>'
+    '<path d="m3 7 9 6 9-6"/></svg>'
+)
 
 
 _ADMIN_USERS_PER_PAGE = 20
@@ -1160,18 +1167,25 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
         if u.get("source") == "web":
             member_label = str(u.get("email") or "")
             member_small = "Web email"
-            source_badge = '<span class="source-badge web">Web email</span>'
+            ava_cls = "member-ava web"
+            ava_icon = _ADMIN_MAIL_ICON
+            source_badge = (
+                '<span class="source-badge web">'
+                + _ADMIN_MAIL_ICON + 'Web email</span>'
+            )
         else:
             username = str(u["username"] or "")
             member_label = "@" + username if username else "Tanpa username"
             member_small = "ID " + str(u["user_id"])
+            ava_cls = "member-ava"
+            ava_icon = _ADMIN_SEND_ICON
             source_badge = (
                 '<span class="source-badge telegram">'
                 + _ADMIN_SEND_ICON + 'Telegram</span>'
             )
         rows.append(
             '<tr><td><div class="member-id">'
-            '<span class="member-ava">' + _ADMIN_SEND_ICON + '</span>'
+            '<span class="' + ava_cls + '">' + ava_icon + '</span>'
             '<span><span class="mono">{}</span>'
             '<small>{}</small></span></div></td>'
             '<td>{}</td>'

@@ -413,11 +413,17 @@ input:focus, textarea:focus {
   border-color: rgba(255, 134, 48, 0.26);
 }
 .stat b {
-  display: block; font-family: var(--sans);
-  font-size: clamp(1.7rem, 2.8vw, 2.25rem); font-weight: 650;
-  letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums;
+  display: inline-block; font-family: var(--mono);
+  font-size: clamp(1.68rem, 2.7vw, 2.2rem); font-weight: 500;
+  letter-spacing: -0.04em; line-height: 1.08; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fffdf8 12%, #c6bca6 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.stat.hot b { color: var(--orange); text-shadow: 0 0 24px rgba(255, 125, 36, 0.35); }
+.stat.hot b {
+  background: linear-gradient(180deg, #ffd1a3 0%, #ff8229 58%, #e65808 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 125, 36, 0.35));
+}
 .stat span {
   display: block; margin-top: 6px; color: var(--muted);
   font-family: var(--mono); font-size: 0.65rem;
@@ -932,8 +938,18 @@ footer.site {
   transition: transform 0.3s var(--ease), border-color 0.3s;
 }
 .admin-stat:hover { transform: translateY(-3px); border-color: rgba(255, 146, 68, 0.38); }
-.admin-stat b { display: block; font-family: var(--sans); font-size: clamp(1.85rem, 3.2vw, 2.55rem); font-weight: 650; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.admin-stat.hot b { color: var(--orange); }
+.admin-stat b {
+  display: inline-block; font-family: var(--mono);
+  font-size: clamp(1.85rem, 3.1vw, 2.5rem); font-weight: 500;
+  letter-spacing: -0.04em; line-height: 1.08; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fffdf8 12%, #c6bca6 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.admin-stat.hot b {
+  background: linear-gradient(180deg, #ffd1a3 0%, #ff8229 58%, #e65808 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 125, 36, 0.35));
+}
 .admin-stat span { display: block; margin-top: 7px; color: var(--muted); font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .admin-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 28px 0 18px; }
 .admin-search { flex: 1 1 280px; margin-top: 0; }

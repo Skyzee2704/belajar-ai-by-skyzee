@@ -86,6 +86,76 @@ _privy_email_cache: dict[str, tuple[str, float]] = {}
 _privy_cache_lock = threading.Lock()
 _PRIVY_API_BASE = "https://api.privy.io/v1"
 _PRIVY_USER_AGENT = "BelajarAI-Server/1.0"
+_WEB_SESSION_COOKIE = "web_session"
+_WEB_SESSION_MAX_AGE = 30 * 24 * 3600  # 30 hari
+
+
+def _web_session_secret() -> bytes | None:
+    raw = (
+        os.getenv("PRIVY_APP_SECRET")
+        or bot_module.TELEGRAM_WEBHOOK_SECRET
+        or ""
+    ).strip()
+    if not raw:
+        return None
+    return hmac.new(
+        raw.encode("utf-8"), b"belajar-ai-web-session-v1", hashlib.sha256
+    ).digest()
+
+
+def _make_web_session_token(email: str) -> str | None:
+    key = _web_session_secret()
+    if not key:
+        return None
+    exp = int(time.time()) + _WEB_SESSION_MAX_AGE
+    payload = base64.urlsafe_b64encode(f"{email}|{exp}".encode("utf-8")).decode("ascii").rstrip("=")
+    sig = hmac.new(key, payload.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _verify_web_session_cookie(headers: Any) -> str | None:
+    key = _web_session_secret()
+    if not key or not headers:
+        return None
+    raw_cookie = headers.get("Cookie") or ""
+    token = ""
+    for part in raw_cookie.split(";"):
+        name, sep, val = part.strip().partition("=")
+        if sep and name == _WEB_SESSION_COOKIE:
+            token = val.strip()
+            break
+    if not token or "." not in token:
+        return None
+    payload, sig = token.rsplit(".", 1)
+    expected = hmac.new(key, payload.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        padded = payload + "=" * (-len(payload) % 4)
+        decoded = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        email_raw, exp_str = decoded.rsplit("|", 1)
+        if int(exp_str) <= int(time.time()):
+            return None
+        return bot_module.normalize_email(email_raw)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _web_session_cookie_header(email: str) -> str | None:
+    token = _make_web_session_token(email)
+    if not token:
+        return None
+    return (
+        f"{_WEB_SESSION_COOKIE}={token}; HttpOnly; Secure; "
+        f"SameSite=Lax; Path=/; Max-Age={_WEB_SESSION_MAX_AGE}"
+    )
+
+
+def _web_session_clear_header() -> str:
+    return (
+        f"{_WEB_SESSION_COOKIE}=; HttpOnly; Secure; "
+        "SameSite=Lax; Path=/; Max-Age=0"
+    )
 
 
 def _privy_credentials() -> tuple[str, str]:
@@ -945,10 +1015,11 @@ main.app{width:min(100%,1240px);margin:0 auto;padding:56px 28px 80px}
 .admin-exit{display:inline-flex;align-items:center;gap:9px;min-height:46px;color:var(--secondary);font-weight:550;font-size:.92rem;text-decoration:none;transition:color .2s}
 .admin-exit:hover{color:var(--orange-soft)}
 .admin-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:34px}
-.admin-stat{padding:26px 28px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line-soft);transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .3s}
-.admin-stat:hover{transform:translateY(-4px);border-color:#4d422a}
-.admin-stat b{display:block;font-family:var(--sans);font-size:clamp(1.95rem,3.2vw,2.6rem);font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
-.admin-stat.hot b{color:var(--orange)}
+.admin-stat{padding:24px 26px;border-radius:var(--radius);background:linear-gradient(165deg,rgba(255,162,94,.06),rgba(22,20,16,.94) 48%);border:1px solid rgba(255,146,68,.14);box-shadow:inset 0 1px 0 rgba(255,248,235,.07),0 14px 32px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .3s}
+.admin-stat:hover{transform:translateY(-4px);border-color:rgba(255,146,68,.38)}
+.admin-stat b{display:inline-block;font-family:var(--mono);font-size:clamp(1.9rem,3.1vw,2.55rem);font-weight:500;letter-spacing:-.04em;line-height:1.08;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fffdf8 12%,#c6bca6 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.admin-stat.hot{border-color:rgba(255,134,48,.28);background:linear-gradient(155deg,rgba(255,125,36,.12),rgba(22,20,16,.94) 55%)}
+.admin-stat.hot b{background:linear-gradient(180deg,#ffd1a3 0%,#ff8229 58%,#e65808 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,125,36,.32))}
 .admin-stat span{display:block;margin-top:8px;color:var(--muted);font-family:var(--mono);font-size:.68rem;letter-spacing:.13em;text-transform:uppercase}
 .card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:32px;margin-bottom:22px}
 .card h2{font-size:1.6rem;margin-bottom:12px}
@@ -970,7 +1041,7 @@ label{display:block;color:var(--secondary);font-weight:550;margin:18px 0 8px}
 .err{color:var(--bad);background:rgba(255,125,36,.07);border:1px solid rgba(255,181,157,.35);border-radius:13px;padding:13px 16px;margin:14px 0}
 .notice{color:var(--orange-soft);background:var(--orange-dim);border:1px solid rgba(255,125,36,.35);border-radius:13px;padding:13px 16px;margin:14px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:20px 0}
-.kv{padding:22px 24px;border-radius:var(--radius);background:var(--raised);border:1px solid var(--line-soft);font-family:var(--sans);font-size:1.9rem;font-weight:650;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.kv{padding:22px 24px;border-radius:var(--radius);background:linear-gradient(165deg,rgba(255,162,94,.05),rgba(24,21,16,.94) 50%);border:1px solid rgba(255,146,68,.14);box-shadow:inset 0 1px 0 rgba(255,248,235,.06);font-family:var(--mono);font-size:1.85rem;font-weight:500;letter-spacing:-.04em;line-height:1.08;font-variant-numeric:tabular-nums}
 .kv b{display:block;margin-bottom:8px;color:var(--muted);font-family:var(--mono);font-size:.68rem;font-weight:500;letter-spacing:.13em;text-transform:uppercase}
 .table-scroll{overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--orange) var(--line)}
 .table-card{border:1px solid var(--line-soft);border-radius:var(--radius);background:var(--surface);overflow:hidden}
@@ -1226,15 +1297,18 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
         )
     else:
         pager = ""
+    def _fmt_num(n: int) -> str:
+        return f"{n:,}".replace(",", ".")
+
     summary = (
         '<div class="admin-summary">'
-        '<div class="admin-stat"><b>' + str(summary_counts["total"]) + '</b>'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["total"]) + '</b>'
         '<span>Total User</span></div>'
-        '<div class="admin-stat"><b>' + str(summary_counts["telegram"]) + '</b>'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["telegram"]) + '</b>'
         '<span>Dari Telegram</span></div>'
-        '<div class="admin-stat"><b>' + str(summary_counts["web"]) + '</b>'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["web"]) + '</b>'
         '<span>Dari Web Email</span></div>'
-        '<div class="admin-stat hot"><b>' + str(active_count) + '</b>'
+        '<div class="admin-stat hot"><b>' + _fmt_num(active_count) + '</b>'
         '<span>Akses Aktif</span></div></div>'
     )
     return _admin_page(
@@ -1786,10 +1860,17 @@ class handler(BaseHTTPRequestHandler):
 
     protocol_version = "HTTP/1.1"
 
-    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+    def _send_json(
+        self,
+        status: int,
+        payload: dict[str, Any],
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        for key, value in (extra_headers or {}).items():
+            self.send_header(key, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -2214,19 +2295,31 @@ class handler(BaseHTTPRequestHandler):
         self._send_json(200 if payload.get("ok") else 409, payload)
 
     def _handle_web(self, action: str, raw: bytes) -> None:
-        """POST /web/session|quiz-open|quiz-answer {email?, answer?}.
+        """POST /web/session|quiz-open|quiz-answer|logout.
 
-        Jika PRIVY_APP_ID & PRIVY_APP_SECRET aktif di server, wajib header
-        Authorization: Bearer <privy_access_token> dan email diambil dari akun
-        Privy terverifikasi; state unlock/kuis tetap ditulis ke DB Neon.
+        Jika PRIVY_APP_ID & PRIVY_APP_SECRET aktif di server, terima token
+        Privy (Authorization: Bearer ...) ATAU cookie sesi first-party
+        `web_session` yang sudah ditandatangani HMAC setelah login Privy.
         """
+        if action == "logout":
+            self._send_json(
+                200,
+                {"ok": True},
+                {"Set-Cookie": _web_session_clear_header()},
+            )
+            return
         data = self._json_body(raw)
         if data is None:
             self._send_json(400, {"ok": False, "error": "invalid json"})
             return
         app_id, secret = _privy_credentials()
+        mint_cookie = False
         if app_id and secret:
             email = _verify_privy_bearer(self.headers)
+            if email is not None:
+                mint_cookie = True
+            else:
+                email = _verify_web_session_cookie(self.headers)
             if email is None:
                 self._send_json(401, {"ok": False, "error": "unauthorized"})
                 return
@@ -2235,6 +2328,7 @@ class handler(BaseHTTPRequestHandler):
             if email is None:
                 self._send_json(400, {"ok": False, "error": "invalid email"})
                 return
+            mint_cookie = True
         try:
             if action == "session":
                 payload = _run(_web_session(email))
@@ -2253,7 +2347,12 @@ class handler(BaseHTTPRequestHandler):
             bot_module.logger.exception("Gagal endpoint web %s", action)
             self._send_json(500, {"ok": False, "error": "internal error"})
             return
-        self._send_json(200 if payload.get("ok") else 409, payload)
+        extra_headers: dict[str, str] | None = None
+        if payload.get("ok") and (mint_cookie or action == "session"):
+            cookie_val = _web_session_cookie_header(email)
+            if cookie_val:
+                extra_headers = {"Set-Cookie": cookie_val}
+        self._send_json(200 if payload.get("ok") else 409, payload, extra_headers)
 
     def _handle_admin_api(self, action: str, raw: bytes, method: str) -> None:
         """GET /admin/api/members|stats, POST /admin/api/broadcast.

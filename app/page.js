@@ -448,32 +448,46 @@ export default function Page() {
       setEmail('skyzee@example.com');
       setUnlockUntil(Date.now() + (11 * 3600 + 58 * 60) * 1000);
       setView('catalog');
-    } else if (!PRIVY_CONFIGURED) {
+    } else {
       let savedEmail = '';
       try { savedEmail = (localStorage.getItem(STORAGE_EMAIL) || '').trim(); } catch {}
       if (savedEmail) {
+        // Pulihkan langsung via cookie sesi first-party `web_session` supaya
+        // balik dari /admin atau refresh tidak pernah logout atau flash login.
         setEmail(savedEmail);
-        setView('gate');
-        setGateAlert({ kind: 'info', key: 'checking' });
         apiPost('/web/session', { email: savedEmail })
           .then((payload) => {
+            const resolved = (payload.user && payload.user.email) || savedEmail;
+            privySyncedRef.current = resolved;
+            setEmail(resolved);
+            try { localStorage.setItem(STORAGE_EMAIL, resolved); } catch {}
             setServerMode('web');
             applySession(payload);
           })
           .catch(() => {
-            if (process.env.NODE_ENV !== 'production') {
-              let savedUntil = 0;
-              try { savedUntil = Number(localStorage.getItem(STORAGE_UNLOCK) || 0); } catch {}
-              setGateAlert(null);
-              if (savedUntil > Date.now()) {
-                setUnlockUntil(savedUntil);
-                setView('catalog');
+            if (!PRIVY_CONFIGURED) {
+              if (process.env.NODE_ENV !== 'production') {
+                if (isLifetimeEmail(savedEmail)) {
+                  setLifetime(true);
+                  setView('catalog');
+                  return;
+                }
+                let savedUntil = 0;
+                try { savedUntil = Number(localStorage.getItem(STORAGE_UNLOCK) || 0); } catch {}
+                setGateAlert(null);
+                if (savedUntil > Date.now()) {
+                  setUnlockUntil(savedUntil);
+                  setView('catalog');
+                } else {
+                  setView('gate');
+                }
               } else {
                 setView('gate');
+                setGateAlert({ kind: 'bad', key: 'serverError' });
               }
-            } else {
-              setGateAlert({ kind: 'bad', key: 'serverError' });
             }
+            // Jika Privy aktif dan cookie belum ada/expired, biarkan useEffect
+            // Privy di bawah yang memulihkan sesi lewat Bearer token Privy.
           });
       }
     }
@@ -597,6 +611,7 @@ export default function Page() {
     if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
     const res = await fetch(path, {
       method: 'POST',
+      credentials: 'same-origin',
       headers,
       body: JSON.stringify(body),
     });
@@ -658,6 +673,9 @@ export default function Page() {
 
   async function logout() {
     privySyncedRef.current = '';
+    try {
+      await fetch('/web/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {}
     if (auth.enabled && typeof auth.logout === 'function') {
       try { await auth.logout(); } catch {}
     }
@@ -1751,7 +1769,17 @@ export default function Page() {
               lang={lang}
               view={view}
               go={go}
-              onExit={() => go(unlocked ? 'catalog' : 'landing')}
+              onExit={() => {
+                if (typeof window !== 'undefined' && window.location.search.includes('admin=1')) {
+                  window.history.replaceState({}, '', window.location.pathname);
+                }
+                if (unlocked) {
+                  go('catalog');
+                } else {
+                  privySyncedRef.current = '';
+                  go('landing');
+                }
+              }}
               Icon={Icon}
               Reveal={Reveal}
               data={data}

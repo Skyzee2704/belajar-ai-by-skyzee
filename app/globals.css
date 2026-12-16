@@ -706,3 +706,184 @@ textarea::placeholder { color: #6f6957; }
   body:has(.tg-bar) .status-card { padding: 20px 22px; margin-top: 28px; }
   body:has(.tg-bar) .section-title { margin: 42px 0 18px; }
 }
+
+/* skala kompak ronde 2 (order Sky 16 Des 2026): mobile + Mini App
+   lebih padat lagi dari ronde 1. Desktop web biasa tidak berubah,
+   Mini App jendela lebar tetap kompak lewat body:has(.tg-bar). */
+@media (max-width: 640px) {
+  :root { --radius: 13px; }
+  body { font-size: 0.9rem; line-height: 1.52; }
+  .icon { width: 17px; height: 17px; }
+  .icon.sm { width: 14px; height: 14px; }
+  .wrap { padding: 0 14px calc(64px + env(safe-area-inset-bottom)); }
+
+  .header-in { min-height: 50px; padding: 6px 14px; gap: 10px; }
+  .logo { gap: 8px; }
+  .logo img { width: 28px; height: 28px; border-radius: 8px; }
+  .logo-title { font-size: 0.95rem; }
+  .header-right { gap: 10px; }
+  .language button { min-width: 36px; min-height: 30px; font-size: 0.74rem; }
+  .tg-bar { padding: 6px 14px; gap: 9px; }
+  .tg-bar img { width: 26px; height: 26px; border-radius: 7px; }
+  .tg-title { font-size: 0.92rem; }
+  .tg-title small { font-size: 0.64rem; }
+
+  .eyebrow { font-size: 0.62rem; letter-spacing: 0.13em; gap: 7px; }
+  .eyebrow::before { width: 15px; }
+  h1 { font-size: clamp(1.65rem, 7vw, 1.85rem); line-height: 1.1; }
+  h2 { font-size: 1.28rem; line-height: 1.16; }
+  h3 { font-size: 0.95rem; }
+  .lead { font-size: 0.92rem; line-height: 1.58; }
+  .note { font-size: 0.78rem; line-height: 1.55; }
+  .small { font-size: 0.82rem; }
+
+  .btn { min-height: 42px; padding: 9px 16px; gap: 7px; font-size: 0.86rem; }
+  .card { padding: 16px 15px; }
+  label, legend { font-size: 0.75rem; margin-bottom: 5px; }
+  input[type="email"], input[type="search"], input[type="password"] {
+    min-height: 44px; padding: 9px 12px; border-radius: 10px; font-size: 0.92rem;
+  }
+  .alert { margin-top: 10px; padding: 9px 12px; font-size: 0.82rem; }
+  .text-action { min-height: 40px; font-size: 0.82rem; }
+
+  .hero { padding: 22px 0 4px; }
+  .landing-layout, .flow-layout { gap: 22px; }
+  .flow-layout { padding-top: 22px; }
+  .hero-signature { gap: 10px; margin-bottom: 14px; }
+  .hero-signature img { width: 40px; height: 40px; border-radius: 11px; }
+  .hero h1 { margin: 11px 0 10px; }
+  .stats { gap: 14px 12px; margin-top: 22px; padding-top: 16px; }
+  .stat b { font-size: 1.45rem; }
+  .stat span { margin-top: 3px; font-size: 0.6rem; }
+  .auth-box, .gate-box { padding: 16px 15px; }
+  .auth-box h2 { font-size: 1.25rem; margin: 8px 0 7px; }
+  .auth-box form { margin-top: 14px; gap: 9px; }
+  .auth-box .note { margin-top: 10px; }
+  .access-note { margin-top: 13px; padding-top: 12px; font-size: 0.8rem; }
+
+  .section { margin-top: 40px; }
+  .section-head { margin-bottom: 16px; }
+  .section-head h2 { margin-top: 8px; }
+  .index-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; padding: 13px 2px; }
+  .index-num { font-size: 0.72rem; }
+  .index-row h3 { font-size: 0.98rem; }
+  .index-row p { font-size: 0.8rem; }
+  .steps { gap: 10px; }
+  .step-card { padding: 16px 15px; }
+  .step-num { font-size: 1.3rem; }
+  .step-card h3 { margin: 9px 0 5px; font-size: 0.97rem; }
+  .step-card p { font-size: 0.84rem; }
+  footer.site { margin-top: 48px; padding-top: 18px; font-size: 0.78rem; }
+
+  .flow-heading h1 { font-size: clamp(1.6rem, 6.8vw, 1.8rem); margin: 10px 0 8px; }
+  .flow-meta { margin-top: 14px; gap: 8px; font-size: 0.8rem; }
+  .badge-line { gap: 7px; font-size: 0.8rem; padding-bottom: 12px; }
+  .gate-step { gap: 10px; padding: 14px 0 2px; }
+  .gate-step .num { width: 27px; height: 27px; font-size: 0.88rem; }
+  .gate-step h3 { margin: 3px 0 4px; }
+  .gate-step p { font-size: 0.84rem; margin-bottom: 10px; }
+  .gate-box .note { margin-top: 13px; }
+  .otp-ico { width: 38px; height: 38px; border-radius: 11px; margin-bottom: 13px; }
+  .otp-email { font-size: 0.84rem; margin-bottom: 14px; }
+  .otp-row { gap: 5px; margin-bottom: 12px; }
+  .otp-row input { min-height: 46px; font-size: 1.05rem; border-radius: 10px; }
+  .otp-note { font-size: 0.8rem; margin-bottom: 13px; }
+  .quiz-q { font-size: 1.15rem; line-height: 1.32; margin: 14px 0 13px; }
+  .options { gap: 8px; }
+  .opt { min-height: 44px; padding: 10px 14px; font-size: 0.9rem; border-radius: 11px; }
+
+  .cat-head { padding-top: 20px; }
+  .cat-head h1 { margin: 10px 0 8px; }
+  .status-card { margin-top: 20px; padding: 15px; gap: 12px; }
+  .status-card .big-ico { width: 37px; height: 37px; border-radius: 11px; }
+  .status-card h3 { font-size: 1.04rem; }
+  .status-card p { font-size: 0.82rem; }
+  .countdown b { font-size: 1.35rem; }
+  .countdown span { font-size: 0.6rem; }
+  .searchbar { margin-top: 16px; }
+  .searchbar .ico { left: 12px; }
+  .searchbar input { min-height: 46px; padding-left: 40px; border-radius: 12px; }
+  .section-title { margin: 30px 0 13px; gap: 12px; }
+  .section-title h2 { font-size: 1.2rem; }
+  .section-title span { font-size: 0.68rem; }
+  .cat-grid, .repo-list { gap: 9px; }
+  .cat-card { padding: 15px; min-height: 0; }
+  .cat-card .ico { width: 34px; height: 34px; border-radius: 10px; margin-bottom: 10px; }
+  .cat-card h3 { font-size: 1.05rem; }
+  .cat-card p { font-size: 0.82rem; margin-top: 4px; }
+  .cat-card .meta { margin-top: 10px; padding-top: 10px; font-size: 0.68rem; }
+  .repo-card { padding: 15px; }
+  .repo-card h3 { font-size: 0.97rem; }
+  .repo-card .author { font-size: 0.7rem; margin-top: 3px; }
+  .repo-card p { font-size: 0.84rem; margin-top: 7px; }
+  .chips { gap: 5px; margin-top: 10px; }
+  .chip { padding: 3px 9px; font-size: 0.67rem; }
+  .empty { padding: 20px 15px; }
+
+  .back-btn { min-height: 40px; margin-top: 18px; font-size: 0.84rem; }
+  .detail-box { margin-top: 11px; padding: 18px 15px; }
+  .detail-box h1 { font-size: 1.5rem; margin: 11px 0 7px; }
+  .detail-box .author { font-size: 0.76rem; }
+  .detail-box .desc { font-size: 0.9rem; line-height: 1.62; margin-top: 11px; }
+  .detail-box .btn { margin-top: 18px; }
+  .detail-box .note { margin-top: 11px; }
+  .examples-label { margin-top: 18px; font-size: 0.62rem; }
+  .tut-body { margin-top: 14px; font-size: 0.9rem; line-height: 1.68; }
+  .tut-body p { margin-bottom: 11px; }
+  .tut-body .step-line { gap: 10px; margin-bottom: 10px; }
+  .tut-body .step-line .n { width: 24px; height: 24px; font-size: 0.8rem; }
+  .tut-body ul { margin-bottom: 11px; }
+
+  .admin-wrap { padding-top: 20px; }
+  .admin-head h1 { font-size: 1.65rem; margin: 10px 0 8px; }
+  .admin-nav { margin: 20px 0 18px; padding-bottom: 12px; gap: 9px 14px; }
+  .admin-tabs button { min-height: 40px; padding: 8px 9px; font-size: 0.82rem; }
+  .admin-summary { gap: 9px; }
+  .admin-stat { padding: 14px; }
+  .admin-stat b { font-size: 1.45rem; }
+  .admin-stat span { margin-top: 4px; font-size: 0.6rem; }
+  .admin-tools { margin: 18px 0 12px; }
+  .admin-search input { min-height: 44px; }
+  .admin-filter button { min-height: 40px; padding: 7px 8px; font-size: 0.78rem; }
+  .admin-table tr { padding: 12px 14px; }
+  .admin-table td { padding: 4px 0; gap: 12px; }
+  .member-ava { width: 29px; height: 29px; border-radius: 9px; }
+  .member-id .mono { font-size: 0.8rem; }
+  .source-badge, .status-badge { padding: 3px 9px; font-size: 0.73rem; }
+  .small-cell { font-size: 0.8rem; }
+  .admin-pager { padding: 12px 14px; font-size: 0.8rem; }
+  .broadcast-box, .stats-box { padding: 16px 15px; }
+  textarea { min-height: 120px; padding: 10px 12px; font-size: 0.9rem; border-radius: 10px; }
+  .broadcast-meta { margin: 9px 2px 15px; font-size: 0.8rem; }
+  .preview-head { padding: 12px 15px; gap: 10px; }
+  .preview-head img { width: 29px; height: 29px; border-radius: 8px; }
+  .preview-body { padding: 15px; line-height: 1.6; min-height: 96px; }
+  .stats-layout { gap: 12px; margin-top: 12px; }
+  .stats-title { font-size: 1.18rem; margin-bottom: 14px; }
+  .top-row { grid-template-columns: 30px minmax(0, 1fr); gap: 9px; padding: 9px 5px; }
+  .split-rows { gap: 15px; }
+}
+
+@media (min-width: 641px) {
+  body:has(.tg-bar) { font-size: 0.9rem; line-height: 1.52; }
+  body:has(.tg-bar) .wrap { width: min(100%, 600px); padding: 0 18px 64px; }
+  body:has(.tg-bar) .tg-bar { padding: 7px 18px; }
+  body:has(.tg-bar) .tg-bar img { width: 28px; height: 28px; border-radius: 8px; }
+  body:has(.tg-bar) .tg-title { font-size: 0.95rem; }
+  body:has(.tg-bar) h1 { font-size: 1.8rem; line-height: 1.1; }
+  body:has(.tg-bar) .flow-heading h1 { font-size: 1.72rem; }
+  body:has(.tg-bar) h2 { font-size: 1.32rem; }
+  body:has(.tg-bar) .lead { font-size: 0.92rem; line-height: 1.58; }
+  body:has(.tg-bar) .landing-layout, body:has(.tg-bar) .flow-layout { gap: 22px; }
+  body:has(.tg-bar) .flow-layout { padding-top: 24px; }
+  body:has(.tg-bar) .cat-head { padding-top: 22px; }
+  body:has(.tg-bar) .cat-grid, body:has(.tg-bar) .repo-list { gap: 9px; }
+  body:has(.tg-bar) .cat-card { padding: 17px; }
+  body:has(.tg-bar) .repo-card { padding: 17px; }
+  body:has(.tg-bar) .card, body:has(.tg-bar) .auth-box, body:has(.tg-bar) .gate-box { padding: 18px 17px; }
+  body:has(.tg-bar) .btn { min-height: 42px; padding: 9px 16px; font-size: 0.86rem; }
+  body:has(.tg-bar) .detail-box { padding: 22px 19px; }
+  body:has(.tg-bar) .detail-box h1 { font-size: 1.65rem; }
+  body:has(.tg-bar) .status-card { padding: 17px 19px; margin-top: 22px; }
+  body:has(.tg-bar) .section-title { margin: 34px 0 15px; }
+}

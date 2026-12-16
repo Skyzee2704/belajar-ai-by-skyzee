@@ -153,7 +153,7 @@
       "security-audit"
      ],
      "desc": {
-      "id": "Skill audit keamanan PHP dengan pola OWASP dan deteksi kerentanan, untuk Claude Code.",
+      "id": "Skill audit keamanan PHP untuk Claude Code dengan pola OWASP dan deteksi kerentanan.",
       "en": "A PHP security audit skill for Claude Code, covering OWASP patterns and vulnerability detection."
      }
     },
@@ -301,7 +301,7 @@
      "skills": 0,
      "examples": [],
      "desc": {
-      "id": "API gambar 2D untuk web yang tidak terikat pada satu renderer.",
+      "id": "API grafis 2D untuk web yang bekerja lintas renderer.",
       "en": "A web API for 2D drawing that works across renderers."
      }
     },
@@ -699,7 +699,7 @@
       "docx"
      ],
      "desc": {
-      "id": "Membuat, membaca, dan mengedit file Word serta template, termasuk heading, tabel isi, dan nomor halaman.",
+      "id": "Membuat, membaca, dan mengedit file Word serta template, termasuk heading, daftar isi, dan nomor halaman.",
       "en": "Creates, reads, and edits Word files and templates, including headings, tables of contents, and page numbers."
      }
     },
@@ -779,7 +779,7 @@
       "cro"
      ],
      "desc": {
-      "id": "Mengaudit halaman dan formulir untuk mencari penyebab konversi rendah dan menentukan perubahan yang perlu dicoba.",
+      "id": "Mengaudit halaman dan formulir untuk menemukan penyebab konversi rendah serta eksperimen perbaikan.",
       "en": "Reviews pages and forms to find causes of low conversion and decide which changes to test."
      }
     },
@@ -1064,7 +1064,7 @@
      "skills": 0,
      "examples": [],
      "desc": {
-      "id": "Script untuk memperoleh langganan Google AI Pro.",
+      "id": "Script untuk mendapatkan langganan Google AI Pro.",
       "en": "A script for obtaining a Google AI Pro subscription."
      }
     },
@@ -1220,8 +1220,8 @@
      "skills": 0,
      "examples": [],
      "desc": {
-      "id": "Proyek Sky untuk bounty make.fun: radar peluncuran token dengan peringkat protokol DeFi, dashboard, dan rencana farming.",
-      "en": "Sky’s make.fun bounty project: a token-launch radar with DeFi protocol rankings, a dashboard, and farming plans."
+      "id": "Proyek Skyzee untuk bounty make.fun: radar peluncuran token dengan peringkat protokol DeFi, dashboard, dan rencana farming.",
+      "en": "Skyzee’s make.fun bounty project: a token-launch radar with DeFi protocol rankings, a dashboard, and farming plans."
      }
     },
     {
@@ -1233,8 +1233,8 @@
      "skills": 0,
      "examples": [],
      "desc": {
-      "id": "Proyek Sky untuk bounty make.fun: panduan memulai bagi pengguna baru dan agent mereka.",
-      "en": "Sky’s make.fun bounty project: a getting-started guide for new users and their agents."
+      "id": "Proyek Skyzee untuk bounty make.fun: panduan memulai bagi pengguna baru dan agent mereka.",
+      "en": "Skyzee’s make.fun bounty project: a getting-started guide for new users and their agents."
      }
     }
    ]
@@ -1244,46 +1244,61 @@
   {
    "id": "muse-account",
    "title": {
-    "id": "Membuat akun Muse",
-    "en": "Creating a Muse account"
+    "id": "Cara Membuat Akun Muse",
+    "en": "How to Create a Muse Account"
    },
    "summary": {
-    "id": "Langkah pendaftaran dengan Windscribe dan kode referral dari panduan sumber.",
-    "en": "Sign-up steps using Windscribe and the referral code from the source guide."
+    "id": "Panduan daftar akun Muse memakai Windscribe VPN dan kode referral untuk bonus 1B token.",
+    "en": "Step-by-step guide to creating a Muse account with Windscribe VPN and a referral code for a 1B token bonus."
    },
    "body": {
-    "id": "Yang perlu disiapkan: Windscribe VPN, email yang kamu pakai untuk Instagram atau Threads, dan kode referral 2LEUGW.\n\n1. Instal Windscribe:\n• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n• iPhone/iPad: buka https://windscribe.com/download, pilih iOS, lalu instal dari App Store\n• Chrome di PC: https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n• Platform lain: https://windscribe.com/download\n\n2. Buka Windscribe dan hubungkan ke United States - Los Angeles (Dogg). Tunggu sampai statusnya Connected.\n\n3. Dengan VPN masih terhubung, buka https://muse.ai. Daftar dengan email yang sama dengan akun Instagram atau Threads kamu.\n\n4. Saat diminta, masukkan kode referral 2LEUGW. Panduan sumber menyebut bonus 1B token untuk pendaftaran ini.\n\n5. Periksa apakah akun sudah aktif dan bonus sudah masuk.\n\nBiarkan VPN terhubung sampai selesai. Kalau server Los Angeles (Dogg) penuh, coba server Los Angeles yang lain.\n\nCatatan: ketentuan bonus mengikuti layanan Muse. Periksa penawaran yang tampil saat kamu mendaftar.",
-    "en": "You’ll need Windscribe VPN, the email you use for Instagram or Threads, and referral code 2LEUGW.\n\n1. Install Windscribe:\n• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n• iPhone/iPad: open https://windscribe.com/download, choose iOS, then install from the App Store\n• Chrome on PC: https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n• Other platforms: https://windscribe.com/download\n\n2. Open Windscribe and connect to United States - Los Angeles (Dogg). Wait for the Connected status.\n\n3. Keep the VPN connected and open https://muse.ai. Sign up with the same email you use for Instagram or Threads.\n\n4. When prompted, enter referral code 2LEUGW. The source guide describes a 1B token bonus for this sign-up.\n\n5. Check that your account is active and the bonus has arrived.\n\nKeep the VPN connected until you finish. If Los Angeles (Dogg) is full, try another Los Angeles server.\n\nNote: Muse sets the terms of its bonus. Check the offer shown when you sign up."
+    "id": "Yang perlu disiapkan: Windscribe VPN (gratis), email yang sama dengan akun Instagram atau Threads kamu, dan kode referral <code>2LEUGW</code>.\n\n1. Instal Windscribe VPN:\n• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n• iPhone/iPad: buka https://windscribe.com/download, pilih iOS, lalu instal dari App Store\n• Chrome di PC: https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n• Platform lain: https://windscribe.com/download\n\n2. Buka Windscribe dan hubungkan ke server <b>United States - Los Angeles (Dogg)</b>. Tunggu sampai statusnya Connected.\n\n3. Dengan VPN masih terhubung, buka https://muse.ai lalu daftar menggunakan email yang sama dengan akun Instagram atau Threads kamu.\n\n4. Saat diminta, masukkan kode referral <code>2LEUGW</code> untuk mendapatkan bonus 1B token gratis.\n\n5. Selesai — periksa apakah akun Muse kamu sudah aktif dan bonus token langsung masuk.\n\n<b>Tips:</b> Biarkan VPN tetap terhubung sampai pendaftaran selesai. Kalau server Los Angeles (Dogg) penuh, coba server Los Angeles lainnya. Ketentuan bonus mengikuti kebijakan Muse saat pendaftaran.",
+    "en": "What you’ll need: Windscribe VPN (free), the same email used for your Instagram or Threads account, and referral code <code>2LEUGW</code>.\n\n1. Install Windscribe VPN:\n• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n• iPhone/iPad: open https://windscribe.com/download, choose iOS, then install from the App Store\n• Chrome on PC: https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n• Other platforms: https://windscribe.com/download\n\n2. Open Windscribe and connect to <b>United States - Los Angeles (Dogg)</b>. Wait until the status shows Connected.\n\n3. While the VPN stays connected, open https://muse.ai and sign up with the same email as your Instagram or Threads account.\n\n4. When prompted, enter referral code <code>2LEUGW</code> to receive a free 1B token bonus.\n\n5. Done — verify that your Muse account is active and the bonus tokens have arrived.\n\n<b>Tip:</b> Keep the VPN connected until sign-up is finished. If Los Angeles (Dogg) is full, try another Los Angeles server. Bonus terms follow Muse’s active offer at sign-up."
    }
   },
   {
    "id": "muse-free-3b-tokens",
    "title": {
-    "id": "Bonus 3B token Muse",
-    "en": "Muse 3B token bonus"
+    "id": "Cara Mendapatkan 3B Token Muse Gratis",
+    "en": "How to Get 3B Free Muse Tokens"
    },
    "summary": {
-    "id": "Catatannya belum tersedia.",
-    "en": "The notes aren’t available yet."
+    "id": "Segera hadir — panduan lengkap sedang disiapkan.",
+    "en": "Coming soon — the full guide is being prepared."
    },
    "body": {
-    "id": "Catatan tentang bonus 3B token Muse belum tersedia.",
-    "en": "Notes on the Muse 3B token bonus aren’t available yet."
+    "id": "Panduan lengkap untuk mendapatkan 3B token Muse gratis sedang disiapkan. Nantikan pembaruannya di sini.",
+    "en": "The full guide on getting 3B free Muse tokens is being prepared. Check back here soon."
    }
   },
   {
    "id": "cdp-tanpa-mcp",
    "title": {
-    "id": "Chrome DevTools Protocol tanpa MCP",
-    "en": "Chrome DevTools Protocol without MCP"
+    "id": "Chrome DevTools Protocol Tanpa MCP",
+    "en": "Chrome DevTools Protocol Without MCP"
    },
    "summary": {
-    "id": "Kirim perintah ke Chrome lewat WebSocket. Ada contoh Python dan tautan panduan lengkap.",
-    "en": "Send commands to Chrome over WebSocket, with a Python example and a link to the full guide."
+    "id": "Kendalikan Chrome langsung lewat WebSocket lengkap dengan contoh Python dan panduan lanjutan.",
+    "en": "Control Chrome directly over WebSocket, complete with a Python example and a link to the full guide."
    },
    "body": {
-    "id": "<b>Cara kerja CDP</b>\nCDP memungkinkan agent mengirim perintah langsung ke Chrome lewat <code>WebSocket</code>. Kamu perlu Chrome yang berjalan dengan port debugging dan koneksi WebSocket.\n\n<b>1. Jalankan Chrome</b>\nBuka Chrome dengan port debugging:\n<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n<b>2. Pilih tab yang akan dikendalikan</b>\nMinta daftar tab lewat HTTP:\n<pre>GET http://127.0.0.1:9222/json/list</pre>\nAmbil <code>webSocketDebuggerUrl</code> dari target type <code>page</code>.\n\n<b>3. Kirim perintah lewat WebSocket</b>\nSambung ke URL itu, lalu kirim perintah JSON:\n<pre>{\"id\":1,\"method\":\"Page.enable\"}\n{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\nBalasannya:\n<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n<b>Perintah yang sering dipakai</b>\n• <code>Page.navigate</code>, buka URL\n• <code>Runtime.evaluate</code>, jalankan JavaScript, ambil hasilnya\n• <code>Runtime.consoleAPICalled</code>, tangkap console.log (event)\n• <code>Network.enable</code>, pantau request (event requestWillBeSent)\n• <code>Page.captureScreenshot</code>, screenshot (base64 PNG)\n\n<b>Contoh Python minimal</b>\nButuh <code>pip install websocket-client</code> dulu:\n<pre>import json, urllib.request, websocket\npage = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\nws = websocket.create_connection(page['webSocketDebuggerUrl'])\nws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\nprint(json.loads(ws.recv()))</pre>\n\n<b>CDP vs MCP</b>\nServer MCP menyediakan tool yang menerjemahkan permintaan ke CDP. Dengan koneksi langsung, kamu mengirim perintah CDP sendiri. Koneksi, pencocokan <code>id</code>, dan event loop juga perlu kamu tangani.\n\n<b>Tutorial lengkap</b>\nContoh navigasi, console, network, screenshot, Node.js, dan integrasi agent:\n<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>",
-    "en": "<b>How CDP works</b>\nCDP lets an agent send commands directly to Chrome over <code>WebSocket</code>. You need Chrome running with a debugging port and a WebSocket connection.\n\n<b>1. Start Chrome</b>\nStart Chrome with a debugging port:\n<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n<b>2. Choose a page target</b>\nRequest the list of tabs over HTTP:\n<pre>GET http://127.0.0.1:9222/json/list</pre>\nRead <code>webSocketDebuggerUrl</code> from a target with type <code>page</code>.\n\n<b>3. Send commands over WebSocket</b>\nConnect to that URL, then send JSON commands:\n<pre>{\"id\":1,\"method\":\"Page.enable\"}\n{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\nResponse:\n<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n<b>Common commands</b>\n• <code>Page.navigate</code>, open a URL\n• <code>Runtime.evaluate</code>, run JavaScript and read the result\n• <code>Runtime.consoleAPICalled</code>, listen for console.log events\n• <code>Network.enable</code>, monitor requests with requestWillBeSent events\n• <code>Page.captureScreenshot</code>, take a screenshot (base64 PNG)\n\n<b>A small Python example</b>\nInstall the dependency first: <code>pip install websocket-client</code>\n<pre>import json, urllib.request, websocket\npage = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\nws = websocket.create_connection(page['webSocketDebuggerUrl'])\nws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\nprint(json.loads(ws.recv()))</pre>\n\n<b>CDP vs MCP</b>\nAn MCP server provides tools that translate requests into CDP commands. With a direct connection, you send those commands yourself. You also handle the connection, match each <code>id</code>, and write the event loop.\n\n<b>Full tutorial</b>\nExamples for navigation, console, network, screenshots, Node.js, and agent integration:\n<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
+    "id": "<b>Cara kerja CDP</b>\nCDP memungkinkan agent mengirim perintah langsung ke Chrome lewat <code>WebSocket</code> tanpa perantara server MCP. Cukup siapkan Chrome dengan port debugging aktif dan koneksi WebSocket.\n\n<b>1. Jalankan Chrome</b>\nBuka Chrome dengan port debugging:\n<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n<b>2. Pilih tab target</b>\nMinta daftar tab lewat HTTP:\n<pre>GET http://127.0.0.1:9222/json/list</pre>\nAmbil <code>webSocketDebuggerUrl</code> dari target dengan tipe <code>page</code>.\n\n<b>3. Kirim perintah lewat WebSocket</b>\nSambung ke URL tersebut, lalu kirim perintah JSON:\n<pre>{\"id\":1,\"method\":\"Page.enable\"}\n{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\nBalasannya:\n<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n<b>Perintah yang sering dipakai</b>\n• <code>Page.navigate</code> — buka URL\n• <code>Runtime.evaluate</code> — jalankan JavaScript dan ambil hasilnya\n• <code>Runtime.consoleAPICalled</code> — tangkap event console.log\n• <code>Network.enable</code> — pantau request (event requestWillBeSent)\n• <code>Page.captureScreenshot</code> — ambil screenshot (base64 PNG)\n\n<b>Contoh Python minimal</b>\nInstal dependensi terlebih dahulu dengan <code>pip install websocket-client</code>:\n<pre>import json, urllib.request, websocket\npage = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\nws = websocket.create_connection(page['webSocketDebuggerUrl'])\nws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\nprint(json.loads(ws.recv()))</pre>\n\n<b>CDP vs MCP</b>\nServer MCP menerjemahkan tool menjadi perintah CDP. Dengan koneksi langsung, agent mengirim perintah CDP sendiri — lebih ringan dan kontrol lebih penuh, meski koneksi, pencocokan <code>id</code>, dan event loop perlu ditangani manual.\n\n<b>Tutorial lengkap</b>\nContoh navigasi, console, network, screenshot, versi Node.js, dan pola integrasi agent:\n<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>",
+    "en": "<b>How CDP works</b>\nCDP lets an agent send commands directly to Chrome over <code>WebSocket</code> without an MCP server in between. All you need is Chrome running with a debugging port and a WebSocket connection.\n\n<b>1. Start Chrome</b>\nLaunch Chrome with remote debugging enabled:\n<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n<b>2. Pick a page target</b>\nRequest the list of open tabs over HTTP:\n<pre>GET http://127.0.0.1:9222/json/list</pre>\nCopy <code>webSocketDebuggerUrl</code> from a target of type <code>page</code>.\n\n<b>3. Send commands over WebSocket</b>\nConnect to that URL and send JSON payloads:\n<pre>{\"id\":1,\"method\":\"Page.enable\"}\n{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\nResponse:\n<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n<b>Most useful commands</b>\n• <code>Page.navigate</code> — open a URL\n• <code>Runtime.evaluate</code> — run JavaScript and read its result\n• <code>Runtime.consoleAPICalled</code> — listen to console.log events\n• <code>Network.enable</code> — inspect requests via requestWillBeSent\n• <code>Page.captureScreenshot</code> — capture a screenshot (base64 PNG)\n\n<b>Minimal Python example</b>\nInstall the dependency first: <code>pip install websocket-client</code>\n<pre>import json, urllib.request, websocket\npage = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\nws = websocket.create_connection(page['webSocketDebuggerUrl'])\nws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\nprint(json.loads(ws.recv()))</pre>\n\n<b>CDP vs MCP</b>\nAn MCP server translates tool calls into CDP commands. Connecting directly is lighter and gives full control, while you handle the socket lifecycle, request <code>id</code> matching, and event loop yourself.\n\n<b>Full guide</b>\nExamples for navigation, console, network, screenshots, Node.js, and agent integration:\n<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
+   }
+  },
+  {
+   "id": "google-ai-ultra-legal",
+   "title": {
+    "id": "Metode Legal Google AI Ultra",
+    "en": "Legal Method for Google AI Ultra"
+   },
+   "summary": {
+    "id": "Panduan mengaktifkan benefit Google AI Ultra melalui Google Fi Unlimited Premium (eSIM).",
+    "en": "Step-by-step guide to activating Google AI Ultra through Google Fi Unlimited Premium (eSIM)."
+   },
+   "body": {
+    "id": "<b>Syarat utama:</b> HP Android/iOS yang sudah mendukung eSIM. Cek dulu di pengaturan HP kamu — jika belum mendukung eSIM, metode ini tidak bisa digunakan.\n\n<b>Langkah 1 — Siapkan VPN</b>\nDownload dan aktifkan Windscribe VPN (gratis), lalu sambungkan ke server Amerika Serikat (US). Pastikan VPN tetap aktif selama pendaftaran hingga pembayaran selesai.\n\n<b>Langkah 2 — Buka Google Fi</b>\nBuka link berikut di browser:\nhttps://fi.google.com/about/plans/unlimited-premium\n\n<b>Langkah 3 — Pilih Plan</b>\nPilih plan <b>Unlimited Premium</b> ($65/bulan). Plan ini yang sudah mencakup benefit Google AI Ultra, jadi pastikan tidak memilih plan di bawahnya.\n\n<b>Langkah 4 — Daftar</b>\nKlik <b>\"Bring my phone\"</b>, lalu ikuti alur pendaftaran:\n• Login memakai akun Google yang ingin digunakan (catat email ini, karena akan dipakai lagi di langkah terakhir)\n• Isi alamat US (bisa cari contoh alamat US di Google)\n• Lanjut hingga halaman pembayaran\n\n<b>Langkah 5 — Bayar</b>\nSelesaikan pembayaran plan $65 tersebut (yang terpotong hanya $0.1 dan akan di-refund setelahnya) hingga transaksi berhasil dan akun Google Fi aktif.\n\n<b>Langkah 6 — Install eSIM</b>\nSetelah pembayaran berhasil, download aplikasi Google Fi di HP, login dengan akun yang sama, lalu ikuti panduan di aplikasi untuk mengunduh dan memasang eSIM sampai aktif.\n\n<b>Langkah 7 — Klaim Google AI Ultra</b>\nTerakhir, buka di browser:\nhttps://one.google.com\n\nLogin memakai email yang sama dengan akun Google Fi tadi. Cari plan <b>30 TB</b> lalu klik <b>Upgrade</b>. Di sinilah benefit Google AI Ultra aktif di akun kamu.\n\nSelesai — selamat menikmati Google AI Ultra!",
+    "en": "<b>Main requirement:</b> An Android or iOS phone with eSIM support. Check your device settings first — if eSIM is not supported, this method cannot be used.\n\n<b>Step 1 — Prepare VPN</b>\nDownload and enable Windscribe VPN (free), then connect to a United States (US) server. Keep the VPN active throughout sign-up until payment is complete.\n\n<b>Step 2 — Open Google Fi</b>\nOpen the following link in your browser:\nhttps://fi.google.com/about/plans/unlimited-premium\n\n<b>Step 3 — Choose Plan</b>\nSelect the <b>Unlimited Premium</b> plan ($65/month). This is the tier that includes the Google AI Ultra benefit, so make sure not to pick a lower plan.\n\n<b>Step 4 — Sign Up</b>\nClick <b>\"Bring my phone\"</b>, then complete registration:\n• Sign in with the Google account you want to use (remember this email for the final step)\n• Enter a US address (you can look up a sample US address on Google)\n• Proceed to the payment page\n\n<b>Step 5 — Pay</b>\nComplete checkout for the $65 plan (only $0.1 is actually charged and it is refunded afterward) until the transaction succeeds and your Google Fi account is active.\n\n<b>Step 6 — Install eSIM</b>\nOnce paid, download the Google Fi app on your phone, sign in with the same account, and follow the in-app instructions to download and activate the eSIM.\n\n<b>Step 7 — Claim Google AI Ultra</b>\nFinally, open in your browser:\nhttps://one.google.com\n\nSign in with the same Google account used for Google Fi. Find the <b>30 TB</b> plan and click <b>Upgrade</b> to activate Google AI Ultra on your account.\n\nDone — enjoy Google AI Ultra!"
    }
   }
  ]

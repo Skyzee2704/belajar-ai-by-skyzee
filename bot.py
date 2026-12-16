@@ -169,6 +169,42 @@ TUTORIALS = [
             "<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
         ),
     },
+    {
+        "id": "google-ai-ultra-legal",
+        "title": "Metode Legal Google AI Ultra",
+        "body": (
+            "<b>Syarat utama:</b> HP Android/iOS yang sudah mendukung eSIM. Cek dulu di "
+            "pengaturan HP kamu — jika belum mendukung eSIM, metode ini tidak bisa digunakan.\n\n"
+            "<b>Langkah 1 — Siapkan VPN</b>\n"
+            "Download dan aktifkan Windscribe VPN (gratis), lalu sambungkan ke server "
+            "Amerika Serikat (US). Pastikan VPN tetap aktif selama pendaftaran hingga "
+            "pembayaran selesai.\n\n"
+            "<b>Langkah 2 — Buka Google Fi</b>\n"
+            "Buka link berikut di browser:\n"
+            "https://fi.google.com/about/plans/unlimited-premium\n\n"
+            "<b>Langkah 3 — Pilih Plan</b>\n"
+            "Pilih plan <b>Unlimited Premium</b> ($65/bulan). Plan ini yang sudah mencakup "
+            "benefit Google AI Ultra, jadi pastikan tidak memilih plan di bawahnya.\n\n"
+            "<b>Langkah 4 — Daftar</b>\n"
+            "Klik <b>\"Bring my phone\"</b>, lalu ikuti alur pendaftaran:\n"
+            "• Login memakai akun Google yang ingin digunakan (catat email ini, karena akan dipakai lagi di langkah terakhir)\n"
+            "• Isi alamat US (bisa cari contoh alamat US di Google)\n"
+            "• Lanjut hingga halaman pembayaran\n\n"
+            "<b>Langkah 5 — Bayar</b>\n"
+            "Selesaikan pembayaran plan $65 tersebut (yang terpotong hanya $0.1 dan "
+            "akan di-refund setelahnya) hingga transaksi berhasil dan akun Google Fi aktif.\n\n"
+            "<b>Langkah 6 — Install eSIM</b>\n"
+            "Setelah pembayaran berhasil, download aplikasi Google Fi di HP, login dengan akun "
+            "yang sama, lalu ikuti panduan di aplikasi untuk mengunduh dan memasang eSIM "
+            "sampai aktif.\n\n"
+            "<b>Langkah 7 — Klaim Google AI Ultra</b>\n"
+            "Terakhir, buka di browser:\n"
+            "https://one.google.com\n\n"
+            "Login memakai email yang sama dengan akun Google Fi tadi. Cari plan <b>30 TB</b> "
+            "lalu klik <b>Upgrade</b>. Di sinilah benefit Google AI Ultra aktif di akun kamu.\n\n"
+            "Selesai — selamat menikmati Google AI Ultra!"
+        ),
+    },
 ]
 TUTORIALS_BY_ID = {t["id"]: t for t in TUTORIALS}
 

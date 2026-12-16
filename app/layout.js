@@ -7,14 +7,14 @@ import './globals.css';
 
 export const metadata = {
   title: 'Belajar AI | Skill, repo, dan tutorial',
-  description: 'Katalog skill AI, repo, dan tutorial pilihan Sky.',
+  description: 'Katalog skill AI, repo pilihan, dan tutorial dari Skyzee.',
 };
 
-export const viewport = { themeColor: '#0e0d0b', width: 'device-width', initialScale: 1 };
+export const viewport = { themeColor: '#0a0908', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
       <head>
         <script src="https://telegram.org/js/telegram-web-app.js" />
       </head>

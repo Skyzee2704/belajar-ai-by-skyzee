@@ -2923,6 +2923,107 @@ class MiniAppWebEndpointTest(unittest.TestCase):
         status, _ = self._post("/web/session", {"email": "bukan-email"})
         self.assertEqual(status, 400)
 
+    def test_admin_user_counting_only_ever_unlocked(self):
+        """Aturan Sky 16 Des 2026: user dihitung hanya yang pernah
+        berhasil jawab kuis / dapat akses. Cuma /start, buka Mini App,
+        atau login web tanpa unlock tidak dihitung; kadaluarsa tetap
+        terhitung; aktif terhitung + masuk akses aktif."""
+        tg_never, tg_expired, tg_active = 987654331, 987654332, 987654333
+        web_never = "count-never@example.com"
+        web_expired = "count-expired@example.com"
+
+        async def seed():
+            await bot.init_db_pg()
+            # Cuma buka Mini App: baris placeholder, belum pernah unlock.
+            await bot.ensure_telegram_user(tg_never, "countnever")
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                # Pernah unlock, sudah kadaluarsa.
+                await conn.execute(
+                    "INSERT INTO users (user_id, username, unlocked_at, "
+                    "unlock_expires_at) VALUES ($1, $2, "
+                    "now() - interval '2 days', now() - interval '1 day') "
+                    "ON CONFLICT (user_id) DO UPDATE SET "
+                    "unlocked_at = EXCLUDED.unlocked_at, "
+                    "unlock_expires_at = EXCLUDED.unlock_expires_at",
+                    tg_expired, "countexpired")
+                # Sedang aktif.
+                await conn.execute(
+                    "INSERT INTO users (user_id, username, unlocked_at, "
+                    "unlock_expires_at) VALUES ($1, $2, now(), "
+                    "now() + interval '1 hour') "
+                    "ON CONFLICT (user_id) DO UPDATE SET "
+                    "unlocked_at = EXCLUDED.unlocked_at, "
+                    "unlock_expires_at = EXCLUDED.unlock_expires_at",
+                    tg_active, "countactive")
+            # Cuma login web, belum pernah unlock.
+            await bot.ensure_web_user(web_never)
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO web_users (email, unlock_until) "
+                    "VALUES ($1, now() - interval '1 day') "
+                    "ON CONFLICT (email) DO UPDATE SET "
+                    "unlock_until = EXCLUDED.unlock_until", web_expired)
+
+        async def cleanup():
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                for uid in (tg_never, tg_expired, tg_active):
+                    for table in ("quiz_state", "quiz_answers", "click_logs",
+                                  "shopee_clicks", "users"):
+                        await conn.execute(
+                            f"DELETE FROM {table} WHERE user_id = $1", uid)
+                for email in (web_never, web_expired):
+                    for table in ("web_quiz_state", "web_quiz_answers",
+                                  "web_shopee_clicks", "web_users"):
+                        await conn.execute(
+                            f"DELETE FROM {table} WHERE email = $1", email)
+
+        webhook._run(seed())
+        try:
+            members = webhook._run(webhook._fetch_admin_members())
+            ours = [m for m in members
+                    if m["user_id"] in (tg_never, tg_expired, tg_active)
+                    or m["email"] in (web_never, web_expired)]
+            ids = {m["user_id"] for m in ours if m["user_id"]}
+            emails = {m["email"] for m in ours if m["email"]}
+            self.assertNotIn(tg_never, ids)
+            self.assertIn(tg_expired, ids)
+            self.assertIn(tg_active, ids)
+            self.assertNotIn(web_never, emails)
+            self.assertIn(web_expired, emails)
+            summary = webhook._members_summary(ours)
+            self.assertEqual(summary["total"], 3)
+            self.assertEqual(summary["telegram"], 2)
+            self.assertEqual(summary["web"], 1)
+            self.assertEqual(summary["active"], 1)
+            # Pagination admin Python 20/halaman + istilah User + logo.
+            many = [{
+                "source": "telegram", "user_id": 1000 + i,
+                "username": f"user{i}", "email": None,
+                "unlocked_at": datetime.now(timezone.utc),
+                "unlock_expires_at": datetime.now(timezone.utc) + timedelta(hours=1),
+                "last_active_at": datetime.now(timezone.utc),
+            } for i in range(45)]
+            page1 = webhook._admin_list_html(many, page=1)
+            page2 = webhook._admin_list_html(many, page=2)
+            page3 = webhook._admin_list_html(many, page=3)
+            self.assertIn("user0", page1)
+            self.assertIn("user19", page1)
+            self.assertNotIn("@user20<", page1)
+            self.assertIn("user20", page2)
+            self.assertIn("user39", page2)
+            self.assertIn("user44", page3)
+            self.assertIn("Halaman 2 dari 3", page2)
+            self.assertIn('href="/admin/member?page=3"', page2)
+            self.assertIn("Total User", page1)
+            self.assertNotIn("Total Member", page1)
+            self.assertIn('rel="icon"', page1)
+            self.assertIn("data:image/png;base64,", page1)
+        finally:
+            webhook._run(cleanup())
+
     def test_admin_api_requires_session(self):
         status, data = self._get("/admin/api/members")
         self.assertEqual(status, 401)

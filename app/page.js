@@ -67,6 +67,7 @@ const COPY = {
     searchTitle: 'Hasil pencarian', noResults: 'Tidak ada repo untuk "{query}". Coba kata lain.',
     categoryCount: '{n} kategori', tutorialCount: '{n} tutorial', repoCount: '{n} repo',
     backCatalog: 'Kembali ke katalog', back: 'Kembali', categoryEyebrow: 'Indeks kategori',
+    prevPage: 'Sebelumnya', nextPage: 'Berikutnya', pageOf: 'Halaman {page} dari {pages}',
     by: 'oleh {author}', license: 'Lisensi {name}', examples: 'Contoh skill',
     stars: '{n} bintang', openRepo: 'Buka di {host}',
     repoCredit: 'Sumber: {author}. Isi repo tersedia di tautan aslinya.',
@@ -129,6 +130,7 @@ const COPY = {
     searchTitle: 'Search results', noResults: 'No repos match "{query}". Try another word.',
     categoryCount: '{n} categories', tutorialCount: '{n} tutorials', repoCount: '{n} repos',
     backCatalog: 'Back to catalog', back: 'Back', categoryEyebrow: 'Category index',
+    prevPage: 'Previous', nextPage: 'Next', pageOf: 'Page {page} of {pages}',
     by: 'by {author}', license: 'License: {name}', examples: 'Skill examples',
     stars: '{n} stars', openRepo: 'Open on {host}',
     repoCredit: 'Source: {author}. Repo content is available at the original link.',
@@ -242,6 +244,7 @@ export default function Page() {
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState('');
   const [catName, setCatName] = useState('');
+  const [catPage, setCatPage] = useState(1);
   const [repoSel, setRepoSel] = useState(null);
   const [tutId, setTutId] = useState('');
   const [backTo, setBackTo] = useState('catalog');
@@ -574,8 +577,9 @@ export default function Page() {
     }
   }
 
-  function openCategory(name) {
+  function openCategory(name, keepPage = false) {
     setCatName(name);
+    if (!keepPage) setCatPage(1);
     go('category');
   }
 
@@ -1100,16 +1104,51 @@ export default function Page() {
                 <h1>{catLabel(currentCat.name)}</h1>
                 <p className="lead">{catDesc(currentCat.name)} {tr('repoCount', { n: num(currentCat.repos.length) })}.</p>
               </section>
-              <div className="repo-list" style={{ marginTop: 44 }}>
-                {currentCat.repos.map((r, i) => repoCard(currentCat.name, r, 'category', i))}
-              </div>
+              {(() => {
+                const perPage = 5;
+                const pages = Math.max(1, Math.ceil(currentCat.repos.length / perPage));
+                const safePage = Math.min(catPage, pages);
+                const pageRepos = currentCat.repos.slice((safePage - 1) * perPage, safePage * perPage);
+                return (
+                  <>
+                    <div className="repo-list" style={{ marginTop: 44 }}>
+                      {pageRepos.map((r, i) => repoCard(currentCat.name, r, 'category', i))}
+                    </div>
+                    {pages > 1 && (
+                      <nav className="cat-pager" aria-label={tr('pageOf', { page: num(safePage), pages: num(pages) })}>
+                        <span className="mono">{tr('pageOf', { page: num(safePage), pages: num(pages) })}</span>
+                        <span className="pager-btns">
+                          <button type="button" disabled={safePage <= 1} onClick={() => setCatPage(safePage - 1)}>
+                            <Icon name="arrowLeft" className="sm" /> {t.prevPage}
+                          </button>
+                          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              data-cat-page={n}
+                              aria-current={n === safePage ? 'page' : undefined}
+                              className={n === safePage ? 'current' : ''}
+                              onClick={() => setCatPage(n)}
+                            >
+                              {num(n)}
+                            </button>
+                          ))}
+                          <button type="button" data-cat-next disabled={safePage >= pages} onClick={() => setCatPage(safePage + 1)}>
+                            {t.nextPage} <Icon name="arrowRight" className="sm" />
+                          </button>
+                        </span>
+                      </nav>
+                    )}
+                  </>
+                );
+              })()}
               {footer}
             </>
           )}
 
           {view === 'repo' && repoSel && (
             <>
-              <button type="button" className="back-btn" onClick={() => (backTo === 'category' ? openCategory(repoSel.cat) : go('catalog'))}>
+              <button type="button" className="back-btn" onClick={() => (backTo === 'category' ? openCategory(repoSel.cat, true) : go('catalog'))}>
                 <Icon name="arrowLeft" /> {t.back}
               </button>
               <article className="card detail-box">

@@ -7,7 +7,7 @@ const ACOPY = {
   id: {
     eyebrow: 'Panel admin',
     loginTitle: 'Masuk sebagai admin',
-    loginLead: 'Kelola member Telegram dan web, kirim broadcast, dan lihat statistik katalog dari satu tempat.',
+    loginLead: 'Kelola user Telegram dan web, kirim broadcast, dan lihat statistik katalog dari satu tempat.',
     password: 'Kata sandi admin',
     passwordPlaceholder: 'Kata sandi',
     loginButton: 'Masuk admin',
@@ -16,16 +16,16 @@ const ACOPY = {
     loading: 'Memuat data dari database...',
     loadError: 'Data belum bisa dimuat. Masuk lagi atau coba sebentar lagi.',
     backUser: 'Kembali ke tampilan user',
-    memberTitle: 'Member',
-    memberLead: 'Member Telegram dari bot dan user web email dalam satu daftar. Sumbernya ditandai di tiap baris.',
+    memberTitle: 'User',
+    memberLead: 'User Telegram dari bot dan user web email yang pernah berhasil jawab kuis, dalam satu daftar. Sumbernya ditandai di tiap baris.',
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Tulis pesan sekali, pilih penerimanya, lalu cek tampilannya sebelum dikirim.',
     statsTitle: 'Statistik',
     statsLead: 'Repo yang paling sering dibuka dari katalog, dari bot, Mini App, dan web.',
-    tabMember: 'Member',
+    tabMember: 'User',
     tabBroadcast: 'Broadcast',
     tabStats: 'Statistik',
-    totalMembers: 'Total member',
+    totalMembers: 'Total user',
     fromTelegram: 'Dari Telegram',
     fromWeb: 'Dari web email',
     activeNow: 'Akses aktif',
@@ -36,13 +36,13 @@ const ACOPY = {
     allStatus: 'Semua status',
     active: 'Aktif',
     locked: 'Terkunci',
-    colMember: 'Member',
+    colMember: 'User',
     colSource: 'Sumber',
     colStatus: 'Status akses',
     colUntil: 'Berlaku sampai',
     colLast: 'Terakhir aktif',
-    noMembers: 'Tidak ada member yang cocok. Coba ubah pencarian atau filternya.',
-    showing: 'Menampilkan {from} sampai {to} dari {total} member',
+    noMembers: 'Tidak ada user yang cocok. Coba ubah pencarian atau filternya.',
+    showing: 'Menampilkan {from} sampai {to} dari {total} user',
     page: 'Halaman {page} dari {pages}',
     prev: 'Sebelumnya',
     next: 'Berikutnya',
@@ -51,9 +51,9 @@ const ACOPY = {
     justNow: 'Baru saja',
     expired: 'Sudah habis',
     messageLabel: 'Isi pesan',
-    messagePlaceholder: 'Tulis pesan untuk member di sini.',
+    messagePlaceholder: 'Tulis pesan untuk user di sini.',
     targetLabel: 'Kirim ke',
-    targetAll: 'Semua member',
+    targetAll: 'Semua user',
     targetTelegram: 'Telegram saja',
     targetWeb: 'Web email saja',
     recipients: '{n} penerima',
@@ -63,14 +63,14 @@ const ACOPY = {
     previewFrom: 'Belajar AI',
     sendBroadcast: 'Kirim broadcast',
     sending: 'Mengirim...',
-    sentReal: 'Selesai. Terkirim ke {sent} member Telegram, gagal {failed}. Penerima web tercatat {web} (belum diemail, belum ada jalur email).',
+    sentReal: 'Selesai. Terkirim ke {sent} user Telegram, gagal {failed}. Penerima web tercatat {web} (belum diemail, belum ada jalur email).',
     broadcastNote: 'Pesan Telegram dikirim asli. Penerima web email dicatat di database, belum diemail karena belum ada jalur email.',
     bold: 'Tebal',
     italic: 'Miring',
     link: 'Tautan',
     totalClicks: 'Total klik repo',
     clicks7: 'Klik 7 hari terakhir',
-    uniqueClickers: 'Member yang klik',
+    uniqueClickers: 'User yang klik',
     topRepos: 'Repo terpopuler',
     clicks: '{n} klik',
     sourceSplit: 'Klik menurut sumber',
@@ -84,7 +84,7 @@ const ACOPY = {
   en: {
     eyebrow: 'Admin panel',
     loginTitle: 'Sign in as admin',
-    loginLead: 'Manage Telegram and web members, send broadcasts, and check catalog stats in one place.',
+    loginLead: 'Manage Telegram and web users, send broadcasts, and check catalog stats in one place.',
     password: 'Admin password',
     passwordPlaceholder: 'Password',
     loginButton: 'Open admin',
@@ -93,16 +93,16 @@ const ACOPY = {
     loading: 'Loading data from the database...',
     loadError: 'Data could not be loaded. Sign in again or retry shortly.',
     backUser: 'Back to user view',
-    memberTitle: 'Members',
-    memberLead: 'Telegram bot members and email web users in one list. Each row shows its source.',
+    memberTitle: 'Users',
+    memberLead: 'Telegram bot users and email web users who passed the quiz, in one list. Each row shows its source.',
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Write the message once, pick the recipients, then check how it looks before sending.',
     statsTitle: 'Statistics',
     statsLead: 'The most opened catalog repos across the bot, Mini App, and web.',
-    tabMember: 'Members',
+    tabMember: 'Users',
     tabBroadcast: 'Broadcast',
     tabStats: 'Statistics',
-    totalMembers: 'Total members',
+    totalMembers: 'Total users',
     fromTelegram: 'From Telegram',
     fromWeb: 'From email web',
     activeNow: 'Access active',
@@ -113,13 +113,13 @@ const ACOPY = {
     allStatus: 'All statuses',
     active: 'Active',
     locked: 'Locked',
-    colMember: 'Member',
+    colMember: 'User',
     colSource: 'Source',
     colStatus: 'Access status',
     colUntil: 'Valid until',
     colLast: 'Last active',
-    noMembers: 'No members match. Try changing the search or filters.',
-    showing: 'Showing {from} to {to} of {total} members',
+    noMembers: 'No users match. Try changing the search or filters.',
+    showing: 'Showing {from} to {to} of {total} users',
     page: 'Page {page} of {pages}',
     prev: 'Previous',
     next: 'Next',
@@ -128,9 +128,9 @@ const ACOPY = {
     justNow: 'Just now',
     expired: 'Expired',
     messageLabel: 'Message',
-    messagePlaceholder: 'Write your message to members here.',
+    messagePlaceholder: 'Write your message to users here.',
     targetLabel: 'Send to',
-    targetAll: 'All members',
+    targetAll: 'All users',
     targetTelegram: 'Telegram only',
     targetWeb: 'Email web only',
     recipients: '{n} recipients',
@@ -140,14 +140,14 @@ const ACOPY = {
     previewFrom: 'Belajar AI',
     sendBroadcast: 'Send broadcast',
     sending: 'Sending...',
-    sentReal: 'Done. Sent to {sent} Telegram members, {failed} failed. Web recipients recorded: {web} (not emailed yet, no email channel).',
+    sentReal: 'Done. Sent to {sent} Telegram users, {failed} failed. Web recipients recorded: {web} (not emailed yet, no email channel).',
     broadcastNote: 'Telegram messages are sent for real. Email web recipients are recorded in the database, not emailed yet.',
     bold: 'Bold',
     italic: 'Italic',
     link: 'Link',
     totalClicks: 'Total repo clicks',
     clicks7: 'Clicks in the last 7 days',
-    uniqueClickers: 'Members who clicked',
+    uniqueClickers: 'Users who clicked',
     topRepos: 'Most popular repos',
     clicks: '{n} clicks',
     sourceSplit: 'Clicks by source',
@@ -283,7 +283,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
     );
   }, [members, query, sourceFilter, statusFilter]);
 
-  const perPage = 10;
+  const perPage = 20;
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
   const rows = filtered.slice((safePage - 1) * perPage, safePage * perPage);
@@ -333,6 +333,13 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
     return (
       <section className="flow-layout admin-login">
         <div className="flow-heading">
+          <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
+            <img src={LOGO_SRC} alt="Logo Sky, Belajar AI" width="40" height="40" />
+            <span>
+              <span className="logo-title">Belajar AI</span>
+              <small>@BelajarAI_SkyBOT</small>
+            </span>
+          </a>
           <span className="eyebrow">{a.eyebrow}</span>
           <h1>{a.loginTitle}</h1>
           <p className="lead">{a.loginLead}</p>
@@ -374,6 +381,13 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       <Reveal>
         <div className="admin-head">
           <div>
+            <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
+              <img src={LOGO_SRC} alt="Logo Sky, Belajar AI" width="40" height="40" />
+              <span>
+                <span className="logo-title">Belajar AI</span>
+                <small>@BelajarAI_SkyBOT</small>
+              </span>
+            </a>
             <span className="eyebrow">{a.eyebrow}</span>
             <h1>{title}</h1>
             <p className="lead">{lead}</p>
@@ -534,6 +548,18 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                   <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label={a.prev}>
                     <Icon name="arrowLeft" className="sm" /> {a.prev}
                   </button>
+                  {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      data-admin-page={n}
+                      aria-current={n === safePage ? 'page' : undefined}
+                      className={n === safePage ? 'current' : ''}
+                      onClick={() => setPage(n)}
+                    >
+                      {num(n)}
+                    </button>
+                  ))}
                   <span className="mono">{tr('page', { page: num(safePage), pages: num(pages) })}</span>
                   <button type="button" data-admin-next disabled={safePage >= pages} onClick={() => setPage(safePage + 1)} aria-label={a.next}>
                     {a.next} <Icon name="arrowRight" className="sm" />

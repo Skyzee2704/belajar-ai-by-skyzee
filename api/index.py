@@ -271,7 +271,7 @@ def _admin_clean_page(path: str, query: str) -> str | None:
 
 
 async def _fetch_admin_users() -> list[dict[str, Any]]:
-    """Member gabungan Telegram + web email dari DB asli (read-only).
+    """User gabungan Telegram + web email dari DB asli (read-only).
 
     Didefinisikan penuh di _fetch_admin_members; wrapper ini menjaga
     pemanggil lama tetap jalan.
@@ -647,12 +647,15 @@ async def _broadcast_send(
         web_total = 0
         if target in ("web", "all"):
             web_total = int(await conn.fetchval(
-                "SELECT COUNT(*) FROM web_users") or 0)
+                "SELECT COUNT(*) FROM web_users w WHERE "
+                + _EVER_UNLOCKED_WEB_WHERE) or 0)
             await conn.execute(
                 "UPDATE broadcasts SET web_total = $1 WHERE send_id = $2",
                 web_total, send_id,
             )
-        all_rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
+        all_rows = await conn.fetch(
+            "SELECT u.user_id FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
+            + " ORDER BY u.user_id")
     if target == "web":
         # Target web saja: penerima dicatat dari web_users, tidak ada email
         # yang dikirim (belum ada jalur email asli), tidak ada kirim Telegram.
@@ -882,14 +885,14 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .login-card h2{font-size:1.35rem}
 .login-card label{margin-top:20px}
 .login-card button{width:100%;margin-top:20px}
-.site-footer{padding:22px 16px calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-align:center;border-top:1px solid var(--line-soft)}
+.logo{flex:none;min-width:0}.logo img{flex:none}.logo-title,.logo small{white-space:nowrap}.pill{flex:none}.header-in{flex-wrap:wrap;row-gap:8px}.admin-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:18px 22px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:.86rem}.pager-btns{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}.pager-btns a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--secondary);font-weight:570;text-decoration:none}.pager-btns a:hover{color:var(--orange-soft);border-color:rgba(255,125,36,.5)}.pager-btns a.current{background:var(--orange);border-color:var(--orange);color:#1d1204}.pager-btns .disabled{opacity:.4;pointer-events:none}.site-footer{padding:22px 16px calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-align:center;border-top:1px solid var(--line-soft)}
 @media(max-width:860px){.admin-summary{grid-template-columns:1fr 1fr 1fr;gap:10px}.admin-stat{padding:18px}.card{padding:24px 20px}}
 @media(max-width:720px){main.app{padding:38px 18px 56px}.header-in{padding:12px 18px}.admin-summary{grid-template-columns:1fr}.admin-tabs{width:100%}.admin-tabs a{flex:1;justify-content:center;padding:11px 12px}th,td{padding:13px 14px}.login-wrap{padding:44px 18px 56px}input,textarea{font-size:16px}}
 """
 
 
 _ADMIN_NAV_ITEMS = (
-    ("member", "Member"),
+    ("member", "User"),
     ("broadcast", "Broadcast"),
     ("stats", "Statistik"),
 )
@@ -899,7 +902,7 @@ def _admin_header(active: str = "") -> str:
     """Header situs admin: logo Sky + nama, sama seperti web Next.js."""
     return (
         '<header class="site"><div class="header-in">'
-        '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="">'
+        '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="Logo Sky, Belajar AI" width="40" height="40">'
         '<span><span class="logo-title">Belajar AI</span>'
         '<small>@BelajarAI_SkyBOT</small></span></a>'
         '<div class="spacer"></div><span class="pill accent">Panel Admin</span>'
@@ -930,6 +933,7 @@ def _admin_page(title: str, content: str) -> str:
         '<!doctype html><html lang="id"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="theme-color" content="#0e0d0b">'
+        '<link rel="icon" type="image/png" href="' + _ADMIN_LOGO + '">'
         f'<title>{html.escape(title)}</title><style>{_ADMIN_STYLE}</style>'
         '</head><body>' + content +
         '<footer class="site-footer">Belajar AI · @BelajarAI_SkyBOT</footer></body></html>'
@@ -943,7 +947,7 @@ def _admin_login_html(admin_path: str, error: bool = False) -> str:
     return _admin_page(
         "Admin | Belajar AI",
         '<main class="login-wrap"><div class="login-inner">'
-        '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="">'
+        '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="Logo Sky, Belajar AI" width="52" height="52">'
         '<span><span class="logo-title">Belajar AI</span>'
         '<small>@BelajarAI_SkyBOT</small></span></a>'
         '<p class="eyebrow">Panel Admin</p>'
@@ -982,13 +986,24 @@ _ADMIN_SEND_ICON = (
 )
 
 
-def _admin_list_html(users: list[dict[str, Any]]) -> str:
-    """Halaman /admin/member: daftar user Telegram (read-only)."""
+_ADMIN_USERS_PER_PAGE = 20
+
+
+def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
+    """Halaman /admin/member: daftar user (read-only), 20 per halaman.
+
+    `users` hanya berisi user yang pernah berhasil jawab kuis / dapat
+    akses (lihat _fetch_admin_members); ringkasan dihitung dari semua,
+    tabel menampilkan satu halaman.
+    """
     now = datetime.now(timezone.utc)
     summary_counts = _members_summary(users)
     active_count = summary_counts["active"]
+    pages = max(1, (len(users) + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
+    page = min(max(1, page), pages)
+    page_users = users[(page - 1) * _ADMIN_USERS_PER_PAGE: page * _ADMIN_USERS_PER_PAGE]
     rows = []
-    for u in users:
+    for u in page_users:
         expires = u["unlock_expires_at"]
         active = expires is not None and expires > now
         status = "Aktif" if active else "Kadaluarsa"
@@ -1024,10 +1039,32 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         )
     if not rows:
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
+    if pages > 1:
+        def _pager_link(n: int, label: str, cls: str = "") -> str:
+            return (f'<a class="{cls}" href="/admin/member?page={n}">'
+                    f'{label}</a>')
+        nums = "".join(
+            _pager_link(n, str(n), "current" if n == page else "")
+            for n in range(1, pages + 1)
+        )
+        prev_link = (_pager_link(page - 1, "Sebelumnya") if page > 1
+                     else '<a class="disabled" aria-disabled="true">Sebelumnya</a>')
+        next_link = (_pager_link(page + 1, "Berikutnya") if page < pages
+                     else '<a class="disabled" aria-disabled="true">Berikutnya</a>')
+        first = (page - 1) * _ADMIN_USERS_PER_PAGE + 1 if users else 0
+        last = min(page * _ADMIN_USERS_PER_PAGE, len(users))
+        pager = (
+            '<div class="admin-pager"><span>Menampilkan '
+            f'{first} sampai {last} dari {len(users)} user</span>'
+            f'<span class="pager-btns">{prev_link}{nums}{next_link}</span>'
+            f'<span class="mono">Halaman {page} dari {pages}</span></div>'
+        )
+    else:
+        pager = ""
     summary = (
         '<div class="admin-summary">'
         '<div class="admin-stat"><b>' + str(summary_counts["total"]) + '</b>'
-        '<span>Total Member</span></div>'
+        '<span>Total User</span></div>'
         '<div class="admin-stat"><b>' + str(summary_counts["telegram"]) + '</b>'
         '<span>Dari Telegram</span></div>'
         '<div class="admin-stat"><b>' + str(summary_counts["web"]) + '</b>'
@@ -1041,8 +1078,8 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         + _admin_heading(
             "member",
             "Daftar User",
-            "Member Telegram dari bot dan user web email dalam satu daftar. "
-            "Sumbernya ditandai di tiap baris.",
+            "User Telegram dari bot dan user web email yang pernah berhasil "
+            "jawab kuis, dalam satu daftar. Sumbernya ditandai di tiap baris.",
         )
         + summary
         + '<section class="table-card" aria-labelledby="users-title">'
@@ -1050,10 +1087,10 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         '<div class="table-scroll" role="region" aria-label="Daftar user" tabindex="0">'
         '<table>'
         f'<caption>Total: {len(users)} user</caption>'
-        '<thead><tr><th scope="col">Member</th><th scope="col">Sumber</th>'
+        '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
         '<th scope="col">Status Akses</th><th scope="col">Mulai</th>'
         '<th scope="col">Berakhir</th></tr></thead><tbody>'
-        + "".join(rows) + '</tbody></table></div></section>'
+        + "".join(rows) + '</tbody></table></div>' + pager + '</section>'
         + '</main>',
     )
 
@@ -1106,7 +1143,7 @@ def _admin_broadcast_html(user_count: int) -> str:
         '<label for="bcast-target">Kirim ke</label>'
         '<select id="bcast-target" name="target">'
         '<option value="telegram">Telegram saja</option>'
-        '<option value="all">Semua member (Telegram terkirim, web tercatat)</option>'
+        '<option value="all">Semua user (Telegram terkirim, web tercatat)</option>'
         '<option value="web">Web email saja (tercatat, belum diemail)</option>'
         '</select>'
         '<label for="bcast-message">Pesan</label>'
@@ -1370,18 +1407,43 @@ def _admin_broadcast_error_html(message: str) -> str:
 # Mini App + web email + admin API — state di DB Neon yang sama (16 Des 2026)
 # ---------------------------------------------------------------------------
 
+# Aturan hitungan user (Sky, 16 Des 2026): user dihitung hanya kalau
+# PERNAH berhasil jawab kuis / dapat akses. Yang cuma /start, cuma buka
+# Mini App, atau cuma login web tanpa pernah unlock TIDAK dihitung.
+# Yang sudah kadaluarsa TETAP terhitung.
+# Telegram: baris placeholder Mini App (ensure_telegram_user) punya
+# unlocked_at = unlock_expires_at dan tidak punya bukti unlock, jadi
+# dikecualikan; bukti pernah unlock = masa akses nyata
+# (unlock_expires_at > unlocked_at) ATAU ada click_logs ATAU jawaban
+# kuis benar. Web: unlock_until terisi (walau sudah lewat) ATAU jawaban
+# kuis web benar.
+_EVER_UNLOCKED_TG_WHERE = (
+    "(u.unlock_expires_at > u.unlocked_at "
+    "OR EXISTS (SELECT 1 FROM click_logs c WHERE c.user_id = u.user_id) "
+    "OR EXISTS (SELECT 1 FROM quiz_answers q "
+    "WHERE q.user_id = u.user_id AND q.correct = 1))"
+)
+_EVER_UNLOCKED_WEB_WHERE = (
+    "(w.unlock_until IS NOT NULL "
+    "OR EXISTS (SELECT 1 FROM web_quiz_answers q "
+    "WHERE q.email = w.email AND q.correct = 1))"
+)
+
+
 async def _fetch_admin_members() -> list[dict[str, Any]]:
-    """Member gabungan Telegram (users) + web email (web_users), data asli."""
+    """User gabungan Telegram + web email yang pernah dapat akses."""
     await bot_module.init_db_pg()
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
         tg_rows = await conn.fetch(
-            "SELECT user_id, username, unlocked_at, unlock_expires_at "
-            "FROM users ORDER BY unlocked_at DESC"
+            "SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at "
+            "FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE +
+            " ORDER BY u.unlocked_at DESC"
         )
         web_rows = await conn.fetch(
-            "SELECT email, unlock_until, created_at, last_seen_at "
-            "FROM web_users ORDER BY last_seen_at DESC"
+            "SELECT w.email, w.unlock_until, w.created_at, w.last_seen_at "
+            "FROM web_users w WHERE " + _EVER_UNLOCKED_WEB_WHERE +
+            " ORDER BY w.last_seen_at DESC"
         )
     members: list[dict[str, Any]] = []
     for r in tg_rows:
@@ -1637,7 +1699,12 @@ class handler(BaseHTTPRequestHandler):
                 "</body></html>",
             )
             return
-        self._send_html(200, _admin_list_html(users))
+        params = parse_qs(urlsplit(self.path).query)
+        try:
+            page = int((params.get("page") or ["1"])[0])
+        except ValueError:
+            page = 1
+        self._send_html(200, _admin_list_html(users, page=page))
 
     def _handle_admin_broadcast_get(self) -> None:
         """GET /admin/broadcast: form kirim pesan (cookie sesi wajib)."""

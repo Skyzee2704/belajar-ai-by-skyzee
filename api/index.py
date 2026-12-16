@@ -1727,7 +1727,7 @@ class handler(BaseHTTPRequestHandler):
             elif clean_page == "stats":
                 self._handle_admin_stats_get()
             return
-        if path in ("/", "/api/index.py"):
+        if path in ("/", "/api/index.py", "/health", "/api/health"):
             self._send_json(200, {
                 "ok": True, "service": "belajar-ai-bot-webhook",
                 "catalog_title": bot_module.CATALOG_TITLE,

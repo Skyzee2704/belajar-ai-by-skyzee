@@ -133,6 +133,7 @@ def _normalize_pem(raw: str) -> str:
 
 
 def _privy_verification_key(app_id: str, secret: str) -> str | None:
+    global _privy_key_cache
     env_key = os.getenv("PRIVY_VERIFICATION_KEY", "").strip()
     if env_key:
         return _normalize_pem(env_key)

@@ -1132,3 +1132,30 @@ footer.site {
   .support-modal { padding: 24px 20px 20px; }
   .qris-frame { max-width: 262px; }
 }
+
+/* ===== Fix menu kategori + billing 1 baris + tombol Mini App kecil (order Sky 16 Des 2026) ===== */
+.cat-grid-solo { margin-top: 36px; }
+.status-line {
+  margin-top: 22px; display: flex; align-items: center; gap: 9px;
+  padding: 10px 16px; border: 1px solid rgba(255, 125, 36, 0.32); border-radius: 999px;
+  background: linear-gradient(120deg, rgba(255, 125, 36, 0.10), rgba(255, 125, 36, 0.02) 55%), rgba(22, 20, 16, 0.72);
+  color: var(--secondary); font-size: 0.86rem; line-height: 1.35;
+}
+.status-line .icon { color: var(--orange); }
+.status-line b { color: var(--ink); font-weight: 650; }
+.status-line .mono { font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
+.status-line-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .cat-grid-solo { margin-top: 22px; }
+  .status-line { margin-top: 16px; padding: 8px 13px; font-size: 0.78rem; }
+  .wrap { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .bottom-nav { padding: 4px; gap: 4px; border-radius: 16px; left: 14px; right: 14px; }
+  .bottom-nav button { min-height: 40px; padding: 6px 10px; gap: 6px; font-size: 0.78rem; border-radius: 12px; }
+  .bottom-nav button .icon { width: 15px; height: 15px; }
+}
+body:has(.tg-bar) .wrap { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+body:has(.tg-bar) .bottom-nav { padding: 4px; gap: 4px; border-radius: 16px; width: min(calc(100% - 28px), 576px); }
+body:has(.tg-bar) .bottom-nav button { min-height: 40px; padding: 6px 10px; gap: 6px; font-size: 0.78rem; border-radius: 12px; }
+body:has(.tg-bar) .bottom-nav button .icon { width: 15px; height: 15px; }
+body:has(.tg-bar) .cat-grid-solo { margin-top: 24px; }
+body:has(.tg-bar) .status-line { margin-top: 16px; padding: 8px 13px; font-size: 0.78rem; }

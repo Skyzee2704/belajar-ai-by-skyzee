@@ -21,7 +21,7 @@ const COPY = {
     telegramMini: 'Aplikasi mini Telegram',
     accessLocked: 'Akses terkunci', accessOpen: 'Akses aktif',
     heroEyebrow: 'Pilihan repo dari Skyzee',
-    heroLead: 'Mau bikin web, video, atau game? Cari bahan di katalog Skyzee, baca catatan pakainya, lalu coba langsung di agent kamu.',
+    heroLead: 'Mau bikin web, video, atau game? Temukan skill AI, repo pilihan, dan tutorial dari Skyzee, lalu coba di agent AI kamu.',
     repos: 'Repo', categories: 'Kategori', tutorials: 'Tutorial', skillsTools: 'Skill & Tool',
     accountStep: '01 / Akun', loginTitle: 'Masuk pakai email',
     loginLead: 'Setelah verifikasi email, jawab kuis Shopee untuk akses katalog selama 12 jam.',
@@ -62,7 +62,7 @@ const COPY = {
     wrong: 'Belum tepat. Sebentar, kami ganti link dan soalnya.',
     correct: 'Benar. Akses katalog aktif selama 12 jam.',
     catalogEyebrow: '03 / Referensi', catalogTitle: 'Katalog skill AI',
-    catalogLead: '{repos} repo dalam {categories} kategori. Cari nama repo atau buka kategori untuk melihat isinya.',
+    catalogLead: '{repos} repo, {categories} kategori, dan {tutorials} tutorial. Cari nama repo atau buka kategori untuk melihat isinya.',
     timeLeft: 'Sisa waktu',
     statusWeb: '{email}, sampai {time}', statusTelegram: '{user}, akses dari bot, sampai {time}',
     searchLabel: 'Cari repo di katalog', searchPlaceholder: 'Cari repo, misalnya remotion',
@@ -93,7 +93,7 @@ const COPY = {
     telegramMini: 'Telegram Mini App',
     accessLocked: 'Access locked', accessOpen: 'Access active',
     heroEyebrow: "Skyzee's repo collection",
-    heroLead: "Building a website, video, or game? Find a repo in Skyzee's catalog, read the notes, and try it with your agent.",
+    heroLead: "Want to build a website, create a video, or make a game? Find AI skills, curated repos, and tutorials from Skyzee, then try them in your AI agent.",
     repos: 'Repos', categories: 'Categories', tutorials: 'Tutorials', skillsTools: 'Skills & Tools',
     accountStep: '01 / Account', loginTitle: 'Sign in with email',
     loginLead: 'After verifying your email, answer a Shopee quiz for 12 hours of catalog access.',
@@ -134,7 +134,7 @@ const COPY = {
     wrong: 'That is not it. We are changing the link and question.',
     correct: 'Correct. Catalog access is active for 12 hours.',
     catalogEyebrow: '03 / Reference', catalogTitle: 'AI skill catalog',
-    catalogLead: '{repos} repos across {categories} categories. Search by repo name or open a category to see what is inside.',
+    catalogLead: '{repos} repos, {categories} categories, and {tutorials} tutorials. Search by repo name or open a category to see what is inside.',
     timeLeft: 'Time remaining',
     statusWeb: '{email}, until {time}', statusTelegram: '{user}, access from the bot, until {time}',
     searchLabel: 'Search catalog repos', searchPlaceholder: 'Search repos, e.g. remotion',
@@ -864,9 +864,9 @@ export default function Page() {
                     <Reveal delay={90}>
                       <h1>
                         {lang === 'id' ? (
-                          <>Skill AI yang <span className="accent-word">tepat</span>, tanpa muter-muter.</>
+                          <>Skill AI yang <span className="accent-word">pas</span> buat ide kamu.</>
                         ) : (
-                          <>The <span className="accent-word">right</span> AI skill, without the runaround.</>
+                          <>Find the <span className="accent-word">right</span> AI skills for your idea.</>
                         )}
                       </h1>
                     </Reveal>
@@ -1147,25 +1147,21 @@ export default function Page() {
                     <>
                       <span className="eyebrow">{t.catalogEyebrow}</span>
                       <h1>{lang === 'id' ? <>Katalog <span className="accent-word">skill AI</span></> : <>AI skill <span className="accent-word">catalog</span></>}</h1>
-                      <p className="lead">{tr('catalogLead', { repos: num(totalRepos), categories: num(data.categories.length) })}</p>
+                      <p className="lead">{tr('catalogLead', { repos: num(totalRepos), categories: num(data.categories.length), tutorials: num(data.tutorials.length) })}</p>
                     </>
                   )}
                 </Reveal>
                 <Reveal delay={120}>
-                  <div className="status-card">
-                    <div className="big-ico"><Icon name="unlock" /></div>
-                    <div>
-                      <h3>{t.accessOpen}</h3>
-                      <p>
-                        {mode === 'telegram'
-                          ? tr('statusTelegram', { user: tgUser || '@SkyzeeReal', time: fmtWITA(unlockUntil) })
-                          : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
-                      </p>
-                    </div>
-                    <div className="countdown">
-                      <b>{countdown}</b>
-                      <span>{t.timeLeft}</span>
-                    </div>
+                  <div className="status-line">
+                    <Icon name="unlock" className="sm" />
+                    <span className="status-line-text">
+                      <b>{t.accessOpen}</b>
+                      {' · '}{t.timeLeft} <b className="mono">{countdown}</b>
+                      {' · '}
+                      {mode === 'telegram'
+                        ? tr('statusTelegram', { user: tgUser || '@SkyzeeReal', time: fmtWITA(unlockUntil) })
+                        : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
+                    </span>
                   </div>
                 </Reveal>
                 {menu === 'kategori' && (
@@ -1203,11 +1199,7 @@ export default function Page() {
 
               {menu === 'kategori' && (
               <>
-              <div className="section-title">
-                <h2>{t.categories}</h2>
-                <span>{tr('categoryCount', { n: num(data.categories.length) })}</span>
-              </div>
-              <div className="cat-grid">
+              <div className="cat-grid cat-grid-solo">
                 {data.categories.map((c, i) => (
                   <Reveal key={c.name} delay={(i % 3) * 90}>
                     <button type="button" className="cat-card" style={{ width: '100%', height: '100%' }} onClick={() => openCategory(c.name)}>

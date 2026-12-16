@@ -10,6 +10,18 @@
   ],
   "rewrites": [
     {
+      "source": "/miniapp/:action",
+      "destination": "/api/index.py?miniapp=:action"
+    },
+    {
+      "source": "/web/:action",
+      "destination": "/api/index.py?web=:action"
+    },
+    {
+      "source": "/admin/api/:action",
+      "destination": "/api/index.py?admin_api=:action"
+    },
+    {
       "source": "/health",
       "destination": "/api/index.py"
     },

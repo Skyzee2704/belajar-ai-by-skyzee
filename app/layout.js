@@ -15,6 +15,9 @@ export const viewport = { themeColor: '#0e0d0b', width: 'device-width', initialS
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
+      <head>
+        <script src="https://telegram.org/js/telegram-web-app.js" />
+      </head>
       <body>{children}</body>
     </html>
   );

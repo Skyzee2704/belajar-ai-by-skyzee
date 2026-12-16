@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOGO_SRC } from './lib/logo.js';
 
 const ACOPY = {
@@ -11,7 +11,10 @@ const ACOPY = {
     password: 'Kata sandi admin',
     passwordPlaceholder: 'Kata sandi',
     loginButton: 'Masuk admin',
-    loginNote: 'Login admin disimulasikan di preview ini. Versi asli wajib memakai autentikasi admin di server.',
+    loginNote: 'Login memakai kata sandi admin server yang sama dengan panel /admin.',
+    loginError: 'Kata sandi salah atau server belum bisa dihubungi.',
+    loading: 'Memuat data dari database...',
+    loadError: 'Data belum bisa dimuat. Masuk lagi atau coba sebentar lagi.',
     backUser: 'Kembali ke tampilan user',
     memberTitle: 'Member',
     memberLead: 'Member Telegram dari bot dan user web email dalam satu daftar. Sumbernya ditandai di tiap baris.',
@@ -60,8 +63,8 @@ const ACOPY = {
     previewFrom: 'Belajar AI',
     sendBroadcast: 'Kirim broadcast',
     sending: 'Mengirim...',
-    sentMock: 'Simulasi selesai. Di versi asli pesan ini terkirim ke {n} penerima ({target}).',
-    broadcastNote: 'Broadcast disimulasikan di preview ini. Tidak ada pesan yang benar-benar dikirim.',
+    sentReal: 'Selesai. Terkirim ke {sent} member Telegram, gagal {failed}. Penerima web tercatat {web} (belum diemail, belum ada jalur email).',
+    broadcastNote: 'Pesan Telegram dikirim asli. Penerima web email dicatat di database, belum diemail karena belum ada jalur email.',
     bold: 'Tebal',
     italic: 'Miring',
     link: 'Tautan',
@@ -74,8 +77,9 @@ const ACOPY = {
     viaBot: 'Bot Telegram',
     viaMini: 'Mini App',
     viaWeb: 'Web email',
-    statsNote: 'Angka di preview ini data contoh untuk tampilan. Versi asli membaca klik dari database yang sama dengan bot.',
-    mockBadge: 'Data contoh preview',
+    statsNote: 'Angka dari klik asli di database yang sama dengan bot. Klik lama sebelum pencatatan sumber masuk kelompok tidak tercatat.',
+    mockBadge: 'Data asli database',
+    viaUnknown: 'Tidak tercatat',
   },
   en: {
     eyebrow: 'Admin panel',
@@ -84,7 +88,10 @@ const ACOPY = {
     password: 'Admin password',
     passwordPlaceholder: 'Password',
     loginButton: 'Open admin',
-    loginNote: 'Admin sign-in is simulated in this preview. The real version must use server-side admin authentication.',
+    loginNote: 'Sign-in uses the same server admin password as the /admin panel.',
+    loginError: 'Wrong password, or the server could not be reached.',
+    loading: 'Loading data from the database...',
+    loadError: 'Data could not be loaded. Sign in again or retry shortly.',
     backUser: 'Back to user view',
     memberTitle: 'Members',
     memberLead: 'Telegram bot members and email web users in one list. Each row shows its source.',
@@ -133,8 +140,8 @@ const ACOPY = {
     previewFrom: 'Belajar AI',
     sendBroadcast: 'Send broadcast',
     sending: 'Sending...',
-    sentMock: 'Simulation done. In the real version this message goes to {n} recipients ({target}).',
-    broadcastNote: 'Broadcast is simulated in this preview. No message is actually sent.',
+    sentReal: 'Done. Sent to {sent} Telegram members, {failed} failed. Web recipients recorded: {web} (not emailed yet, no email channel).',
+    broadcastNote: 'Telegram messages are sent for real. Email web recipients are recorded in the database, not emailed yet.',
     bold: 'Bold',
     italic: 'Italic',
     link: 'Link',
@@ -147,78 +154,19 @@ const ACOPY = {
     viaBot: 'Telegram bot',
     viaMini: 'Mini App',
     viaWeb: 'Email web',
-    statsNote: 'Numbers in this preview are sample data for layout. The real version reads clicks from the same database as the bot.',
-    mockBadge: 'Preview sample data',
+    statsNote: 'Numbers come from real clicks in the same database as the bot. Older clicks predate source tracking.',
+    mockBadge: 'Live database data',
+    viaUnknown: 'Not recorded',
   },
 };
 
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const FIRST = ['rizki', 'putri', 'bima', 'sinta', 'dimas', 'ayu', 'fajar', 'nadia', 'galih', 'tania', 'yoga', 'dewi', 'rendra', 'maya', 'ilham', 'citra', 'bagas', 'laras', 'reza', 'intan', 'farhan', 'nabila', 'adi', 'sari', 'hendra', 'wulan', 'teguh', 'rani', 'bayu', 'dinda'];
-const LAST = ['pratama', 'saputra', 'rahma', 'kurnia', 'wijaya', 'lestari', 'firmansyah', 'anggraini', 'setiawan', 'puspita', 'hidayat', 'nugroho', 'safitri', 'ramadhan', 'utami', 'permana', 'yuliana', 'santoso', 'melati', 'fauzi'];
-const DOMAINS = ['gmail.com', 'gmail.com', 'yahoo.co.id', 'outlook.com', 'proton.me'];
-const ANCHOR = Date.UTC(2026, 11, 16, 1, 0, 0); // 16 Des 2026 09:00 WITA
-
-function buildMembers() {
-  const rand = rng(20261216);
-  const members = [];
-  const make = (i, source) => {
-    const first = FIRST[Math.floor(rand() * FIRST.length)];
-    const last = LAST[Math.floor(rand() * LAST.length)];
-    const num = 10 + Math.floor(rand() * 89);
-    const lastHours = Math.floor(Math.pow(rand(), 1.6) * 24 * (source === 'web' ? 6 : 21));
-    const active = rand() < (lastHours < 12 ? 0.78 : lastHours < 72 ? 0.45 : 0.18);
-    const untilOffset = active ? (1 + Math.floor(rand() * 11)) * 3600000 + Math.floor(rand() * 59) * 60000 : -(1 + Math.floor(rand() * 96)) * 3600000;
-    return {
-      id: `${source}-${i}`,
-      source,
-      identity: source === 'telegram' ? `@${first}${last}${num}` : `${first}.${last}${num}@${DOMAINS[Math.floor(rand() * DOMAINS.length)]}`,
-      active,
-      until: ANCHOR + untilOffset,
-      lastHours,
-    };
-  };
-  for (let i = 0; i < 289; i++) members.push(make(i, 'telegram'));
-  for (let i = 0; i < 47; i++) members.push(make(i, 'web'));
-  return members.sort((a, b) => a.lastHours - b.lastHours);
-}
-
-const MEMBERS = buildMembers();
-const SUMMARY = {
-  total: MEMBERS.length,
-  telegram: MEMBERS.filter((m) => m.source === 'telegram').length,
-  web: MEMBERS.filter((m) => m.source === 'web').length,
-  active: MEMBERS.filter((m) => m.active).length,
-};
-
-function buildStats(data) {
-  const rand = rng(777);
-  const flat = data.categories.flatMap((c) => c.repos.map((r) => ({ name: r.name, author: r.author, cat: c.name })));
-  const scored = flat
-    .map((r) => ({ ...r, score: rand() }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
-    .map((r, i) => ({ ...r, clicks: Math.round(486 * Math.pow(0.82, i) + rand() * 22) }));
-  const total = scored.reduce((n, r) => n + r.clicks, 0) + 1731;
-  return {
-    top: scored,
-    total,
-    last7: Math.round(total * 0.31),
-    unique: 214,
-    split: [
-      { key: 'viaBot', pct: 54 },
-      { key: 'viaMini', pct: 27 },
-      { key: 'viaWeb', pct: 19 },
-    ],
-  };
+async function adminFetch(path, options) {
+  const res = await fetch(path, { credentials: 'same-origin', ...options });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok || !payload || payload.ok !== true) {
+    throw new Error((payload && payload.error) || 'request failed');
+  }
+  return payload;
 }
 
 export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, num, catLabel }) {
@@ -233,8 +181,90 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   const [message, setMessage] = useState('');
   const [target, setTarget] = useState('all');
   const [sendState, setSendState] = useState('idle');
+  const [sendResult, setSendResult] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, telegram: 0, web: 0, active: 0 });
+  const [stats, setStats] = useState(null);
+  const [loadState, setLoadState] = useState('idle');
+  const [loginError, setLoginError] = useState(false);
   const textRef = useRef(null);
-  const stats = useMemo(() => buildStats(data), [data]);
+
+  async function loadData() {
+    setLoadState('loading');
+    try {
+      const [memberPayload, statsPayload] = await Promise.all([
+        adminFetch('/admin/api/members'),
+        adminFetch('/admin/api/stats'),
+      ]);
+      setMembers(memberPayload.members.map((m, i) => ({
+        id: `${m.source}-${m.user_id || m.email}-${i}`,
+        source: m.source,
+        identity: m.identity,
+        active: m.active,
+        until: m.unlock_until ? Date.parse(m.unlock_until) : 0,
+        lastHours: m.last_active_at
+          ? Math.max(0, (Date.now() - Date.parse(m.last_active_at)) / 3600000)
+          : 9999,
+      })));
+      setSummary(memberPayload.summary);
+      const splitTotal = Math.max(1, statsPayload.total_clicks);
+      const repoMeta = {};
+      data.categories.forEach((c) => c.repos.forEach((r) => {
+        repoMeta[r.name] = { cat: c.name, author: r.author };
+      }));
+      setStats({
+        total: statsPayload.total_clicks,
+        last7: statsPayload.clicks_7d,
+        unique: statsPayload.unique_clickers,
+        top: statsPayload.top.map((r) => ({
+          name: r.repo_name,
+          clicks: r.clicks,
+          cat: (repoMeta[r.repo_name] || {}).cat || '',
+          author: (repoMeta[r.repo_name] || {}).author || '',
+        })),
+        split: [
+          ['viaBot', statsPayload.source_split.bot],
+          ['viaMini', statsPayload.source_split.miniapp],
+          ['viaWeb', statsPayload.source_split.web],
+          ['viaUnknown', statsPayload.source_split.unknown],
+        ].map(([key, n]) => ({ key, pct: Math.round((n / splitTotal) * 100) })),
+      });
+      setLoadState('ready');
+      return true;
+    } catch {
+      setLoadState('error');
+      return false;
+    }
+  }
+
+  useEffect(() => {
+    // Sesi admin yang masih berlaku langsung masuk tanpa login ulang.
+    if (view === 'admin-login') {
+      loadData().then((ok) => { if (ok) go('admin-member'); });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function submitAdminLogin(e) {
+    e.preventDefault();
+    setLoginError(false);
+    try {
+      const res = await fetch('/admin/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ password }).toString(),
+      });
+      if (!res.ok) throw new Error('login failed');
+      if (await loadData()) {
+        go('admin-member');
+      } else {
+        setLoginError(true);
+      }
+    } catch {
+      setLoginError(true);
+    }
+  }
 
   const fmtUntil = (ts) =>
     new Intl.DateTimeFormat(locale, {
@@ -246,19 +276,19 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return MEMBERS.filter((m) =>
+    return members.filter((m) =>
       (sourceFilter === 'all' || m.source === sourceFilter) &&
       (statusFilter === 'all' || (statusFilter === 'active') === m.active) &&
       (!q || m.identity.toLowerCase().includes(q))
     );
-  }, [query, sourceFilter, statusFilter]);
+  }, [members, query, sourceFilter, statusFilter]);
 
   const perPage = 10;
   const pages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, pages);
   const rows = filtered.slice((safePage - 1) * perPage, safePage * perPage);
 
-  const recipients = target === 'all' ? SUMMARY.total : target === 'telegram' ? SUMMARY.telegram : SUMMARY.web;
+  const recipients = target === 'all' ? summary.total : target === 'telegram' ? summary.telegram : summary.web;
   const targetName = target === 'all' ? a.targetAll : target === 'telegram' ? a.targetTelegram : a.targetWeb;
 
   function wrapSelection(before, after) {
@@ -272,10 +302,25 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
     requestAnimationFrame(() => el.focus());
   }
 
-  function sendBroadcast() {
+  async function sendBroadcast() {
     if (!message.trim() || sendState === 'sending') return;
     setSendState('sending');
-    setTimeout(() => setSendState('sent'), 900);
+    setSendResult(null);
+    try {
+      const result = await adminFetch('/admin/api/broadcast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          target,
+          send_id: 'admin-web-' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+        }),
+      });
+      setSendResult(result);
+      setSendState('sent');
+    } catch {
+      setSendState('error');
+    }
   }
 
   const tabs = [
@@ -298,7 +343,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         </div>
         <form
           className="card gate-box"
-          onSubmit={(e) => { e.preventDefault(); go('admin-member'); }}
+          onSubmit={submitAdminLogin}
         >
           <div className="otp-ico"><Icon name="shield" /></div>
           <label htmlFor="adminPassword">{a.password}</label>
@@ -314,6 +359,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
             {a.loginButton}
             <Icon name="arrowRight" className="arr" />
           </button>
+          {loginError && <div className="alert bad show" role="status">{a.loginError}</div>}
           <p className="note">{a.loginNote}</p>
         </form>
       </section>
@@ -362,10 +408,10 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         <>
           <div className="admin-summary">
             {[
-              [SUMMARY.total, a.totalMembers, false],
-              [SUMMARY.telegram, a.fromTelegram, false],
-              [SUMMARY.web, a.fromWeb, false],
-              [SUMMARY.active, a.activeNow, true],
+              [summary.total, a.totalMembers, false],
+              [summary.telegram, a.fromTelegram, false],
+              [summary.web, a.fromWeb, false],
+              [summary.active, a.activeNow, true],
             ].map(([n, label, hot], i) => (
               <Reveal key={label} delay={i * 80}>
                 <div className={`admin-stat${hot ? ' hot' : ''}`}>
@@ -506,9 +552,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               <span className="examples-label" style={{ marginTop: 0 }}>{a.targetLabel}</span>
               <div className="admin-filter wide" role="group" aria-label={a.targetLabel} style={{ margin: '12px 0 26px' }}>
                 {[
-                  ['all', a.targetAll, SUMMARY.total],
-                  ['telegram', a.targetTelegram, SUMMARY.telegram],
-                  ['web', a.targetWeb, SUMMARY.web],
+                  ['all', a.targetAll, summary.total],
+                  ['telegram', a.targetTelegram, summary.telegram],
+                  ['web', a.targetWeb, summary.web],
                 ].map(([v, label, n]) => (
                   <button
                     key={v}
@@ -554,10 +600,13 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                 <Icon name="send" />
                 {sendState === 'sending' ? a.sending : a.sendBroadcast}
               </button>
-              {sendState === 'sent' && (
+              {sendState === 'sent' && sendResult && (
                 <div className="alert ok show" role="status">
-                  {tr('sentMock', { n: num(recipients), target: targetName })}
+                  {tr('sentReal', { sent: num(sendResult.sent || 0), failed: num(sendResult.failed || 0), web: num(sendResult.web_total || 0) })}
                 </div>
+              )}
+              {sendState === 'error' && (
+                <div className="alert bad show" role="status">{a.loadError}</div>
               )}
               <p className="note" style={{ marginTop: 18 }}>{a.broadcastNote}</p>
             </div>
@@ -585,11 +634,11 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       {view === 'admin-stats' && (
         <>
           <div className="admin-summary">
-            {[
+            {stats && [
               [stats.total, a.totalClicks, true],
               [stats.last7, a.clicks7, false],
               [stats.unique, a.uniqueClickers, false],
-              [SUMMARY.active, a.activeNow, false],
+              [summary.active, a.activeNow, false],
             ].map(([n, label, hot], i) => (
               <Reveal key={label} delay={i * 80}>
                 <div className={`admin-stat${hot ? ' hot' : ''}`}>
@@ -600,6 +649,8 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
             ))}
           </div>
 
+          {!stats && <p className="note">{loadState === 'error' ? a.loadError : a.loading}</p>}
+          {stats && (
           <div className="stats-layout">
             <Reveal>
               <div className="card stats-box">
@@ -613,7 +664,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                           <b>{r.name}</b>
                           <span className="mono">{tr('clicks', { n: num(r.clicks) })}</span>
                         </div>
-                        <div className="bar"><span style={{ width: `${Math.max(6, (r.clicks / stats.top[0].clicks) * 100)}%` }} /></div>
+                        <div className="bar"><span style={{ width: `${Math.max(6, (r.clicks / Math.max(1, stats.top[0] ? stats.top[0].clicks : 1)) * 100)}%` }} /></div>
                         <small>{catLabel(r.cat)} · {r.author}</small>
                       </div>
                     </div>
@@ -639,6 +690,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               </div>
             </Reveal>
           </div>
+          )}
         </>
       )}
     </section>

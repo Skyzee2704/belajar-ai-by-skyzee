@@ -271,14 +271,12 @@ def _admin_clean_page(path: str, query: str) -> str | None:
 
 
 async def _fetch_admin_users() -> list[dict[str, Any]]:
-    """Daftar user dari tabel Neon `users` (read-only)."""
-    pool = await bot_module.get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            "SELECT user_id, username, unlocked_at, unlock_expires_at "
-            "FROM users ORDER BY unlocked_at DESC"
-        )
-    return [dict(r) for r in rows]
+    """Member gabungan Telegram + web email dari DB asli (read-only).
+
+    Didefinisikan penuh di _fetch_admin_members; wrapper ini menjaga
+    pemanggil lama tetap jalan.
+    """
+    return await _fetch_admin_members()
 
 
 _REPO_AUTOMATED_UA = re.compile(
@@ -497,6 +495,14 @@ async def _broadcast_ensure_table() -> None:
             "ALTER TABLE broadcasts "
             "ADD COLUMN IF NOT EXISTS last_user_id BIGINT NOT NULL DEFAULT 0"
         )
+        # Target broadcast (telegram/web/all) + jumlah penerima web tercatat.
+        await conn.execute(
+            "ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS target TEXT"
+        )
+        await conn.execute(
+            "ALTER TABLE broadcasts "
+            "ADD COLUMN IF NOT EXISTS web_total INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 def _broadcast_result(row: dict[str, Any], *, duplicate: bool) -> dict[str, Any]:
@@ -512,12 +518,17 @@ def _broadcast_result(row: dict[str, Any], *, duplicate: bool) -> dict[str, Any]
         "failed": int(row["failed"]),
         "failures": list(failures),
         "duplicate": duplicate,
+        "target": row.get("target") or "telegram",
+        "web_total": int(row.get("web_total") or 0),
+        # Penerima web dicatat, TIDAK diemail (belum ada jalur email asli).
+        "web_sent": 0,
     }
 
 
 async def _broadcast_send(
     send_id: str, message: str, parse_mode: str,
     photo: bytes | str | None = None,
+    target: str = "telegram",
 ) -> dict[str, Any]:
     """Kirim satu pesan ke semua user; send_id yang sama tidak pernah
     dikirim dua kali dari awal. Klaim send_id dulu (INSERT ... ON CONFLICT
@@ -546,7 +557,10 @@ async def _broadcast_send(
     `photo`: bytes (file upload) atau str URL -> send_photo dengan caption;
     None -> send_message seperti biasa.
     """
+    if target not in ("telegram", "web", "all"):
+        target = "telegram"
     await _broadcast_ensure_table()
+    await bot_module.init_db_pg()
     pool = await bot_module.get_pool()
     resume: tuple[str, int] | None = None  # ("id", last_user_id) / ("index", skip)
     sent = 0
@@ -555,14 +569,15 @@ async def _broadcast_send(
     total = 0
     async with pool.acquire() as conn:
         claimed = await conn.fetchrow(
-            "INSERT INTO broadcasts (send_id) VALUES ($1) "
+            "INSERT INTO broadcasts (send_id, target) VALUES ($1, $2) "
             "ON CONFLICT (send_id) DO NOTHING RETURNING send_id",
-            send_id,
+            send_id, target,
         )
         if claimed is None:
             row = await conn.fetchrow(
                 "SELECT send_id, total, sent, failed, status, failures, "
-                "sent_at, last_user_id FROM broadcasts WHERE send_id = $1",
+                "sent_at, last_user_id, target, web_total "
+                "FROM broadcasts WHERE send_id = $1",
                 send_id,
             )
             assert row is not None  # baru saja diklaim request lain
@@ -629,7 +644,28 @@ async def _broadcast_send(
     # Kami pemilik klaim ini (baru atau resume): baca semua user, kirim
     # satu per satu dari posisi awal/lanjutan.
     async with pool.acquire() as conn:
+        web_total = 0
+        if target in ("web", "all"):
+            web_total = int(await conn.fetchval(
+                "SELECT COUNT(*) FROM web_users") or 0)
+            await conn.execute(
+                "UPDATE broadcasts SET web_total = $1 WHERE send_id = $2",
+                web_total, send_id,
+            )
         all_rows = await conn.fetch("SELECT user_id FROM users ORDER BY user_id")
+    if target == "web":
+        # Target web saja: penerima dicatat dari web_users, tidak ada email
+        # yang dikirim (belum ada jalur email asli), tidak ada kirim Telegram.
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "UPDATE broadcasts SET total = 0, sent = 0, failed = 0, "
+                "status = 'done', failures = '[]'::jsonb "
+                "WHERE send_id = $1 RETURNING send_id, total, sent, failed, "
+                "failures, target, web_total",
+                send_id,
+            )
+        assert row is not None
+        return _broadcast_result(dict(row), duplicate=False)
     if resume is None:
         rows = all_rows
         total = len(rows)
@@ -681,7 +717,7 @@ async def _broadcast_send(
         row = await conn.fetchrow(
             "UPDATE broadcasts SET total = $1, sent = $2, failed = $3, "
             "status = 'done', failures = $4::jsonb WHERE send_id = $5 "
-            "RETURNING send_id, total, sent, failed, failures",
+            "RETURNING send_id, total, sent, failed, failures, target, web_total",
             total,
             sent,
             failed,
@@ -949,28 +985,37 @@ _ADMIN_SEND_ICON = (
 def _admin_list_html(users: list[dict[str, Any]]) -> str:
     """Halaman /admin/member: daftar user Telegram (read-only)."""
     now = datetime.now(timezone.utc)
-    active_count = 0
+    summary_counts = _members_summary(users)
+    active_count = summary_counts["active"]
     rows = []
     for u in users:
         expires = u["unlock_expires_at"]
         active = expires is not None and expires > now
-        if active:
-            active_count += 1
         status = "Aktif" if active else "Kadaluarsa"
         badge_class = "status-badge on" if active else "status-badge"
-        username = str(u["username"] or "")
-        member_label = "@" + username if username else "Tanpa username"
+        if u.get("source") == "web":
+            member_label = str(u.get("email") or "")
+            member_small = "Web email"
+            source_badge = '<span class="source-badge web">Web email</span>'
+        else:
+            username = str(u["username"] or "")
+            member_label = "@" + username if username else "Tanpa username"
+            member_small = "ID " + str(u["user_id"])
+            source_badge = (
+                '<span class="source-badge telegram">'
+                + _ADMIN_SEND_ICON + 'Telegram</span>'
+            )
         rows.append(
             '<tr><td><div class="member-id">'
             '<span class="member-ava">' + _ADMIN_SEND_ICON + '</span>'
             '<span><span class="mono">{}</span>'
-            '<small>ID {}</small></span></div></td>'
-            '<td><span class="source-badge telegram">{}Telegram</span></td>'
+            '<small>{}</small></span></div></td>'
+            '<td>{}</td>'
             '<td><span class="{}"><span class="dot"></span>{}</span></td>'
             '<td class="mono date">{}</td><td class="mono date">{}</td></tr>'.format(
                 html.escape(member_label),
-                html.escape(str(u["user_id"])),
-                _ADMIN_SEND_ICON,
+                html.escape(member_small),
+                source_badge,
                 badge_class,
                 status,
                 html.escape(_admin_time_wita(u["unlocked_at"])),
@@ -981,10 +1026,12 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
     summary = (
         '<div class="admin-summary">'
-        '<div class="admin-stat"><b>' + str(len(users)) + '</b>'
+        '<div class="admin-stat"><b>' + str(summary_counts["total"]) + '</b>'
         '<span>Total Member</span></div>'
-        '<div class="admin-stat"><b>' + str(len(users)) + '</b>'
+        '<div class="admin-stat"><b>' + str(summary_counts["telegram"]) + '</b>'
         '<span>Dari Telegram</span></div>'
+        '<div class="admin-stat"><b>' + str(summary_counts["web"]) + '</b>'
+        '<span>Dari Web Email</span></div>'
         '<div class="admin-stat hot"><b>' + str(active_count) + '</b>'
         '<span>Akses Aktif</span></div></div>'
     )
@@ -994,7 +1041,7 @@ def _admin_list_html(users: list[dict[str, Any]]) -> str:
         + _admin_heading(
             "member",
             "Daftar User",
-            "Member Telegram dari bot dalam satu daftar. "
+            "Member Telegram dari bot dan user web email dalam satu daftar. "
             "Sumbernya ditandai di tiap baris.",
         )
         + summary
@@ -1056,6 +1103,12 @@ def _admin_broadcast_html(user_count: int) -> str:
         'Telegram. Pesan dikirim sekali saja per pengiriman.</p>'
         '<form id="bcast-form" method="post" enctype="multipart/form-data" '
         'data-user-count="' + str(user_count) + '">'
+        '<label for="bcast-target">Kirim ke</label>'
+        '<select id="bcast-target" name="target">'
+        '<option value="telegram">Telegram saja</option>'
+        '<option value="all">Semua member (Telegram terkirim, web tercatat)</option>'
+        '<option value="web">Web email saja (tercatat, belum diemail)</option>'
+        '</select>'
         '<label for="bcast-message">Pesan</label>'
         '<div class="row bcast-toolbar" role="toolbar" aria-label="Format teks">'
         '<button type="button" data-fmt="b" title="Tebal"><b>B</b></button>'
@@ -1137,6 +1190,22 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
     """
     rows_all = (top or {}).get("all") or []
     rows_week = (top or {}).get("week") or []
+    split = (top or {}).get("source_split") or {}
+    split_html = ""
+    if split:
+        labels = {"bot": "Bot Telegram", "miniapp": "Mini App",
+                  "web": "Web email", "unknown": "Tidak tercatat (data lama)"}
+        split_html = (
+            '<h3>Klik menurut sumber</h3><ul>'
+            + "".join(
+                '<li>' + labels[k] + ': <b>' + str(int(split.get(k, 0))) + '</b></li>'
+                for k in ("bot", "miniapp", "web", "unknown")
+            )
+            + '</ul><p class="muted">Total klik: <b>'
+            + str(int((top or {}).get("total_clicks", 0)))
+            + '</b>, 7 hari terakhir: <b>'
+            + str(int((top or {}).get("clicks_7d", 0))) + '</b>.</p>'
+        )
     return (
         '<section class="card" aria-labelledby="top-repos-title">'
         '<h2 id="top-repos-title">Repo Terpopuler</h2>'
@@ -1144,7 +1213,8 @@ def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
         'Hanya angka agregat per repo, tanpa riwayat klik per user.</p>'
         '<p class="muted">Metode v2 sejak 6 Des 2026: klik setelah filter '
         'bot/preview dan dedup 1 detik. Data lama tetap digabung.</p>'
-        '<h3>Sepanjang waktu (top 20)</h3>'
+        + split_html
+        + '<h3>Sepanjang waktu (top 20)</h3>'
         + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
         + '<h3>7 hari terakhir (top 10)</h3>'
         + _admin_top_repos_table(rows_week, "Top 10 dalam 7 hari terakhir")
@@ -1295,6 +1365,192 @@ def _admin_broadcast_error_html(message: str) -> str:
     )
 
 
+
+# ---------------------------------------------------------------------------
+# Mini App + web email + admin API — state di DB Neon yang sama (16 Des 2026)
+# ---------------------------------------------------------------------------
+
+async def _fetch_admin_members() -> list[dict[str, Any]]:
+    """Member gabungan Telegram (users) + web email (web_users), data asli."""
+    await bot_module.init_db_pg()
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        tg_rows = await conn.fetch(
+            "SELECT user_id, username, unlocked_at, unlock_expires_at "
+            "FROM users ORDER BY unlocked_at DESC"
+        )
+        web_rows = await conn.fetch(
+            "SELECT email, unlock_until, created_at, last_seen_at "
+            "FROM web_users ORDER BY last_seen_at DESC"
+        )
+    members: list[dict[str, Any]] = []
+    for r in tg_rows:
+        members.append({
+            "source": "telegram", "user_id": int(r["user_id"]),
+            "username": r["username"] or "", "email": None,
+            "unlocked_at": r["unlocked_at"],
+            "unlock_expires_at": r["unlock_expires_at"],
+            "last_active_at": r["unlocked_at"],
+        })
+    for r in web_rows:
+        members.append({
+            "source": "web", "user_id": None, "username": "",
+            "email": r["email"],
+            "unlocked_at": r["created_at"],
+            "unlock_expires_at": r["unlock_until"],
+            "last_active_at": r["last_seen_at"],
+        })
+    members.sort(
+        key=lambda m: m["last_active_at"] or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    return members
+
+
+def _members_summary(members: list[dict[str, Any]]) -> dict[str, int]:
+    now = datetime.now(timezone.utc)
+    return {
+        "total": len(members),
+        "telegram": sum(1 for m in members if m.get("source", "telegram") == "telegram"),
+        "web": sum(1 for m in members if m.get("source") == "web"),
+        "active": sum(
+            1 for m in members
+            if m["unlock_expires_at"] is not None and m["unlock_expires_at"] > now
+        ),
+    }
+
+
+async def _fetch_admin_stats() -> dict[str, Any]:
+    """Statistik klik asli dari repo_events, termasuk split sumber."""
+    top = await _fetch_top_repos()
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT COUNT(*) AS total, "
+            "COUNT(*) FILTER (WHERE created_at >= now() - interval '7 days') AS week, "
+            "COUNT(DISTINCT user_id) AS unique_clickers "
+            "FROM repo_events WHERE event_type = 'click'"
+        )
+        split_rows = await conn.fetch(
+            "SELECT COALESCE(source, 'unknown') AS source, COUNT(*) AS clicks "
+            "FROM repo_events WHERE event_type = 'click' GROUP BY source"
+        )
+    split = {"bot": 0, "miniapp": 0, "web": 0, "unknown": 0}
+    for r in split_rows:
+        split[r["source"] if r["source"] in split else "unknown"] = int(r["clicks"])
+    return {
+        "total_clicks": int(row["total"] or 0),
+        "clicks_7d": int(row["week"] or 0),
+        "unique_clickers": int(row["unique_clickers"] or 0),
+        "top": top["all"][:10],
+        "top_week": top["week"],
+        "source_split": split,
+    }
+
+
+def _quiz_payload(question: dict[str, Any]) -> dict[str, Any]:
+    """Payload kuis untuk frontend: TANPA brand jawaban / link Shopee asli."""
+    payload: dict[str, Any] = {
+        "go_url": bot_module.build_shopee_go_url(question),
+        "link_opened": bool(question.get("link_opened")),
+    }
+    if payload["link_opened"]:
+        payload["options"] = list(question.get("options") or [])
+    return payload
+
+
+async def _miniapp_session(user: dict[str, Any]) -> dict[str, Any]:
+    await bot_module.init_db_pg()
+    await bot_module.ensure_telegram_user(user["user_id"], user.get("username"))
+    status = await bot_module.get_unlock_status(user["user_id"])
+    base = {
+        "ok": True,
+        "user": {"username": user.get("username"),
+                 "first_name": user.get("first_name")},
+        "unlocked": bool(status["is_unlocked"]),
+        "unlock_until": (status["unlock_expires_at"].isoformat()
+                         if status["is_unlocked"] else None),
+        "remaining_seconds": int(status["remaining"].total_seconds()),
+    }
+    if status["is_unlocked"]:
+        return base
+    question = await bot_module.get_quiz_state(user["user_id"])
+    if question is None:
+        question = await bot_module.issue_quiz_question(
+            user["user_id"], user.get("username"))
+    base["quiz"] = _quiz_payload(question)
+    return base
+
+
+async def _web_session(email: str) -> dict[str, Any]:
+    status = await bot_module.ensure_web_user(email)
+    base = {
+        "ok": True,
+        "user": {"email": email},
+        "unlocked": bool(status["is_unlocked"]),
+        "unlock_until": (status["unlock_until"].isoformat()
+                         if status["is_unlocked"] else None),
+        "remaining_seconds": int(status["remaining"].total_seconds()),
+    }
+    if status["is_unlocked"]:
+        return base
+    question = await bot_module.get_web_quiz_state(email)
+    if question is None:
+        question = await bot_module.issue_web_quiz_question(email)
+    base["quiz"] = _quiz_payload(question)
+    return base
+
+
+async def _miniapp_quiz_open(user: dict[str, Any]) -> dict[str, Any]:
+    state = await bot_module.get_quiz_state(user["user_id"])
+    if state is None:
+        return {"ok": False, "error": "no_question"}
+    if not await bot_module.has_verified_shopee_click(
+            user["user_id"], state["link_url"], state["shown_at"]):
+        return {"ok": True, "verified": False}
+    await bot_module.mark_quiz_link_opened(
+        user["user_id"], link_url=state["link_url"], shown_at=state["shown_at"])
+    state = await bot_module.get_quiz_state(user["user_id"])
+    return {"ok": True, "verified": True, "quiz": _quiz_payload(state)}
+
+
+async def _web_quiz_open(email: str) -> dict[str, Any]:
+    state = await bot_module.get_web_quiz_state(email)
+    if state is None:
+        return {"ok": False, "error": "no_question"}
+    if not await bot_module.has_verified_web_shopee_click(
+            email, state["link_url"], state["shown_at"]):
+        return {"ok": True, "verified": False}
+    await bot_module.mark_web_quiz_link_opened(email)
+    state = await bot_module.get_web_quiz_state(email)
+    return {"ok": True, "verified": True, "quiz": _quiz_payload(state)}
+
+
+async def _miniapp_quiz_answer(user: dict[str, Any], answer: str) -> dict[str, Any]:
+    result = await bot_module.answer_quiz(
+        user["user_id"], user.get("username"), answer,
+        unlock_hours=bot_module.MINI_APP_UNLOCK_HOURS)
+    if result["status"] == "correct":
+        return {"ok": True, "status": "correct", "unlocked": True,
+                "unlock_until": result["expires_at"].isoformat()}
+    if result["status"] == "wrong":
+        return {"ok": True, "status": "wrong", "unlocked": False,
+                "quiz": _quiz_payload(result["question"])}
+    return {"ok": False, "error": result["status"]}
+
+
+async def _web_quiz_answer(email: str, answer: str) -> dict[str, Any]:
+    result = await bot_module.answer_web_quiz(email, answer)
+    if result["status"] == "correct":
+        return {"ok": True, "status": "correct", "unlocked": True,
+                "unlock_until": result["expires_at"].isoformat()}
+    if result["status"] == "wrong":
+        return {"ok": True, "status": "wrong", "unlocked": False,
+                "quiz": _quiz_payload(result["question"])}
+    return {"ok": False, "error": result["status"]}
+
+
+
 class handler(BaseHTTPRequestHandler):
     """Handler Vercel Python runtime (BaseHTTPRequestHandler)."""
 
@@ -1406,7 +1662,11 @@ class handler(BaseHTTPRequestHandler):
             self._send_redirect("/admin/login")
             return
         try:
-            top_repos = _run(_fetch_top_repos())
+            stats = _run(_fetch_admin_stats())
+            top_repos = {"all": stats["top"], "week": stats["top_week"],
+                         "total_clicks": stats["total_clicks"],
+                         "clicks_7d": stats["clicks_7d"],
+                         "source_split": stats["source_split"]}
         except Exception:  # noqa: BLE001 - ranking gagal != halaman admin mati
             bot_module.logger.exception("Gagal memuat ranking repo admin")
             top_repos = None
@@ -1482,6 +1742,10 @@ class handler(BaseHTTPRequestHandler):
         send_id = data.get("send_id")
         message = data.get("message")
         parse_mode = data.get("parse_mode", "HTML")
+        target = data.get("target") or "telegram"
+        if target not in ("telegram", "web", "all"):
+            self._send_json(400, {"ok": False, "error": "invalid target"})
+            return
         if (
             not isinstance(send_id, str)
             or not send_id
@@ -1513,7 +1777,7 @@ class handler(BaseHTTPRequestHandler):
             return
         try:
             result = _run_cancellable(
-                _broadcast_send(send_id, message, parse_mode, photo=photo)
+                _broadcast_send(send_id, message, parse_mode, photo=photo, target=target)
             )
         except Exception:  # noqa: BLE001 - DB/Telegram down = fail closed
             bot_module.logger.exception("Gagal broadcast admin")
@@ -1538,6 +1802,9 @@ class handler(BaseHTTPRequestHandler):
         LANJUTKAN tanpa duplikat ke penerima awal.
         """
         fields, files = _parse_multipart_form(raw, content_type)
+        target = (fields.get("target") or "telegram").strip()
+        if target not in ("telegram", "web", "all"):
+            target = "telegram"
         message = fields.get("message") or ""
         photo_url = (fields.get("photo_url") or "").strip()
         send_id = (fields.get("send_id") or "").strip()
@@ -1621,7 +1888,7 @@ class handler(BaseHTTPRequestHandler):
         resume_photo_url = photo_url if isinstance(photo, str) else ""
         try:
             result = _run_cancellable(
-                _broadcast_send(send_id, message, "HTML", photo=photo)
+                _broadcast_send(send_id, message, "HTML", photo=photo, target=target)
             )
         except TimeoutError:
             # Sebagian sudah terkirim; ambil progres tersimpan dari klaim
@@ -1632,7 +1899,7 @@ class handler(BaseHTTPRequestHandler):
             )
             try:
                 result = _run(
-                    _broadcast_send(send_id, message, "HTML", photo=photo)
+                    _broadcast_send(send_id, message, "HTML", photo=photo, target=target)
                 )
             except Exception:  # noqa: BLE001 - DB down = fail closed
                 bot_module.logger.exception(
@@ -1667,6 +1934,147 @@ class handler(BaseHTTPRequestHandler):
                 had_photo_upload=resume_photo_upload,
             ),
         )
+
+
+    def _json_body(self, raw: bytes) -> dict[str, Any] | None:
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _handle_miniapp(self, action: str, raw: bytes) -> None:
+        """POST /miniapp/session|quiz-open|quiz-answer {init_data, answer?}.
+
+        Identitas HANYA dari initData tervalidasi HMAC; ID dari client
+        tidak pernah dipercaya.
+        """
+        data = self._json_body(raw)
+        if data is None:
+            self._send_json(400, {"ok": False, "error": "invalid json"})
+            return
+        user = bot_module.validate_telegram_init_data(
+            str(data.get("init_data") or ""))
+        if user is None:
+            self._send_json(401, {"ok": False, "error": "invalid init_data"})
+            return
+        try:
+            if action == "session":
+                payload = _run(_miniapp_session(user))
+            elif action == "quiz-open":
+                payload = _run(_miniapp_quiz_open(user))
+            elif action == "quiz-answer":
+                answer = data.get("answer")
+                if not isinstance(answer, str) or not answer.strip():
+                    self._send_json(400, {"ok": False, "error": "invalid answer"})
+                    return
+                payload = _run(_miniapp_quiz_answer(user, answer))
+            else:
+                self._send_json(404, {"ok": False, "error": "not found"})
+                return
+        except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
+            bot_module.logger.exception("Gagal endpoint Mini App %s", action)
+            self._send_json(500, {"ok": False, "error": "internal error"})
+            return
+        self._send_json(200 if payload.get("ok") else 409, payload)
+
+    def _handle_web(self, action: str, raw: bytes) -> None:
+        """POST /web/session|quiz-open|quiz-answer {email, answer?}.
+
+        Identitas email dari form login (Privy asli menunggu App ID Sky);
+        state unlock/kuis tetap ditulis ke DB Neon (web_users dst).
+        """
+        data = self._json_body(raw)
+        if data is None:
+            self._send_json(400, {"ok": False, "error": "invalid json"})
+            return
+        email = bot_module.normalize_email(str(data.get("email") or ""))
+        if email is None:
+            self._send_json(400, {"ok": False, "error": "invalid email"})
+            return
+        try:
+            if action == "session":
+                payload = _run(_web_session(email))
+            elif action == "quiz-open":
+                payload = _run(_web_quiz_open(email))
+            elif action == "quiz-answer":
+                answer = data.get("answer")
+                if not isinstance(answer, str) or not answer.strip():
+                    self._send_json(400, {"ok": False, "error": "invalid answer"})
+                    return
+                payload = _run(_web_quiz_answer(email, answer))
+            else:
+                self._send_json(404, {"ok": False, "error": "not found"})
+                return
+        except Exception:  # noqa: BLE001
+            bot_module.logger.exception("Gagal endpoint web %s", action)
+            self._send_json(500, {"ok": False, "error": "internal error"})
+            return
+        self._send_json(200 if payload.get("ok") else 409, payload)
+
+    def _handle_admin_api(self, action: str, raw: bytes, method: str) -> None:
+        """GET /admin/api/members|stats, POST /admin/api/broadcast.
+
+        Wajib cookie sesi admin yang sama dengan /admin/member.
+        """
+        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+            self._send_json(401, {"ok": False, "error": "unauthorized"})
+            return
+        try:
+            if method == "GET" and action == "members":
+                members = _run(_fetch_admin_members())
+                now = datetime.now(timezone.utc)
+                self._send_json(200, {
+                    "ok": True,
+                    "summary": _members_summary(members),
+                    "members": [{
+                        "source": m["source"],
+                        "identity": (m["email"] if m["source"] == "web"
+                                     else ("@" + m["username"] if m["username"]
+                                           else "Tanpa username")),
+                        "user_id": m["user_id"],
+                        "email": m["email"],
+                        "active": bool(m["unlock_expires_at"]
+                                       and m["unlock_expires_at"] > now),
+                        "unlock_until": (m["unlock_expires_at"].isoformat()
+                                         if m["unlock_expires_at"] else None),
+                        "last_active_at": (m["last_active_at"].isoformat()
+                                           if m["last_active_at"] else None),
+                    } for m in members],
+                })
+                return
+            if method == "GET" and action == "stats":
+                stats = _run(_fetch_admin_stats())
+                self._send_json(200, {"ok": True, **stats})
+                return
+            if method == "POST" and action == "broadcast":
+                data = self._json_body(raw)
+                if data is None:
+                    self._send_json(400, {"ok": False, "error": "invalid json"})
+                    return
+                message = data.get("message")
+                target = data.get("target") or "telegram"
+                send_id = data.get("send_id") or f"admin-web-{uuid.uuid4().hex}"
+                if (not isinstance(message, str) or not message.strip()
+                        or len(message) > bot_module.TELEGRAM_MAX_MESSAGE_LEN
+                        or target not in ("telegram", "web", "all")
+                        or not isinstance(send_id, str)
+                        or len(send_id) > _BROADCAST_MAX_SEND_ID_LEN):
+                    self._send_json(400, {"ok": False, "error": "invalid broadcast"})
+                    return
+                result = _run_cancellable(
+                    _broadcast_send(send_id, message, "HTML", target=target))
+                self._send_json(200, result)
+                return
+        except TimeoutError:
+            self._send_json(202, {"ok": True, "status": "sending",
+                                  "note": "Broadcast masih berjalan, cek lagi."})
+            return
+        except Exception:  # noqa: BLE001
+            bot_module.logger.exception("Gagal admin API %s", action)
+            self._send_json(500, {"ok": False, "error": "internal error"})
+            return
+        self._send_json(404, {"ok": False, "error": "not found"})
 
     def _handle_shopee_go(self, query: str, path: str = "") -> None:
         """Redirect pendek /shopee-link<N>/<kode> (dan fallback HMAC lama).
@@ -1706,8 +2114,25 @@ class handler(BaseHTTPRequestHandler):
             ):
                 self._send_html(404, "not found", {"Cache-Control": "no-store"})
                 return
-            user_id = int(state["user_id"])
             link_url = state["link_url"]
+            if state.get("kind") == "web":
+                try:
+                    _run(bot_module.record_web_shopee_click(
+                        state["email"], link_url))
+                except Exception:  # noqa: BLE001
+                    bot_module.logger.exception(
+                        "Gagal mencatat klik redirect Shopee web")
+                    self._send_html(500, "coba lagi",
+                                    {"Cache-Control": "no-store"})
+                    return
+                self.send_response(302)
+                self.send_header("Location", link_url)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            user_id = int(state["user_id"])
         else:
             # --- Jalur HMAC lama (tombol di pesan lama) ---
             if any(len(params.get(key, [])) != 1 for key in ("u", "b", "s")):
@@ -1769,6 +2194,7 @@ class handler(BaseHTTPRequestHandler):
                 _run(bot_module.record_repo_event(
                     item["name"], "click", method="v2",
                     fingerprint=_repo_click_fingerprint(self._client_ip(), user_agent),
+                    source=(params.get("src") or [None])[0],
                 ))
             except Exception:  # noqa: BLE001 - gagal mencatat != link mati
                 bot_module.logger.exception("Gagal mencatat klik repo %s", item["name"])
@@ -1782,6 +2208,20 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
+        get_params = parse_qs(split.query, keep_blank_values=True)
+        if path.startswith("/admin/api/") or (
+            path == "/api/index.py" and "admin_api" in get_params
+        ):
+            action = (path.rsplit("/", 1)[-1] if path.startswith("/admin/api/")
+                      else get_params["admin_api"][0])
+            self._handle_admin_api(action, b"", "GET")
+            return
+        if path.startswith(("/miniapp/", "/web/")) or (
+            path == "/api/index.py"
+            and ("miniapp" in get_params or "web" in get_params)
+        ):
+            self._send_json(405, {"ok": False, "error": "method not allowed"})
+            return
         if path.startswith("/shopee-link") or path == "/go" or (
             path == "/api/index.py" and "go" in parse_qs(split.query, keep_blank_values=True)
         ):
@@ -1843,6 +2283,28 @@ class handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length > 0 else b""
         split = urlsplit(self.path)
         path = self._route_path(self.path)
+        post_params = parse_qs(split.query, keep_blank_values=True)
+        if path.startswith("/miniapp/") or (
+            path == "/api/index.py" and "miniapp" in post_params
+        ):
+            action = (path.rsplit("/", 1)[-1] if path.startswith("/miniapp/")
+                      else post_params["miniapp"][0])
+            self._handle_miniapp(action, raw)
+            return
+        if path.startswith("/web/") or (
+            path == "/api/index.py" and "web" in post_params
+        ):
+            action = (path.rsplit("/", 1)[-1] if path.startswith("/web/")
+                      else post_params["web"][0])
+            self._handle_web(action, raw)
+            return
+        if path.startswith("/admin/api/") or (
+            path == "/api/index.py" and "admin_api" in post_params
+        ):
+            action = (path.rsplit("/", 1)[-1] if path.startswith("/admin/api/")
+                      else post_params["admin_api"][0])
+            self._handle_admin_api(action, raw, "POST")
+            return
 
         # Broadcast admin: hanya POST ke /admin/<token>/broadcast, dicek
         # SEBELUM login admin (rute ini juga membawa token di path/query).

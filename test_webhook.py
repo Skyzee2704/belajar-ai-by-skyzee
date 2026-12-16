@@ -1960,7 +1960,7 @@ class WebhookTest(unittest.TestCase):
                         status, headers, body = self._req_raw("GET", path)
                 record.assert_awaited_once_with(
                     "penthera", "click", method="v2",
-                    fingerprint=webhook._repo_click_fingerprint("127.0.0.1", ""),
+                    fingerprint=webhook._repo_click_fingerprint("127.0.0.1", ""), source=None,
                 )
                 self.assertEqual(status, 302)
                 self.assertEqual(headers.get("location"), "https://github.com/danoszz/penthera")
@@ -2658,7 +2658,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("drive.google.com", drive)
         self.assertEqual(
             bot.skill_redirect_url("Claude-BugHunter"),
-            "https://sky-belajar-ai-bot.vercel.app/r/Claude-BugHunter",
+            "https://sky-belajar-ai-bot.vercel.app/r/Claude-BugHunter?src=bot",
         )
         self.assertIsNotNone(bot.find_repo_by_name("penthera"))
         self.assertIsNotNone(bot.find_repo_by_name("PENTHERA"))
@@ -2801,6 +2801,134 @@ class LifecycleAndTimingTest(unittest.IsolatedAsyncioTestCase):
             start_ms = (time.perf_counter() - t) * 1000
         self.assertLess(category_ms, 500)
         self.assertLess(start_ms, 500)
+
+
+def _make_init_data(user_id: int, auth_date: int, token: str,
+                    username: str = "miniappuser") -> str:
+    """Bangun initData bertanda tangan benar untuk tes (token dari env)."""
+    import hmac as _hmac
+    fields = {
+        "auth_date": str(auth_date),
+        "query_id": "test-query-id",
+        "user": json.dumps(
+            {"id": user_id, "first_name": "Mini", "username": username},
+            separators=(",", ":")),
+    }
+    check = "\n".join(f"{k}={fields[k]}" for k in sorted(fields))
+    secret = _hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    fields["hash"] = _hmac.new(
+        secret, check.encode(), hashlib.sha256).hexdigest()
+    return urlencode(fields)
+
+
+class InitDataValidationTest(unittest.TestCase):
+    TOKEN = "123456:test-token-for-init-data"
+
+    def test_valid_init_data_accepted(self):
+        now = int(time.time())
+        data = _make_init_data(424242, now, self.TOKEN)
+        user = bot.validate_telegram_init_data(data, self.TOKEN)
+        self.assertIsNotNone(user)
+        self.assertEqual(user["user_id"], 424242)
+        self.assertEqual(user["username"], "miniappuser")
+
+    def test_tampered_init_data_rejected(self):
+        now = int(time.time())
+        data = _make_init_data(424242, now, self.TOKEN)
+        tampered = data.replace("424242", "999999")
+        self.assertIsNone(bot.validate_telegram_init_data(tampered, self.TOKEN))
+        self.assertIsNone(bot.validate_telegram_init_data(data, "wrong-token"))
+        self.assertIsNone(bot.validate_telegram_init_data("", self.TOKEN))
+        self.assertIsNone(bot.validate_telegram_init_data("hash=abc", self.TOKEN))
+
+    def test_stale_init_data_rejected(self):
+        stale = int(time.time()) - bot.INIT_DATA_MAX_AGE_SECONDS - 60
+        data = _make_init_data(424242, stale, self.TOKEN)
+        self.assertIsNone(bot.validate_telegram_init_data(data, self.TOKEN))
+
+
+class MiniAppWebEndpointTest(unittest.TestCase):
+    MUSER = 987654323
+    EMAIL = "endpoint-web-test@example.com"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), webhook.handler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        webhook._run(_cleanup_user(cls.MUSER))
+
+        async def cleanup_web():
+            pool = await bot.get_pool()
+            async with pool.acquire() as conn:
+                for table in ("web_quiz_state", "web_quiz_answers",
+                              "web_shopee_clicks", "web_users"):
+                    await conn.execute(
+                        f"DELETE FROM {table} WHERE email = $1", cls.EMAIL)
+        webhook._run(cleanup_web())
+
+    def _post(self, path, body):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
+        conn.request("POST", path, body=json.dumps(body),
+                     headers={"Content-Type": "application/json"})
+        resp = conn.getresponse()
+        data = resp.read()
+        conn.close()
+        return resp.status, json.loads(data.decode("utf-8")) if data else {}
+
+    def _get(self, path):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
+        conn.request("GET", path)
+        resp = conn.getresponse()
+        data = resp.read()
+        conn.close()
+        return resp.status, json.loads(data.decode("utf-8")) if data else {}
+
+    def test_miniapp_session_rejects_invalid_init_data(self):
+        status, data = self._post("/miniapp/session", {"init_data": "hash=abc"})
+        self.assertEqual(status, 401)
+        self.assertFalse(data["ok"])
+        status, _ = self._post("/miniapp/session", {})
+        self.assertEqual(status, 401)
+
+    def test_miniapp_session_locked_then_unlocked_from_db(self):
+        token = bot.TELEGRAM_BOT_TOKEN
+        self.assertTrue(token, "TELEGRAM_BOT_TOKEN kosong di .env.local")
+        init_data = _make_init_data(self.MUSER, int(time.time()), token)
+        status, data = self._post("/miniapp/session", {"init_data": init_data})
+        self.assertEqual(status, 200)
+        self.assertFalse(data["unlocked"])
+        self.assertIn("go_url", data["quiz"])
+        self.assertNotIn("brand", data["quiz"])
+        # Unlock ditulis ke DB (seperti jawaban benar), session berikutnya
+        # harus langsung terbuka tanpa kuis lagi.
+        webhook._run(bot.record_unlock_click(
+            self.MUSER, "miniappuser", hours=bot.MINI_APP_UNLOCK_HOURS))
+        status, data = self._post("/miniapp/session", {"init_data": init_data})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["unlocked"])
+        self.assertGreater(data["remaining_seconds"], 11 * 3600)
+
+    def test_web_session_locked_creates_web_user(self):
+        status, data = self._post("/web/session", {"email": self.EMAIL})
+        self.assertEqual(status, 200)
+        self.assertFalse(data["unlocked"])
+        self.assertIn("go_url", data["quiz"])
+        status, _ = self._post("/web/session", {"email": "bukan-email"})
+        self.assertEqual(status, 400)
+
+    def test_admin_api_requires_session(self):
+        status, data = self._get("/admin/api/members")
+        self.assertEqual(status, 401)
+        self.assertFalse(data["ok"])
+        status, _ = self._get("/admin/api/stats")
+        self.assertEqual(status, 401)
 
 
 if __name__ == "__main__":

@@ -789,5 +789,106 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(remaining, timedelta(hours=1, minutes=1))
 
 
+class PgMiniAppWebTest(unittest.IsolatedAsyncioTestCase):
+    """Mini App + web email: unlock/kuis di DB yang sama (16 Des 2026)."""
+
+    EMAIL = "miniapp-web-test@example.com"
+    MUSER = 987654322
+
+    async def asyncSetUp(self):
+        await bot.init_db_pg()
+        await self._cleanup()
+
+    async def asyncTearDown(self):
+        await self._cleanup()
+        await bot.close_pool()
+
+    async def _cleanup(self):
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            for table in ("quiz_state", "quiz_answers", "click_logs",
+                          "shopee_clicks", "users"):
+                await conn.execute(
+                    f"DELETE FROM {table} WHERE user_id = $1", self.MUSER)
+            for table in ("web_quiz_state", "web_quiz_answers",
+                          "web_shopee_clicks", "web_users"):
+                await conn.execute(
+                    f"DELETE FROM {table} WHERE email = $1", self.EMAIL)
+            await conn.execute(
+                "DELETE FROM repo_events WHERE repo_name = $1",
+                "test-source-click")
+
+    async def test_miniapp_correct_unlocks_12h_in_users(self):
+        await bot.ensure_telegram_user(self.MUSER, "miniappuser")
+        status = await bot.get_unlock_status(self.MUSER)
+        self.assertFalse(status["is_unlocked"])
+        question = await bot.issue_quiz_question(self.MUSER, "miniappuser")
+        await _open_quiz(self.MUSER)
+        res = await bot.answer_quiz(
+            self.MUSER, "miniappuser", question["brand"],
+            unlock_hours=bot.MINI_APP_UNLOCK_HOURS)
+        self.assertEqual(res["status"], "correct")
+        status = await bot.get_unlock_status(self.MUSER)
+        self.assertTrue(status["is_unlocked"])
+        self.assertGreater(status["remaining"], timedelta(hours=11))
+        self.assertLessEqual(status["remaining"], timedelta(hours=12, minutes=1))
+
+    async def test_miniapp_wrong_rotates_to_different_link(self):
+        question = await bot.issue_quiz_question(self.MUSER, "miniappuser")
+        await _open_quiz(self.MUSER)
+        res = await bot.answer_quiz(
+            self.MUSER, "miniappuser", _wrong_brand(question["brand"]),
+            unlock_hours=bot.MINI_APP_UNLOCK_HOURS)
+        self.assertEqual(res["status"], "wrong")
+        self.assertNotEqual(res["question"]["link_url"], question["link_url"])
+        self.assertFalse(res["question"]["link_opened"])
+        status = await bot.get_unlock_status(self.MUSER)
+        self.assertFalse(status["is_unlocked"])
+
+    async def test_web_quiz_correct_unlocks_12h_in_web_users(self):
+        status = await bot.ensure_web_user(self.EMAIL)
+        self.assertFalse(status["is_unlocked"])
+        question = await bot.issue_web_quiz_question(self.EMAIL)
+        # Belum klik terverifikasi: jawaban tidak dinilai.
+        res = await bot.answer_web_quiz(self.EMAIL, question["brand"])
+        self.assertEqual(res["status"], "not_opened")
+        await bot.record_web_shopee_click(self.EMAIL, question["link_url"])
+        self.assertTrue(await bot.has_verified_web_shopee_click(
+            self.EMAIL, question["link_url"], question["shown_at"]))
+        self.assertTrue(await bot.mark_web_quiz_link_opened(self.EMAIL))
+        res = await bot.answer_web_quiz(self.EMAIL, question["brand"])
+        self.assertEqual(res["status"], "correct")
+        status = await bot.get_web_unlock_status(self.EMAIL)
+        self.assertTrue(status["is_unlocked"])
+        self.assertGreater(status["remaining"], timedelta(hours=11))
+        self.assertLessEqual(status["remaining"], timedelta(hours=12, minutes=1))
+
+    async def test_web_wrong_rotates_and_stays_locked(self):
+        await bot.ensure_web_user(self.EMAIL)
+        question = await bot.issue_web_quiz_question(self.EMAIL)
+        await bot.record_web_shopee_click(self.EMAIL, question["link_url"])
+        await bot.mark_web_quiz_link_opened(self.EMAIL)
+        res = await bot.answer_web_quiz(
+            self.EMAIL, _wrong_brand(question["brand"]))
+        self.assertEqual(res["status"], "wrong")
+        self.assertNotEqual(res["question"]["link_url"], question["link_url"])
+        status = await bot.get_web_unlock_status(self.EMAIL)
+        self.assertFalse(status["is_unlocked"])
+
+    async def test_repo_event_source_recorded(self):
+        await bot.record_repo_event(
+            "test-source-click", "click", method="v2",
+            fingerprint="test-fingerprint-source", source="miniapp")
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            source = await conn.fetchval(
+                "SELECT source FROM repo_events WHERE repo_name = $1",
+                "test-source-click")
+            await conn.execute(
+                "DELETE FROM repo_click_dedup WHERE repo_name = $1",
+                "test-source-click")
+        self.assertEqual(source, "miniapp")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

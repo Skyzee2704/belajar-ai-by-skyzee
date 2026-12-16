@@ -72,6 +72,8 @@ const COPY = {
     repoCredit: 'Sumber: {author}. Isi repo tersedia di tautan aslinya.',
     tutorialBadge: 'Catatan belajar', tutorialLabel: 'Baca tutorial',
     previewModes: 'Mode preview', webMode: 'Web email', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
+    checking: 'Mengecek akses kamu di server...',
+    serverError: 'Server belum bisa dihubungi. Coba lagi sebentar ya.',
   },
   en: {
     pageTitle: 'Belajar AI | Skills, repos, and tutorials',
@@ -132,6 +134,8 @@ const COPY = {
     repoCredit: 'Source: {author}. Repo content is available at the original link.',
     tutorialBadge: 'Learning notes', tutorialLabel: 'Read tutorial',
     previewModes: 'Preview mode', webMode: 'Email web', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
+    checking: 'Checking your access on the server...',
+    serverError: 'The server could not be reached. Please try again shortly.',
   },
 };
 
@@ -231,6 +235,10 @@ export default function Page() {
   const [picked, setPicked] = useState('');
   const [quizAlert, setQuizAlert] = useState(null);
   const [unlockUntil, setUnlockUntil] = useState(0);
+  const [serverMode, setServerMode] = useState(null); // 'miniapp' | 'web' | null (mock preview)
+  const [goUrl, setGoUrl] = useState('');
+  const [tgUser, setTgUser] = useState('');
+  const initDataRef = useRef('');
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState('');
   const [catName, setCatName] = useState('');
@@ -260,7 +268,22 @@ export default function Page() {
       if (saved === 'en' || saved === 'id') setLang(saved);
     } catch {}
     const params = new URLSearchParams(window.location.search);
-    if (params.get('admin') === '1') {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const initData = tg && tg.initData ? tg.initData : '';
+    if (initData) {
+      // Mini App asli: identitas + unlock dari server (DB bot), bukan lokal.
+      try { tg.ready(); tg.expand(); } catch {}
+      initDataRef.current = initData;
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u) setTgUser(u.username ? '@' + u.username : (u.first_name || ''));
+      setMode('telegram');
+      setServerMode('miniapp');
+      setView('gate');
+      setGateAlert({ kind: 'info', key: 'checking' });
+      apiPost('/miniapp/session', { init_data: initData })
+        .then((payload) => applySession(payload))
+        .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
+    } else if (params.get('admin') === '1') {
       setView('admin-login');
     } else if (params.get('tg') === '1') {
       setMode('telegram');
@@ -269,6 +292,28 @@ export default function Page() {
         setView('catalog');
       } else {
         setView('gate');
+        // Script Telegram bisa telat termuat: poll initData sebentar,
+        // kalau muncul beralih ke sesi server asli (bukan mock preview).
+        let tries = 0;
+        const poll = setInterval(() => {
+          tries += 1;
+          const tgNow = window.Telegram && window.Telegram.WebApp;
+          const dataNow = tgNow && tgNow.initData ? tgNow.initData : '';
+          if (dataNow) {
+            clearInterval(poll);
+            try { tgNow.ready(); tgNow.expand(); } catch {}
+            initDataRef.current = dataNow;
+            const u = tgNow.initDataUnsafe && tgNow.initDataUnsafe.user;
+            if (u) setTgUser(u.username ? '@' + u.username : (u.first_name || ''));
+            setServerMode('miniapp');
+            setGateAlert({ kind: 'info', key: 'checking' });
+            apiPost('/miniapp/session', { init_data: dataNow })
+              .then((payload) => applySession(payload))
+              .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
+          } else if (tries >= 30) {
+            clearInterval(poll);
+          }
+        }, 100);
       }
     }
   }, []);
@@ -285,7 +330,11 @@ export default function Page() {
 
   useEffect(() => {
     if (!unlocked && unlockUntil > 0 && ['catalog', 'category', 'repo', 'tutorial'].includes(view)) {
-      newQuestion((linkIdx + 1) % SHOPEE.length);
+      if (serverMode) {
+        refreshServerSession();
+      } else {
+        newQuestion((linkIdx + 1) % SHOPEE.length);
+      }
       setView('gate');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,6 +389,54 @@ export default function Page() {
     setGateAlert(null);
   }
 
+  async function apiPost(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || !payload || payload.ok !== true) {
+      throw new Error((payload && payload.error) || 'request failed');
+    }
+    return payload;
+  }
+
+  function applyQuiz(quiz) {
+    if (!quiz) return;
+    setGoUrl(quiz.go_url || '');
+    setLinkOpened(!!quiz.link_opened);
+    if (quiz.options) setOptions(quiz.options);
+    setPicked('');
+    setQuizAlert(null);
+  }
+
+  function applySession(payload) {
+    if (payload.unlocked && payload.unlock_until) {
+      setUnlockUntil(Date.parse(payload.unlock_until));
+      setNow(Date.now());
+      setGateAlert(null);
+      go('catalog');
+    } else {
+      setUnlockUntil(0);
+      applyQuiz(payload.quiz);
+      setGateAlert(null);
+      go('gate');
+    }
+  }
+
+  function refreshServerSession() {
+    if (serverMode === 'miniapp') {
+      apiPost('/miniapp/session', { init_data: initDataRef.current })
+        .then(applySession)
+        .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
+    } else if (serverMode === 'web') {
+      apiPost('/web/session', { email })
+        .then(applySession)
+        .catch(() => setGateAlert({ kind: 'bad', key: 'serverError' }));
+    }
+  }
+
   function submitLogin(e) {
     e.preventDefault();
     const value = email.trim();
@@ -384,18 +481,42 @@ export default function Page() {
     }
   }
 
-  function submitOtp(e) {
+  async function submitOtp(e) {
     e.preventDefault();
     if (otp.some((d) => !d)) {
       setOtpAlert({ kind: 'bad', key: 'otpMissing' });
       return;
     }
     setOtpAlert(null);
-    newQuestion(0);
-    go('gate');
+    try {
+      // State web di DB (web_users): sudah unlock langsung katalog.
+      const payload = await apiPost('/web/session', { email });
+      setServerMode('web');
+      applySession(payload);
+    } catch {
+      setOtpAlert({ kind: 'bad', key: 'serverError' });
+    }
   }
 
-  function confirmGate() {
+  async function confirmGate() {
+    if (serverMode) {
+      try {
+        const payload = serverMode === 'miniapp'
+          ? await apiPost('/miniapp/quiz-open', { init_data: initDataRef.current })
+          : await apiPost('/web/quiz-open', { email });
+        if (!payload.verified) {
+          setLinkOpened(false);
+          setGateAlert({ kind: 'bad', key: 'openFirst' });
+          return;
+        }
+        applyQuiz(payload.quiz);
+        setGateAlert(null);
+        go('quiz');
+      } catch {
+        setGateAlert({ kind: 'bad', key: 'serverError' });
+      }
+      return;
+    }
     if (!linkOpened) {
       setGateAlert({ kind: 'bad', key: 'openFirst' });
       return;
@@ -411,9 +532,33 @@ export default function Page() {
     go('quiz');
   }
 
-  function answer(brand) {
+  async function answer(brand) {
     if (picked) return;
     setPicked(brand);
+    if (serverMode) {
+      try {
+        const payload = serverMode === 'miniapp'
+          ? await apiPost('/miniapp/quiz-answer', { init_data: initDataRef.current, answer: brand })
+          : await apiPost('/web/quiz-answer', { email, answer: brand });
+        if (payload.status === 'correct') {
+          setQuizAlert({ kind: 'ok', key: 'correct' });
+          setUnlockUntil(Date.parse(payload.unlock_until));
+          setNow(Date.now());
+          later(() => go('catalog'), 750);
+        } else {
+          setQuizAlert({ kind: 'bad', key: 'wrong' });
+          later(() => {
+            applyQuiz(payload.quiz);
+            setGateAlert({ kind: 'info', key: 'newQuestion' });
+            go('gate');
+          }, 1500);
+        }
+      } catch {
+        setPicked('');
+        setQuizAlert({ kind: 'bad', key: 'serverError' });
+      }
+      return;
+    }
     if (brand === SHOPEE[linkIdx].brand) {
       setQuizAlert({ kind: 'ok', key: 'correct' });
       setUnlockUntil(Date.now() + 12 * 3600 * 1000);
@@ -781,7 +926,7 @@ export default function Page() {
               <div className="card gate-box">
                 <div className="badge-line">
                   <Icon name={mode === 'telegram' ? 'send' : 'check'} className="sm" />
-                  <span>{mode === 'telegram' ? tr('telegramAccount', { user: '@SkyzeeReal' }) : tr('signedIn', { email })}</span>
+                  <span>{mode === 'telegram' ? tr('telegramAccount', { user: tgUser || '@SkyzeeReal' }) : tr('signedIn', { email })}</span>
                 </div>
                 <div className={`gate-step${linkOpened ? ' done' : ''}`}>
                   <div className="num">1</div>
@@ -791,7 +936,7 @@ export default function Page() {
                     <a
                       id="shopeeBtn"
                       className="btn"
-                      href={SHOPEE[linkIdx].url}
+                      href={serverMode && goUrl ? goUrl : SHOPEE[linkIdx].url}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => {
@@ -838,7 +983,7 @@ export default function Page() {
                       key={brand}
                       type="button"
                       data-brand={brand}
-                      className={`opt${picked === brand ? (brand === SHOPEE[linkIdx].brand ? ' right' : ' wrong') : ''}`}
+                      className={`opt${picked === brand ? ((serverMode ? quizAlert && quizAlert.kind === 'ok' : brand === SHOPEE[linkIdx].brand) ? ' right' : ' wrong') : ''}`}
                       disabled={!!picked}
                       onClick={() => answer(brand)}
                     >
@@ -867,7 +1012,7 @@ export default function Page() {
                       <h3>{t.accessOpen}</h3>
                       <p>
                         {mode === 'telegram'
-                          ? tr('statusTelegram', { user: '@SkyzeeReal', time: fmtWITA(unlockUntil) })
+                          ? tr('statusTelegram', { user: tgUser || '@SkyzeeReal', time: fmtWITA(unlockUntil) })
                           : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
                       </p>
                     </div>
@@ -991,7 +1136,7 @@ export default function Page() {
                     </div>
                   </>
                 )}
-                <a className="btn" href={repoSel.repo.url} target="_blank" rel="noopener noreferrer">
+                <a className="btn" href={`/r/${encodeURIComponent(repoSel.repo.name)}?src=${mode === 'telegram' ? 'miniapp' : 'web'}`} target="_blank" rel="noopener noreferrer">
                   {tr('openRepo', { host: repoSel.repo.url.includes('drive.google') ? 'Google Drive' : repoSel.repo.url.includes('github.com') ? 'GitHub' : lang === 'id' ? 'sumber asli' : 'original source' })}
                   <Icon name="external" className="arr" />
                 </a>

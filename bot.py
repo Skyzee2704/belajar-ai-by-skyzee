@@ -34,7 +34,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 import asyncpg
 from dotenv import load_dotenv
@@ -288,6 +288,10 @@ def _parse_int_env(name: str, default: int, minimum: int = 1) -> int:
 
 
 UNLOCK_HOURS = _parse_int_env("UNLOCK_HOURS", 1, minimum=1)
+# Durasi akses Mini App + web email (Sky, 16 Des 2026): 12 jam, ditulis
+# ke DB yang sama dengan bot (users untuk Telegram, web_users untuk web).
+MINI_APP_UNLOCK_HOURS = 12
+WEB_UNLOCK_HOURS = 12
 
 DB_PATH = BASE_DIR / "unlocked.db"  # legacy: tidak dipakai lagi (Postgres), dipertahankan agar signature fungsi DB lama tetap kompatibel.
 
@@ -426,6 +430,7 @@ CREATE TABLE IF NOT EXISTS repo_events (
     method TEXT DEFAULT 'v1'
 );
 ALTER TABLE repo_events ADD COLUMN IF NOT EXISTS method TEXT DEFAULT 'v1';
+ALTER TABLE repo_events ADD COLUMN IF NOT EXISTS source TEXT;
 CREATE INDEX IF NOT EXISTS repo_events_ranking
     ON repo_events (repo_name, event_type, created_at);
 CREATE TABLE IF NOT EXISTS repo_click_dedup (
@@ -502,6 +507,37 @@ CREATE TABLE IF NOT EXISTS broadcasts (
                 status TEXT NOT NULL DEFAULT 'sending',
                 failures JSONB NOT NULL DEFAULT '[]'::jsonb
             );
+CREATE TABLE IF NOT EXISTS web_users (
+                email TEXT PRIMARY KEY,
+                unlock_until TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+CREATE TABLE IF NOT EXISTS web_quiz_state (
+                email TEXT PRIMARY KEY,
+                brand TEXT NOT NULL,
+                link_url TEXT NOT NULL,
+                shown_at TIMESTAMPTZ NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                link_opened INTEGER NOT NULL DEFAULT 0,
+                go_code TEXT
+            );
+CREATE TABLE IF NOT EXISTS web_shopee_clicks (
+                email TEXT NOT NULL,
+                link_url TEXT NOT NULL,
+                clicked_at TIMESTAMPTZ NOT NULL
+            );
+CREATE INDEX IF NOT EXISTS web_shopee_clicks_lookup
+            ON web_shopee_clicks (email, link_url, clicked_at);
+CREATE TABLE IF NOT EXISTS web_quiz_answers (
+                id BIGSERIAL PRIMARY KEY,
+                email TEXT NOT NULL,
+                link_url TEXT NOT NULL,
+                brand_shown TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                correct INTEGER NOT NULL,
+                answered_at TIMESTAMPTZ NOT NULL
+            );
             """
         )
         await conn.execute(_REPO_ANALYTICS_SCHEMA)
@@ -520,6 +556,10 @@ CREATE TABLE IF NOT EXISTS broadcasts (
         await conn.execute(
             "ALTER TABLE broadcasts "
             "ADD COLUMN IF NOT EXISTS last_user_id BIGINT NOT NULL DEFAULT 0"
+        )
+        # Target broadcast admin (telegram/web/all, 16 Des 2026).
+        await conn.execute(
+            "ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS target TEXT"
         )
     _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")
@@ -548,6 +588,8 @@ async def record_unlock_click(
     user_id: int,
     username: str | None,
     db_path: Path = DB_PATH,
+    *,
+    hours: int | None = None,
 ) -> tuple[datetime, datetime]:
     """Catat unlock selama UNLOCK_HOURS jam (default 1 jam) setelah user MENJAWAB KUIS DENGAN BENAR.
 
@@ -556,7 +598,7 @@ async def record_unlock_click(
     hanya mencatat unlock ke tabel `click_logs` dan `users`.
     """
     now = _utc_now()
-    expires_at = now + timedelta(hours=UNLOCK_HOURS)
+    expires_at = now + timedelta(hours=hours if hours is not None else UNLOCK_HOURS)
 
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -760,14 +802,31 @@ async def resolve_shopee_go_code(code: str) -> dict[str, Any] | None:
             "ORDER BY shown_at DESC LIMIT 1",
             code,
         )
-    if not row:
+    if row:
+        return {
+            "kind": "telegram",
+            "user_id": int(row["user_id"]),
+            "username": row["username"],
+            "brand": row["brand"],
+            "link_url": row["link_url"],
+            "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
+        }
+    # Soal web email memakai redirect yang sama (go_code unik per soal).
+    async with pool.acquire() as conn:
+        web_row = await conn.fetchrow(
+            "SELECT email, brand, link_url, shown_at "
+            "FROM web_quiz_state WHERE go_code = $1 "
+            "ORDER BY shown_at DESC LIMIT 1",
+            code,
+        )
+    if not web_row:
         return None
     return {
-        "user_id": int(row["user_id"]),
-        "username": row["username"],
-        "brand": row["brand"],
-        "link_url": row["link_url"],
-        "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
+        "kind": "web",
+        "email": web_row["email"],
+        "brand": web_row["brand"],
+        "link_url": web_row["link_url"],
+        "shown_at": _parse_iso_utc(web_row["shown_at"]).isoformat(),
     }
 
 
@@ -789,7 +848,7 @@ def skill_redirect_url(name: str) -> str:
     1 click event lalu 302 ke URL asli entri. Label tautan tetap mengikuti
     host URL asli (GitHub / Google Drive / Link).
     """
-    return f"{APP_BASE_URL}/r/{quote(name, safe='')}"
+    return f"{APP_BASE_URL}/r/{quote(name, safe='')}?src=bot"
 
 
 def find_repo_by_name(name: str) -> dict[str, Any] | None:
@@ -806,6 +865,7 @@ def find_repo_by_name(name: str) -> dict[str, Any] | None:
 async def record_repo_event(
     repo_name: str, event_type: str, user_id: int | None = None,
     *, method: str = "v1", fingerprint: str | None = None,
+    source: str | None = None,
 ) -> bool:
     """Catat 1 event klik repo di tabel repo_events.
 
@@ -850,9 +910,10 @@ async def record_repo_event(
                 if claimed is None:
                     return False
             await conn.execute(
-                "INSERT INTO repo_events (repo_name, event_type, user_id, method) "
-                "VALUES ($1, $2, $3, $4)",
+                "INSERT INTO repo_events (repo_name, event_type, user_id, method, source) "
+                "VALUES ($1, $2, $3, $4, $5)",
                 repo_name, event_type, user_id, method,
+                source if source in ("bot", "miniapp", "web") else None,
             )
     return True
 
@@ -1043,6 +1104,8 @@ async def answer_quiz(
     username: str | None,
     answer: str,
     db_path: Path = DB_PATH,
+    *,
+    unlock_hours: int | None = None,
 ) -> dict[str, Any]:
     """Nilai satu jawaban kuis.
 
@@ -1110,7 +1173,7 @@ async def answer_quiz(
                 )
 
     if is_correct:
-        _, expires_at = await record_unlock_click(user_id, username, db_path)
+        _, expires_at = await record_unlock_click(user_id, username, db_path, hours=unlock_hours)
         logger.info(
             "Kuis BENAR | user_id=%s brand=%s expires_at=%s",
             user_id,
@@ -1139,6 +1202,297 @@ async def answer_quiz(
         "go_code": new_go_code,
     }
     return {"status": "wrong", "question": new_question}
+
+
+
+# ---------------------------------------------------------------------------
+# Mini App + web email — state unlock di DB yang sama (Sky, 16 Des 2026)
+# ---------------------------------------------------------------------------
+
+INIT_DATA_MAX_AGE_SECONDS = 24 * 3600
+
+
+def validate_telegram_init_data(
+    init_data: str,
+    bot_token: str | None = None,
+    *,
+    max_age_seconds: int = INIT_DATA_MAX_AGE_SECONDS,
+    now: datetime | None = None,
+) -> dict[str, Any] | None:
+    """Validasi initData Mini App (HMAC-SHA256, skema resmi Telegram).
+
+    secret = HMAC_SHA256(key="WebAppData", msg=bot_token);
+    hash   = HMAC_SHA256(key=secret, msg=data_check_string) hex,
+    data_check_string = pasangan k=v (selain hash) terurut, dipisah "\\n".
+    auth_date tidak boleh basi (> max_age) atau dari masa depan.
+    Mengembalikan {user_id, username, first_name, auth_date} atau None.
+    User ID HANYA diambil dari initData yang lolos validasi ini.
+    """
+    token = TELEGRAM_BOT_TOKEN if bot_token is None else bot_token
+    if not token or not init_data or len(init_data) > 8192:
+        return None
+    try:
+        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return None
+    fields: dict[str, str] = {}
+    for key, value in pairs:
+        if key in fields:
+            return None
+        fields[key] = value
+    received_hash = fields.pop("hash", "")
+    if not re.fullmatch(r"[0-9a-f]{64}", received_hash or ""):
+        return None
+    data_check_string = "\n".join(f"{k}={fields[k]}" for k in sorted(fields))
+    secret = hmac.new(b"WebAppData", token.encode("utf-8"), hashlib.sha256).digest()
+    expected = hmac.new(
+        secret, data_check_string.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected, received_hash):
+        return None
+    try:
+        auth_date = int(fields.get("auth_date", ""))
+        user = json.loads(fields.get("user", ""))
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(user, dict):
+        return None
+    user_id = user.get("id")
+    if not isinstance(user_id, int) or not 0 < user_id <= 9223372036854775807:
+        return None
+    current = int((now or _utc_now()).timestamp())
+    if auth_date > current + 300 or current - auth_date > max_age_seconds:
+        return None
+    username = user.get("username")
+    first_name = user.get("first_name")
+    return {
+        "user_id": user_id,
+        "username": username if isinstance(username, str) else None,
+        "first_name": first_name if isinstance(first_name, str) else None,
+        "auth_date": auth_date,
+    }
+
+
+async def ensure_telegram_user(user_id: int, username: str | None) -> None:
+    """Pastikan baris users ada (Mini App user baru = terkunci, bukan error).
+
+    Baris baru: unlocked_at = unlock_expires_at = sekarang (sudah habis).
+    Baris lama: hanya username diperbarui, unlock tidak disentuh.
+    """
+    now = _utc_now()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO users (user_id, username, unlocked_at, unlock_expires_at)
+            VALUES ($1, $2, $3, $3)
+            ON CONFLICT(user_id) DO UPDATE SET username = excluded.username
+            """,
+            user_id, username or "", now,
+        )
+
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def normalize_email(raw: str) -> str | None:
+    email = (raw or "").strip().lower()
+    if len(email) > 254 or not _EMAIL_RE.match(email):
+        return None
+    return email
+
+
+async def ensure_web_user(email: str) -> dict[str, Any]:
+    """Buat/perbarui baris web_users, kembalikan status unlock-nya."""
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            INSERT INTO web_users (email) VALUES ($1)
+            ON CONFLICT(email) DO UPDATE SET last_seen_at = now()
+            RETURNING email, unlock_until, created_at, last_seen_at
+            """,
+            email,
+        )
+    return _web_status_from_row(row)
+
+
+def _web_status_from_row(row: Any) -> dict[str, Any]:
+    unlock_until = row["unlock_until"]
+    expires = _parse_iso_utc(unlock_until) if unlock_until else None
+    remaining = (expires - _utc_now()) if expires else timedelta(0)
+    is_unlocked = remaining.total_seconds() > 0
+    return {
+        "email": row["email"],
+        "is_unlocked": is_unlocked,
+        "unlock_until": expires,
+        "remaining": remaining if is_unlocked else timedelta(0),
+    }
+
+
+async def get_web_unlock_status(email: str) -> dict[str, Any]:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT email, unlock_until, created_at, last_seen_at "
+            "FROM web_users WHERE email = $1",
+            email,
+        )
+    if row is None:
+        return {"email": email, "is_unlocked": False,
+                "unlock_until": None, "remaining": timedelta(0)}
+    return _web_status_from_row(row)
+
+
+async def _count_web_quiz_answers(email: str) -> int:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        total = await conn.fetchval(
+            "SELECT COUNT(*) FROM web_quiz_answers WHERE email = $1", email,
+        )
+    return int(total or 0)
+
+
+async def issue_web_quiz_question(email: str) -> dict[str, Any]:
+    """Soal kuis web baru (rotasi round-robin per email, seperti bot)."""
+    total = await _count_web_quiz_answers(email)
+    link = SHOPEE_LINKS[total % len(SHOPEE_LINKS)]
+    now = _utc_now()
+    go_code = _new_go_code()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO web_quiz_state (email, brand, link_url, shown_at, attempts, go_code)
+            VALUES ($1, $2, $3, $4, 0, $5)
+            ON CONFLICT(email) DO UPDATE SET
+                brand = excluded.brand, link_url = excluded.link_url,
+                shown_at = excluded.shown_at, attempts = 0,
+                link_opened = 0, go_code = excluded.go_code
+            """,
+            email, link["brand"], link["url"], now, go_code,
+        )
+    return {"email": email, "brand": link["brand"], "link_url": link["url"],
+            "options": _shuffled_brand_options(), "link_opened": False,
+            "go_code": go_code, "shown_at": now.isoformat()}
+
+
+async def get_web_quiz_state(email: str) -> dict[str, Any] | None:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT email, brand, link_url, shown_at, attempts, link_opened, go_code "
+            "FROM web_quiz_state WHERE email = $1",
+            email,
+        )
+        go_code = row["go_code"] if row else None
+        if row and not go_code:
+            go_code = _new_go_code()
+            await conn.execute(
+                "UPDATE web_quiz_state SET go_code = $1 WHERE email = $2",
+                go_code, email,
+            )
+    if not row:
+        return None
+    return {"email": row["email"], "brand": row["brand"],
+            "link_url": row["link_url"],
+            "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
+            "attempts": int(row["attempts"]),
+            "options": _shuffled_brand_options(),
+            "link_opened": bool(row["link_opened"]), "go_code": go_code}
+
+
+async def record_web_shopee_click(email: str, link_url: str) -> None:
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO web_shopee_clicks (email, link_url, clicked_at) "
+            "VALUES ($1, $2, clock_timestamp())", email, link_url,
+        )
+
+
+async def has_verified_web_shopee_click(
+    email: str, link_url: str, shown_at: str | datetime,
+) -> bool:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        return bool(await conn.fetchval(
+            "SELECT EXISTS (SELECT 1 FROM web_shopee_clicks "
+            "WHERE email = $1 AND link_url = $2 AND clicked_at >= $3)",
+            email, link_url, _parse_iso_utc(shown_at),
+        ))
+
+
+async def mark_web_quiz_link_opened(email: str) -> bool:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "UPDATE web_quiz_state SET link_opened = 1 WHERE email = $1 "
+            "RETURNING email",
+            email,
+        )
+    return row is not None
+
+
+async def answer_web_quiz(email: str, answer: str) -> dict[str, Any]:
+    """Nilai jawaban kuis web. Benar: unlock_until = sekarang + 12 jam di
+    web_users. Salah: soal baru link berbeda, terkunci lagi. Sama seperti bot."""
+    state = await get_web_quiz_state(email)
+    if state is None:
+        return {"status": "no_question"}
+    if not state.get("link_opened"):
+        return {"status": "not_opened"}
+    is_correct = answer.strip() == state["brand"]
+    now = _utc_now()
+    new_link = None if is_correct else _pick_random_different_link(
+        state["link_url"], state["brand"])
+    new_go_code = _new_go_code()
+    expires_at = now + timedelta(hours=WEB_UNLOCK_HOURS)
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                """
+                INSERT INTO web_quiz_answers
+                    (email, link_url, brand_shown, answer, correct, answered_at)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                """,
+                email, state["link_url"], state["brand"], answer.strip(),
+                1 if is_correct else 0, now,
+            )
+            await conn.execute(
+                "DELETE FROM web_quiz_state WHERE email = $1", email)
+            if is_correct:
+                await conn.execute(
+                    """
+                    INSERT INTO web_users (email, unlock_until, last_seen_at)
+                    VALUES ($1, $2, $3)
+                    ON CONFLICT(email) DO UPDATE SET
+                        unlock_until = excluded.unlock_until,
+                        last_seen_at = excluded.last_seen_at
+                    """,
+                    email, expires_at, now,
+                )
+            elif new_link is not None:
+                await conn.execute(
+                    """
+                    INSERT INTO web_quiz_state
+                        (email, brand, link_url, shown_at, attempts, go_code)
+                    VALUES ($1, $2, $3, $4, 0, $5)
+                    """,
+                    email, new_link["brand"], new_link["url"], now, new_go_code,
+                )
+    if is_correct:
+        return {"status": "correct", "expires_at": expires_at}
+    assert new_link is not None
+    return {"status": "wrong", "question": {
+        "email": email, "brand": new_link["brand"],
+        "link_url": new_link["url"], "shown_at": now.isoformat(),
+        "attempts": 0, "options": _shuffled_brand_options(),
+        "link_opened": False, "go_code": new_go_code,
+    }}
 
 
 # ---------------------------------------------------------------------------

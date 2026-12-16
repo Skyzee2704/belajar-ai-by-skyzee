@@ -760,9 +760,18 @@ async def _count_quiz_answers(user_id: int, db_path: Path = DB_PATH) -> int:
     return int(total or 0)
 
 
-def _shuffled_brand_options() -> list[str]:
-    """Keempat brand diacak urutannya untuk tombol jawaban."""
-    options = [link["brand"] for link in SHOPEE_LINKS]
+def _shuffled_brand_options(
+    correct_brand: str | None = None,
+    max_options: int = 4,
+) -> list[str]:
+    """Pilih maksimal 4 brand unik (selalu memuat jawaban benar) lalu acak urutannya."""
+    unique_brands = list(dict.fromkeys(link["brand"] for link in SHOPEE_LINKS))
+    if correct_brand:
+        distractors = [b for b in unique_brands if b != correct_brand]
+        k = max(0, min(max_options - 1, len(distractors)))
+        options = [correct_brand, *random.sample(distractors, k)]
+    else:
+        options = random.sample(unique_brands, min(max_options, len(unique_brands)))
     random.shuffle(options)
     return options
 
@@ -1018,7 +1027,7 @@ async def issue_quiz_question(
         "user_id": user_id,
         "brand": link["brand"],
         "link_url": link["url"],
-        "options": _shuffled_brand_options(),
+        "options": _shuffled_brand_options(link["brand"]),
         "link_opened": False,
         "go_code": go_code,
     }
@@ -1076,7 +1085,7 @@ async def reissue_quiz_question(
         "user_id": user_id,
         "brand": link["brand"],
         "link_url": link["url"],
-        "options": _shuffled_brand_options(),
+        "options": _shuffled_brand_options(link["brand"]),
         "link_opened": False,
         "go_code": go_code,
     }
@@ -1115,7 +1124,7 @@ async def get_quiz_state(
         "link_url": row["link_url"],
         "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
         "attempts": int(row["attempts"]),
-        "options": _shuffled_brand_options(),
+        "options": _shuffled_brand_options(row["brand"]),
         "link_opened": bool(row["link_opened"]),
         "go_code": go_code,
     }
@@ -1233,7 +1242,7 @@ async def answer_quiz(
         "link_url": new_link["url"],
         "shown_at": now.isoformat(),
         "attempts": 0,
-        "options": _shuffled_brand_options(),
+        "options": _shuffled_brand_options(new_link["brand"]),
         "link_opened": False,
         "go_code": new_go_code,
     }
@@ -1410,7 +1419,7 @@ async def issue_web_quiz_question(email: str) -> dict[str, Any]:
             email, link["brand"], link["url"], now, go_code,
         )
     return {"email": email, "brand": link["brand"], "link_url": link["url"],
-            "options": _shuffled_brand_options(), "link_opened": False,
+            "options": _shuffled_brand_options(link["brand"]), "link_opened": False,
             "go_code": go_code, "shown_at": now.isoformat()}
 
 
@@ -1435,7 +1444,7 @@ async def get_web_quiz_state(email: str) -> dict[str, Any] | None:
             "link_url": row["link_url"],
             "shown_at": _parse_iso_utc(row["shown_at"]).isoformat(),
             "attempts": int(row["attempts"]),
-            "options": _shuffled_brand_options(),
+            "options": _shuffled_brand_options(row["brand"]),
             "link_opened": bool(row["link_opened"]), "go_code": go_code}
 
 
@@ -1526,7 +1535,7 @@ async def answer_web_quiz(email: str, answer: str) -> dict[str, Any]:
     return {"status": "wrong", "question": {
         "email": email, "brand": new_link["brand"],
         "link_url": new_link["url"], "shown_at": now.isoformat(),
-        "attempts": 0, "options": _shuffled_brand_options(),
+        "attempts": 0, "options": _shuffled_brand_options(new_link["brand"]),
         "link_opened": False, "go_code": new_go_code,
     }}
 
@@ -1651,7 +1660,7 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     buttons: list[list[InlineKeyboardButton]] = [
         [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])]
     ]
-    options = question.get("options") or _shuffled_brand_options()
+    options = question.get("options") or _shuffled_brand_options(question.get("brand"))
     for i in range(0, len(options), 2):
         row = [
             InlineKeyboardButton(brand, callback_data=f"quiz:{brand}")

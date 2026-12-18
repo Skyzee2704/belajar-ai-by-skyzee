@@ -1,45 +1,61 @@
-Belajar AI oleh Skyzee — Source-Available License (All Rights Reserved)
+Copyright (c) 2026 Skyzee (@Skyzee2704)
 
-Copyright (c) 2026 Skyzee (@Skyzee2704). All rights reserved.
+# PolyForm Strict License 1.0.0
 
-This repository is made publicly visible as a source-available application for
-transparency, code review, security auditing, and bug reporting. It is NOT
-open-source software.
+<https://polyformproject.org/licenses/strict/1.0.0>
 
-1. Permitted Uses
-   You are granted a limited, non-exclusive, revocable right to:
-   (a) View, read, and audit the source code in this repository;
-   (b) Report bugs, suggest improvements, or disclose security vulnerabilities
-       to the copyright holder;
-   (c) Submit pull requests with bug fixes or improvements to this repository
-       (by submitting a pull request, you grant the copyright holder a perpetual,
-       worldwide, royalty-free right to use and incorporate your contribution).
+## Acceptance
 
-2. Prohibited Uses
-   Without prior written permission from the copyright holder (Skyzee), you may
-   NOT:
-   (a) Copy, clone, rebrand, or create a derivative or competing application,
-       website, Telegram bot, or Telegram Mini App using this source code, UI
-       design, or brand assets;
-   (b) Deploy, host, or operate your own instance of this application, whether
-       for commercial or non-commercial purposes;
-   (c) Redistribute, resell, sublicense, or publish modified or unmodified
-       copies of this codebase or its brand assets.
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
 
-3. Third-Party Repositories & Dependencies
-   - External repositories referenced in the catalog (original-repos-catalog.json,
-     app/lib/data.json, and ORIGINAL-REPOS-CATALOG.md) are included strictly as
-     links and summary descriptions. Their source code is not part of this
-     repository and remains subject to the licenses of their respective owners.
-   - Third-party packages listed in package.json and requirements.txt remain
-     governed by their own respective open-source licenses.
+## Copyright License
 
-4. Disclaimer
-   THE SOFTWARE AND DOCUMENTATION ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
-   KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose, other than distributing the software or making changes or new works based on the software.
 
-For permission inquiries or security disclosures, contact Skyzee via:
-- GitHub: https://github.com/Skyzee2704
-- X (Twitter): https://x.com/SkyzeeReal
-- Threads: https://threads.com/@rizianazubistra
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.

@@ -7,13 +7,12 @@ import { pageWindow } from './lib/pager.js';
 const ACOPY = {
   id: {
     eyebrow: 'Panel Admin',
-    loginTitle: 'Masuk sebagai Admin',
-    loginLead: 'Kelola user Telegram dan web, kirim broadcast, dan pantau statistik katalog dalam satu panel.',
-    password: 'Kata sandi admin',
-    passwordPlaceholder: 'Masukkan kata sandi',
-    loginButton: 'Masuk Admin',
-    loginNote: 'Gunakan kata sandi admin yang sama dengan panel /admin.',
-    loginError: 'Kata sandi salah atau server belum bisa dihubungi.',
+    loginTitle: 'Akses Khusus Admin',
+    loginLead: 'Panel admin hanya bisa dibuka dengan akun email admin yang sudah terverifikasi.',
+    loginButton: 'Masuk dengan Email',
+    loginNote: 'Masuk lewat halaman utama menggunakan email admin, lalu buka /admin lagi.',
+    loginChecking: 'Memeriksa sesi email admin...',
+    loginError: 'Sesi email admin belum aktif atau email kamu tidak memiliki izin admin.',
     loading: 'Memuat data dari database...',
     loadError: 'Data belum bisa dimuat. Silakan masuk ulang atau coba sebentar lagi.',
     backUser: 'Kembali ke tampilan user',
@@ -88,13 +87,12 @@ const ACOPY = {
   },
   en: {
     eyebrow: 'Admin Panel',
-    loginTitle: 'Admin Sign In',
-    loginLead: 'Manage Telegram and web users, send broadcasts, and monitor catalog stats from one place.',
-    password: 'Admin password',
-    passwordPlaceholder: 'Enter password',
-    loginButton: 'Open Admin',
-    loginNote: 'Use the same admin password as the /admin panel.',
-    loginError: 'Incorrect password, or the server could not be reached.',
+    loginTitle: 'Admin Access Only',
+    loginLead: 'The admin panel is restricted to the verified admin email account.',
+    loginButton: 'Sign In with Email',
+    loginNote: 'Sign in on the main page with the admin email, then return to /admin.',
+    loginChecking: 'Checking admin email session...',
+    loginError: 'Admin email session is not active, or your account does not have admin permission.',
     loading: 'Loading data from the database...',
     loadError: 'Could not load data. Please sign in again or try shortly.',
     backUser: 'Back to user view',
@@ -182,7 +180,6 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   const a = ACOPY[lang];
   const tr = (key, values = {}) => (a[key] || key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
   const locale = lang === 'id' ? 'id-ID' : 'en-GB';
-  const [password, setPassword] = useState('');
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -248,33 +245,15 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   }
 
   useEffect(() => {
-    // Sesi admin yang masih berlaku langsung masuk tanpa login ulang.
+    // Cek otomatis sesi email admin (web_session cookie).
     if (view === 'admin-login') {
-      loadData().then((ok) => { if (ok) go('admin-member'); });
+      loadData().then((ok) => {
+        if (ok) go('admin-member');
+        else setLoginError(true);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  async function submitAdminLogin(e) {
-    e.preventDefault();
-    setLoginError(false);
-    try {
-      const res = await fetch('/admin/login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ password }).toString(),
-      });
-      if (!res.ok) throw new Error('login failed');
-      if (await loadData()) {
-        go('admin-member');
-      } else {
-        setLoginError(true);
-      }
-    } catch {
-      setLoginError(true);
-    }
-  }
 
   const fmtUntil = (ts) =>
     new Intl.DateTimeFormat(locale, {
@@ -385,27 +364,21 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
             <Icon name="arrowLeft" /> {a.backUser}
           </button>
         </div>
-        <form
-          className="card gate-box"
-          onSubmit={submitAdminLogin}
-        >
+        <div className="card gate-box">
           <div className="otp-ico"><Icon name="shield" /></div>
-          <label htmlFor="adminPassword">{a.password}</label>
-          <input
-            id="adminPassword"
-            type="password"
-            autoComplete="current-password"
-            placeholder={a.passwordPlaceholder}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button className="btn big" type="submit" style={{ marginTop: 18 }}>
-            {a.loginButton}
-            <Icon name="arrowRight" className="arr" />
-          </button>
-          {loginError && <div className="alert bad show" role="status">{a.loginError}</div>}
-          <p className="note">{a.loginNote}</p>
-        </form>
+          {loadState === 'loading' ? (
+            <p className="note" style={{ marginTop: 8 }}>{a.loginChecking}</p>
+          ) : (
+            <>
+              {loginError && <div className="alert bad show" role="status">{a.loginError}</div>}
+              <button className="btn big" type="button" style={{ marginTop: 18 }} onClick={onExit}>
+                {a.loginButton}
+                <Icon name="arrowRight" className="arr" />
+              </button>
+              <p className="note">{a.loginNote}</p>
+            </>
+          )}
+        </div>
       </section>
     );
   }

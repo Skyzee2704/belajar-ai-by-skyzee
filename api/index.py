@@ -7,13 +7,11 @@ memprosesnya via python-telegram-bot Application (initialize sekali per
 instance warm, lalu process_update per request).
 
 GET /admin, /admin/login, /admin/member, /admin/broadcast, /admin/stats:
-panel admin yang dilindungi password dari env var `ADMIN_PASSWORD` (tidak
-ada password/hash yang ditanam di kode), cookie sesi `admin_session`
-HttpOnly + Secure bertanda tangan HMAC-SHA256 (memadukan `ADMIN_PASSWORD`
-dan secret env server), serta lockout IP persisten di Neon (5x gagal ->
-kunci 15 menit via tabel `admin_login_attempts`). Jalur legacy
-`/admin/<token-64-hex>` nonaktif secara default kecuali env
-`ADMIN_PATH_TOKEN` disetel secara eksplisit.
+panel admin yang HANYA dapat diakses oleh email admin terverifikasi
+(`rizianazubistra27@gmail.com`) melalui sesi login Web (`web_session` cookie
+HttpOnly + Secure bertanda tangan HMAC-SHA256 hasil verifikasi Privy Email
+OTP, atau header `Authorization: Bearer` JWT ES256 Privy). Tanpa password
+admin terpisah dan tanpa token/hash rahasia yang ditanam di kode.
 
 GET /go (atau /api/index.py?go=1): redirect Shopee bertanda tangan,
 catat klik di Postgres sebelum mengirim respons 302.
@@ -373,72 +371,36 @@ def _secret_ok(received: str | None) -> bool:
 
 
 # --- Admin /admin (member, broadcast, stats) ---
-# Keamanan: password admin dibaca dari env var `ADMIN_PASSWORD` (fail closed
-# jika kosong — tidak ada password atau hash yang ditanam di source code).
-# Cookie sesi `admin_session` berupa HMAC-SHA256 dengan kunci server-side
-# (`ADMIN_SESSION_SECRET` / `TELEGRAM_WEBHOOK_SECRET`), jadi tidak bisa
-# dipalsukan dari source code publik dan otomatis hangus bila password diganti.
-# Rate limit + lockout persisten di Neon (`admin_login_attempts`): 5x salah
-# -> kunci IP 15 menit, dicek SEBELUM verifikasi password.
-_ADMIN_SESSION_LABEL = b"admin-session-v2|"
-_ADMIN_COOKIE = "admin_session"
-_ADMIN_COOKIE_MAX_AGE = 7 * 24 * 3600  # 7 hari
+# Keamanan: akses panel admin HANYA diizinkan untuk email admin terdaftar
+# (hardcoded) yang terverifikasi lewat cookie sesi web (`web_session` bertanda
+# tangan HMAC-SHA256 dari secret server) atau Bearer JWT ES256 Privy.
+# Tidak ada password admin terpisah, tidak ada hash/token di source code, dan
+# cookie tidak mungkin dipalsukan tanpa secret server (PRIVY_APP_SECRET /
+# TELEGRAM_WEBHOOK_SECRET).
+_ADMIN_EMAILS: frozenset[str] = frozenset({
+    "rizianazubistra27@gmail.com",
+})
 _ADMIN_MAX_ATTEMPTS = 5
 _ADMIN_LOCKOUT_MINUTES = 15
 
 
-def _admin_password() -> str:
-    return os.getenv("ADMIN_PASSWORD", "").strip()
-
-
-def _admin_password_matches(password: str) -> bool:
-    """Cek password terhadap env var ADMIN_PASSWORD (fail closed bila kosong)."""
-    expected = _admin_password()
-    if not expected or not password:
-        return False
-    return hmac.compare_digest(
-        password.encode("utf-8"), expected.encode("utf-8")
-    )
-
-
-def _admin_session_value() -> str:
-    """Nilai cookie sesi: HMAC-SHA256(secret_env, 'admin-session-v2|' + password)."""
-    expected = _admin_password()
-    if not expected:
-        return ""
-    key_raw = (
-        os.getenv("ADMIN_SESSION_SECRET")
-        or bot_module.TELEGRAM_WEBHOOK_SECRET
-        or expected
-    ).strip()
-    return hmac.new(
-        key_raw.encode("utf-8"),
-        _ADMIN_SESSION_LABEL + expected.encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-
-
-def _admin_session_valid(value: str | None) -> bool:
-    expected = _admin_session_value()
-    return bool(value and expected) and hmac.compare_digest(value, expected)
-
-
-def _admin_cookie_value(headers) -> str | None:
-    raw = headers.get("Cookie") or ""
-    for part in raw.split(";"):
-        name, _, val = part.strip().partition("=")
-        if name == _ADMIN_COOKIE:
-            return val.strip() or None
+def _admin_authenticated_email(headers: Any) -> str | None:
+    """Kembalikan email admin terverifikasi dari cookie web_session / Bearer Privy, atau None."""
+    email = _verify_web_session_cookie(headers)
+    if email and email in _ADMIN_EMAILS:
+        return email
+    auth_hdr = (headers.get("Authorization") or "").strip() if headers else ""
+    if auth_hdr.lower().startswith("bearer "):
+        token = auth_hdr[7:].strip()
+        if token:
+            privy_email = _verify_privy_access_token(token)
+            if privy_email and privy_email in _ADMIN_EMAILS:
+                return privy_email
     return None
 
 
-def _admin_session_cookie_header() -> str:
-    """Header Set-Cookie sesi admin: Path=/admin supaya satu cookie
-    berlaku untuk /admin/member, /admin/broadcast, dan /admin/stats."""
-    return (
-        f"{_ADMIN_COOKIE}={_admin_session_value()}; HttpOnly; Secure; "
-        f"SameSite=Lax; Path=/admin; Max-Age={_ADMIN_COOKIE_MAX_AGE}"
-    )
+def _is_admin_request(headers: Any) -> bool:
+    return _admin_authenticated_email(headers) is not None
 
 
 # Halaman admin bersih (Sky, 5 Des 2026): tanpa hash/token di URL,
@@ -617,16 +579,7 @@ def _admin_request_token(path: str, query: str) -> str | None:
 
 
 def _admin_path_token_valid(token: str | None) -> bool:
-    """Validasi token path legacy /admin/<64-hex> dari env (fail closed bila kosong)."""
-    if not token:
-        return False
-    expected_token = os.getenv("ADMIN_PATH_TOKEN", "").strip()
-    if expected_token:
-        return hmac.compare_digest(token, expected_token)
-    expected_hash = os.getenv("ADMIN_PATH_TOKEN_SHA256", "").strip().lower()
-    if expected_hash:
-        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        return hmac.compare_digest(digest, expected_hash)
+    """Jalur token legacy /admin/<64-hex> sudah dinonaktifkan (auth berbasis email)."""
     return False
 
 
@@ -1367,10 +1320,28 @@ def _admin_page(title: str, content: str) -> str:
     )
 
 
-def _admin_login_html(admin_path: str, error: bool = False) -> str:
-    # An omitted action submits to the current URL, preserving secret-path
-    # routing without embedding the admin token in the HTML response.
-    msg = '<p class="err" role="alert">Password salah.</p>' if error else ""
+def _admin_login_html(current_email: str | None = None) -> str:
+    """Halaman informasi akses admin (tanpa form password; wajib login email admin)."""
+    if current_email:
+        card = (
+            '<section class="card login-card" aria-labelledby="login-title">'
+            '<h2 id="login-title">Akses ditolak</h2>'
+            '<p class="err" role="alert">Akun <b>' + html.escape(current_email) + '</b> '
+            'tidak memiliki izin untuk mengakses panel admin.</p>'
+            '<p class="muted">Masuk menggunakan email admin terdaftar di halaman utama untuk membuka panel ini.</p>'
+            '<div style="margin-top:20px"><a class="btn ghost" href="/">← Kembali ke Katalog</a></div>'
+            '</section>'
+        )
+    else:
+        card = (
+            '<section class="card login-card" aria-labelledby="login-title">'
+            '<h2 id="login-title">Login dengan Email Admin</h2>'
+            '<p class="muted">Panel admin tidak memakai password terpisah. '
+            'Masuk terlebih dahulu dengan email admin terverifikasi di halaman utama, '
+            'lalu kembali ke halaman ini.</p>'
+            '<div style="margin-top:22px"><a class="btn" href="/">Masuk dengan Email →</a></div>'
+            '</section>'
+        )
     return _admin_page(
         "Admin | Belajar AI",
         '<main class="login-wrap"><div class="login-inner">'
@@ -1378,17 +1349,10 @@ def _admin_login_html(admin_path: str, error: bool = False) -> str:
         '<span><span class="logo-title">Belajar AI</span>'
         '<small>@BelajarAI_SkyBOT</small></span></a>'
         '<p class="eyebrow">Panel Admin</p>'
-        '<h1>Masuk ke <em>admin</em>.</h1>'
+        '<h1>Akses <em>admin</em>.</h1>'
         '<p class="lead">Kelola akses belajar dari satu tempat.</p>'
-        '<section class="card login-card" aria-labelledby="login-title">'
-        '<h2 id="login-title">Login admin</h2>'
-        '<p class="muted">Gunakan password admin untuk melanjutkan.</p>' + msg +
-        '<form method="post">'
-        '<label for="admin-password">Password</label>'
-        '<input id="admin-password" type="password" name="password" '
-        'autocomplete="current-password" required>'
-        '<button type="submit">Masuk</button></form>'
-        '</section></div></main>',
+        + card
+        + '</div></main>',
     )
 
 
@@ -2389,32 +2353,19 @@ class handler(BaseHTTPRequestHandler):
             return xff.split(",")[0].strip()
         return self.client_address[0]
 
-    def _handle_admin_legacy_get(self, token: str) -> None:
-        """GET /admin/<token> lama — pintu masuk backward compat.
-
-        Token valid + sesi ada -> set cookie sesi (Path=/admin) + 303 ke
-        /admin/member. Token valid tanpa sesi -> form login (seperti dulu).
-        """
-        admin_path = f"/admin/{token}"
-        if _admin_session_valid(_admin_cookie_value(self.headers)):
-            self._send_redirect(
-                "/admin/member",
-                {"Set-Cookie": _admin_session_cookie_header()},
-            )
-        else:
-            self._send_html(200, _admin_login_html(admin_path))
-
     def _handle_admin_login_get(self) -> None:
-        """GET /admin atau /admin/login: form login (atau ke /admin/member
-        kalau sesi sudah valid)."""
-        if _admin_session_valid(_admin_cookie_value(self.headers)):
+        """GET /admin atau /admin/login: langsung ke /admin/member jika sesi
+        email admin valid, selain itu tampilkan halaman info login email."""
+        if _is_admin_request(self.headers):
             self._send_redirect("/admin/member")
-        else:
-            self._send_html(200, _admin_login_html("/admin/login"))
+            return
+        current_email = _verify_web_session_cookie(self.headers)
+        status = 403 if current_email else 200
+        self._send_html(status, _admin_login_html(current_email=current_email))
 
     def _handle_admin_member_get(self) -> None:
-        """GET /admin/member: daftar user (cookie sesi wajib)."""
-        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+        """GET /admin/member: daftar user (wajib sesi email admin)."""
+        if not _is_admin_request(self.headers):
             self._send_redirect("/admin/login")
             return
         try:
@@ -2435,8 +2386,8 @@ class handler(BaseHTTPRequestHandler):
         self._send_html(200, _admin_list_html(users, page=page))
 
     def _handle_admin_broadcast_get(self) -> None:
-        """GET /admin/broadcast: form kirim pesan (cookie sesi wajib)."""
-        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+        """GET /admin/broadcast: form kirim pesan (wajib sesi email admin)."""
+        if not _is_admin_request(self.headers):
             self._send_redirect("/admin/login")
             return
         try:
@@ -2452,8 +2403,8 @@ class handler(BaseHTTPRequestHandler):
         self._send_html(200, _admin_broadcast_page_html(len(users)))
 
     def _handle_admin_stats_get(self) -> None:
-        """GET /admin/stats: ranking repo (cookie sesi wajib)."""
-        if not _admin_session_valid(_admin_cookie_value(self.headers)):
+        """GET /admin/stats: ranking repo (wajib sesi email admin)."""
+        if not _is_admin_request(self.headers):
             self._send_redirect("/admin/login")
             return
         try:
@@ -2466,59 +2417,6 @@ class handler(BaseHTTPRequestHandler):
             bot_module.logger.exception("Gagal memuat ranking repo admin")
             top_repos = None
         self._send_html(200, _admin_stats_page_html(top_repos))
-
-    def _handle_admin_login_post(self, raw: bytes) -> None:
-        """POST login password — dipakai /admin/<token> lama, /admin, dan
-        /admin/login. Sukses: cookie sesi (Path=/admin) + 303 /admin/member.
-        Gagal: 401 form login + pesan generik. Lockout tetap seperti dulu."""
-        ip = self._client_ip()
-        # 1. Lockout dicek SEBELUM verifikasi password (tanpa bocoran).
-        try:
-            locked = _run(_admin_is_locked(ip))
-        except Exception:  # noqa: BLE001 - DB down = fail closed
-            bot_module.logger.exception("Gagal cek lockout admin")
-            self._send_html(
-                500,
-                "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
-                "</body></html>",
-            )
-            return
-        if locked:
-            self._send_html(
-                429,
-                "<!doctype html><html><body><h1>Terlalu banyak percobaan. "
-                "Coba lagi nanti.</h1></body></html>",
-            )
-            return
-        # 2. Verifikasi password (PBKDF2 100000 iterasi, bandingkan digest).
-        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
-        password = ""
-        if ctype == "application/x-www-form-urlencoded":
-            parsed = parse_qs(raw.decode("utf-8", errors="replace"))
-            password = (parsed.get("password") or [""])[0]
-        if password and _admin_password_matches(password):
-            try:
-                _run(_admin_clear_attempts(ip))
-            except Exception:  # noqa: BLE001 - login tetap jalan
-                bot_module.logger.exception("Gagal hapus catatan login admin")
-            self._send_redirect(
-                "/admin/member",
-                {"Set-Cookie": _admin_session_cookie_header()},
-            )
-        else:
-            try:
-                _run(_admin_record_failure(ip))
-            except Exception:  # noqa: BLE001 - rate limit DB down = fail closed
-                # Jangan diam-diam 401: kalau percobaan gagal tidak tercatat,
-                # lockout tidak jalan. Gagal keras supaya terlihat di log/live.
-                bot_module.logger.exception("Gagal catat percobaan login admin")
-                self._send_html(
-                    500,
-                    "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
-                    "</body></html>",
-                )
-                return
-            self._send_html(401, _admin_login_html("/admin/login", error=True))
 
     def _handle_admin_broadcast(self, raw: bytes) -> None:
         """POST /admin/<token>/broadcast: kirim satu pesan ke semua user.
@@ -2831,10 +2729,14 @@ class handler(BaseHTTPRequestHandler):
     def _handle_admin_api(self, action: str, raw: bytes, method: str) -> None:
         """GET /admin/api/members|stats, POST /admin/api/broadcast.
 
-        Wajib cookie sesi admin yang sama dengan /admin/member.
+        Wajib sesi email admin terverifikasi (cookie web_session atau Bearer JWT Privy).
         """
-        if not _admin_session_valid(_admin_cookie_value(self.headers)):
-            self._send_json(401, {"ok": False, "error": "unauthorized"})
+        if not _is_admin_request(self.headers):
+            current_email = _verify_web_session_cookie(self.headers)
+            if current_email:
+                self._send_json(403, {"ok": False, "error": "forbidden"})
+            else:
+                self._send_json(401, {"ok": False, "error": "unauthorized"})
             return
         try:
             if method == "GET" and action == "members":
@@ -3063,19 +2965,10 @@ class handler(BaseHTTPRequestHandler):
         if _admin_broadcast_token(path, split.query) is not None:
             self._send_json(404, {"ok": False, "error": "not found"})
             return
-        # /admin/<token> lama: pintu masuk backward compat — token valid
-        # tanpa sesi -> form login; token valid + sesi -> 302 /admin/member.
-        # Tanpa token / token salah -> 404 (endpoint tetap tersembunyi).
-        token = _admin_request_token(path, split.query)
-        if token is not None:
-            if _admin_path_token_valid(token):
-                self._handle_admin_legacy_get(token)
-            else:
-                self._send_json(404, {"ok": False, "error": "not found"})
-            return
-        # Lewat rewrite /admin/:token dengan token yang bukan 64-hex
-        # (mis. /admin/xyz): 404, jangan jatuh ke health.
-        if path == "/api/index.py" and "admin_token" in parse_qs(split.query):
+        # Jalur legacy /admin/<token> dinonaktifkan; selalu 404.
+        if _admin_request_token(path, split.query) is not None or (
+            path == "/api/index.py" and "admin_token" in parse_qs(split.query)
+        ):
             self._send_json(404, {"ok": False, "error": "not found"})
             return
         # Halaman admin bersih (tanpa hash/token): /admin, /admin/login,
@@ -3141,38 +3034,23 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": "not found"})
             return
 
-        # Admin: hanya di path rahasia. Form broadcast dari UI (multipart)
-        # dibedakan dari login (urlencoded + password) lewat Content-Type —
-        # keduanya POST ke URL halaman admin saat ini, jadi token tidak
-        # tertulis di HTML form mana pun.
-        token = _admin_request_token(path, split.query)
-        if token is not None:
-            if not _admin_path_token_valid(token):
-                self._send_json(404, {"ok": False, "error": "not found"})
-                return
-            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
-            if ctype == "multipart/form-data":
-                self._handle_admin_broadcast_form(
-                    raw, self.headers.get("Content-Type") or ""
-                )
-                return
-            self._handle_admin_login_post(raw)
-            return
-        # Lewat rewrite /admin/:token dengan token yang bukan 64-hex: 404,
-        # jangan sampai diproses sebagai update webhook.
-        if path == "/api/index.py" and "admin_token" in parse_qs(split.query):
+        # Jalur legacy /admin/<token> dinonaktifkan; selalu 404.
+        if _admin_request_token(path, split.query) is not None or (
+            path == "/api/index.py" and "admin_token" in parse_qs(split.query)
+        ):
             self._send_json(404, {"ok": False, "error": "not found"})
             return
-        # Halaman admin bersih: login POST di /admin dan /admin/login;
-        # form broadcast multipart di /admin/broadcast (cookie sesi wajib).
+        # Halaman admin bersih: broadcast multipart di /admin/broadcast (wajib
+        # sesi email admin terverifikasi); POST /admin/login tidak dipakai lagi.
         clean_page = _admin_clean_page(path, split.query)
         if clean_page is not None:
-            if clean_page == "login":
-                self._handle_admin_login_post(raw)
-                return
             if clean_page == "broadcast":
-                if not _admin_session_valid(_admin_cookie_value(self.headers)):
-                    self._send_redirect("/admin/login")
+                is_ajax = (self.headers.get("X-Broadcast-Ajax") or "").strip() == "1"
+                if not _is_admin_request(self.headers):
+                    if is_ajax:
+                        self._send_json(401, {"ok": False, "error": "unauthorized"})
+                    else:
+                        self._send_redirect("/admin/login")
                     return
                 ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip()
                 if ctype == "multipart/form-data":

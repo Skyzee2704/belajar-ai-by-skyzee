@@ -144,8 +144,13 @@ const COPY = {
     stars: '{n} bintang', openRepo: 'Buka di {host}',
     repoCredit: 'Sumber: {author}. Seluruh kode dan isi repo tetap berada di tautan aslinya.',
     tutorialBadge: 'Panduan Praktis', tutorialLabel: 'Baca panduan',
-    menuCategory: 'Kategori', menuTutorial: 'Tutorial', mainMenu: 'Menu utama',
+    menuCategory: 'Kategori', menuTutorial: 'Tutorial', menuSell: 'Jual Skill', mainMenu: 'Menu utama',
     tutorialLead: 'Panduan langkah demi langkah dari Skyzee, ringkas dan siap langsung kamu praktikkan.',
+    sellBadge: 'Monetisasi Karya AI',
+    sellLead: 'Sudah bikin agent skill, workflow automation, atau template AI? Ini kumpulan marketplace aktif yang bisa langsung kamu pakai buat jualan.',
+    sellOpen: 'Kunjungi Platform',
+    sellTipsTitle: 'Tips Sebelum Mulai Jualan',
+    sellTipsNote: 'Market skill & agent AI masih baru — justru waktu terbaik buat mulai tes produk kecil-kecilan lebih dulu.',
     backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web', webOpen: 'Web aktif', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
     support: 'Support Me', supportTitle: 'Dukung Skyzee',
@@ -224,8 +229,13 @@ const COPY = {
     stars: '{n} stars', openRepo: 'Open on {host}',
     repoCredit: 'Source: {author}. All code and content live at the original repository.',
     tutorialBadge: 'Practical Guide', tutorialLabel: 'Read guide',
-    menuCategory: 'Category', menuTutorial: 'Tutorial', mainMenu: 'Main menu',
+    menuCategory: 'Category', menuTutorial: 'Tutorial', menuSell: 'Sell Skills', mainMenu: 'Main menu',
     tutorialLead: 'Step-by-step guides from Skyzee, concise and ready to put into practice.',
+    sellBadge: 'Monetize AI Skills',
+    sellLead: 'Built an agent skill, automation workflow, or AI template? Here are active marketplaces where you can start selling right away.',
+    sellOpen: 'Visit Platform',
+    sellTipsTitle: 'Tips Before You Launch',
+    sellTipsNote: 'The AI skill & agent market is still early — the best time to test focused, small products first.',
     backTutorials: 'Back to tutorials',
     previewModes: 'Preview mode', webMode: 'Web', webOpen: 'Web active', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
     support: 'Support Me', supportTitle: 'Support Skyzee',
@@ -286,6 +296,7 @@ const PATHS = {
   x: <path d="M5 5l14 14M19 5 5 19" />,
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  store: <><path d="M3 9 5 4h14l2 5" /><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 12v8h14v-8" /><path d="M10 20v-5h4v5" /></>,
 };
 
 function Icon({ name, className = '' }) {
@@ -1067,6 +1078,15 @@ export default function Page() {
       >
         <Icon name="book" className="sm" /> {t.menuTutorial}
       </button>
+      <button
+        type="button"
+        data-menu="jual"
+        className={activeMenu === 'jual' ? 'active' : ''}
+        aria-current={activeMenu === 'jual' ? 'page' : undefined}
+        onClick={() => goMenu('jual')}
+      >
+        <Icon name="store" className="sm" /> {t.menuSell}
+      </button>
     </>
   );
 
@@ -1143,6 +1163,7 @@ export default function Page() {
           <h3>{t.footerNav}</h3>
           <button type="button" onClick={() => (unlocked ? goMenu('kategori') : go('landing'))}>{t.menuCategory}</button>
           <button type="button" onClick={() => (unlocked ? goMenu('tutorial') : go('landing'))}>{t.menuTutorial}</button>
+          <button type="button" onClick={() => (unlocked ? goMenu('jual') : go('landing'))}>{t.menuSell}</button>
           <a href="https://t.me/BelajarAI_SkyBOT" target="_blank" rel="noopener noreferrer">Telegram Bot</a>
         </nav>
         <div className="footer-col">
@@ -1533,6 +1554,12 @@ export default function Page() {
                       <h1>{lang === 'id' ? <>Panduan & <span className="accent-word">Tutorial</span></> : <>Guides & <span className="accent-word">Tutorials</span></>}</h1>
                       <p className="lead">{t.tutorialLead}</p>
                     </>
+                  ) : menu === 'jual' ? (
+                    <>
+                      <span className="eyebrow">{t.sellBadge}</span>
+                      <h1>{lang === 'id' ? <>Tempat Jualan <span className="accent-word">Skill AI</span></> : <>Sell Your <span className="accent-word">AI Skills</span></>}</h1>
+                      <p className="lead">{t.sellLead}</p>
+                    </>
                   ) : (
                     <>
                       <span className="eyebrow">{t.catalogEyebrow}</span>
@@ -1645,6 +1672,53 @@ export default function Page() {
                     </button>
                   </Reveal>
                 ))}
+              </div>
+              )}
+
+              {menu === 'jual' && (
+              <div className="sell-wrap">
+                <div className="sell-grid">
+                  {(data.marketplaces || []).map((mp, i) => (
+                    <Reveal key={mp.id} delay={(i % 4) * 70}>
+                      <a
+                        className={`repo-card sell-card${mp.bonus ? ' bonus' : ''}`}
+                        href={mp.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <div className="sell-top">
+                          <h3>{mp.name}</h3>
+                          <span className="sell-badge">{mp.share[lang]}</span>
+                        </div>
+                        <div className="author">{mp.focus[lang]}</div>
+                        <p>{mp.desc[lang]}</p>
+                        <div className="sell-foot">
+                          <span className="chip mono">{mp.payout[lang]}</span>
+                          <span className="sell-cta">
+                            {t.sellOpen} <Icon name="external" className="sm" />
+                          </span>
+                        </div>
+                      </a>
+                    </Reveal>
+                  ))}
+                </div>
+
+                <Reveal delay={140}>
+                  <div className="sell-tips">
+                    <div className="sell-tips-head">
+                      <span className="eyebrow">{t.sellTipsTitle}</span>
+                    </div>
+                    <ol className="sell-tips-list">
+                      {((data.marketplace_tips && data.marketplace_tips[lang]) || []).map((tip, idx) => (
+                        <li key={idx}>
+                          <span className="tip-num mono">0{idx + 1}</span>
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="sell-tips-note">{t.sellTipsNote}</p>
+                  </div>
+                </Reveal>
               </div>
               )}
               {footer}

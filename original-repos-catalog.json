@@ -1,6 +1,6 @@
 {
  "catalog_title": "Skill AI & Repo GitHub Bermanfaat",
- "generated": "2026-12-02",
+ "generated": "2026-12-19",
  "source_note": "Katalog ini berisi LINK repo + deskripsi singkat. Kategori Bug Bounty, Animation, Tool, Games Building, Design, Dokumen, Marketing, dan Development berisi repo/skill ORIGINAL orang lain (bukan repo Sky) — 11 repo skill Sky sudah dihapus. Kategori Make Fun berisi repo make.fun milik Sky sendiri yang masih ada. Dibangun lokal, belum di-push ke mana pun. Diperbarui 2026-12-02: +43 entri (18 repo animasi/video + 25 skill Muse) + paginasi kategori di bot.",
  "categories": [
   {
@@ -519,6 +519,96 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "remotion",
+     "repo": "remotion-dev/remotion",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/remotion",
+     "description_id": "Framework React untuk membuat dan me-render video secara programatis lewat kode.",
+     "description_original": "Make videos programmatically with React",
+     "license": "NOASSERTION",
+     "stars": 80238,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "hyperframes",
+     "repo": "heygen-com/hyperframes",
+     "author": "heygen-com",
+     "url": "https://github.com/heygen-com/hyperframes",
+     "description_id": "Editor video AI open-source dari HeyGen untuk menulis HTML dan me-render video MP4 lewat Claude Code atau Codex.",
+     "description_original": "Open-source AI video editor: edit your own footage, or create and remake any video with Claude Code, Codex or the free Studio app. Write HTML, render MP4. By HeyGen.",
+     "license": "Apache-2.0",
+     "stars": 110138,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "FFmpeg",
+     "repo": "FFmpeg/FFmpeg",
+     "author": "FFmpeg",
+     "url": "https://github.com/FFmpeg/FFmpeg",
+     "description_id": "Suite multimedia open-source standar industri untuk merakit, mengonversi, dan me-render video serta audio.",
+     "description_original": "Mirror of https://git.ffmpeg.org/ffmpeg.git",
+     "license": "NOASSERTION",
+     "stars": 69845,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "ComfyUI",
+     "repo": "Comfy-Org/ComfyUI",
+     "author": "Comfy-Org",
+     "url": "https://github.com/Comfy-Org/ComfyUI",
+     "description_id": "Engine visual dan video AI berbasis node modular untuk menjalankan model difusi lokal dengan kontrol penuh.",
+     "description_original": "The most powerful and modular diffusion model GUI, api and backend with a graph/nodes interface. The fastest local inference engine in the world.",
+     "license": "GPL-3.0",
+     "stars": 151935,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "audiocraft",
+     "repo": "facebookresearch/audiocraft",
+     "author": "facebookresearch",
+     "url": "https://github.com/facebookresearch/audiocraft",
+     "description_id": "Library AI audio dan musik dari Meta (MusicGen & EnCodec) untuk menghasilkan musik dan efek suara terkontrol.",
+     "description_original": "Audiocraft is a library for audio processing and generation with deep learning. It features the state-of-the-art EnCodec audio compressor / tokenizer, along with MusicGen.",
+     "license": "MIT",
+     "stars": 24051,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "librosa",
+     "repo": "librosa/librosa",
+     "author": "librosa",
+     "url": "https://github.com/librosa/librosa",
+     "description_id": "Library Python untuk analisis audio, deteksi beat, tempo, dan sinkronisasi musik pada produksi video.",
+     "description_original": "Python library for audio and music analysis",
+     "license": "ISC",
+     "stars": 10246,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
     }
    ]
   },
@@ -746,6 +836,21 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "openverse",
+     "repo": "WordPress/openverse",
+     "author": "WordPress",
+     "url": "https://github.com/WordPress/openverse",
+     "description_id": "Mesin pencari open-source untuk aset gambar dan audio berlisensi terbuka bebas royalti.",
+     "description_original": "Openverse is a search engine for openly-licensed media. This monorepo includes all application code.",
+     "license": "MIT",
+     "stars": 1274,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
     }
    ]
   },
@@ -926,6 +1031,21 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "last30days-skill",
+     "repo": "mvanhorn/last30days-skill",
+     "author": "mvanhorn",
+     "url": "https://github.com/mvanhorn/last30days-skill",
+     "description_id": "Skill riset tren 30 hari terakhir lintas Reddit, X, YouTube, TikTok, HN, Polymarket, dan 15+ sumber sosial lainnya.",
+     "description_original": "The #1 agentic social search engine. AI agent skill that researches any topic across Reddit, X, YouTube, TikTok, HN, Polymarket & 15+ sources.",
+     "license": "MIT",
+     "stars": 85654,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
     }
    ]
   },
@@ -1222,6 +1342,66 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "nuwa-skill",
+     "repo": "alchaincyf/nuwa-skill",
+     "author": "alchaincyf",
+     "url": "https://github.com/alchaincyf/nuwa-skill",
+     "description_id": "Skill untuk mendistilasi cara berpikir, mental model, heuristik keputusan, dan gaya ekspresi tokoh ke AI agent.",
+     "description_original": "Distill how anyone thinks: mental models, decision heuristics, and expression DNA.",
+     "license": "MIT",
+     "stars": 40746,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "Scrapling",
+     "repo": "D4Vinci/Scrapling",
+     "author": "D4Vinci",
+     "url": "https://github.com/D4Vinci/Scrapling",
+     "description_id": "Framework web scraping Python adaptif yang menangani mulai dari satu request cepat hingga crawl skala besar.",
+     "description_original": "The BEST Web Scraping framework that handles everything from a single request to a full-scale crawl.",
+     "license": "BSD-3-Clause",
+     "stars": 109864,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "polymarket-agent-skills",
+     "repo": "bowen31337/polymarket-agent-skills",
+     "author": "bowen31337",
+     "url": "https://github.com/bowen31337/polymarket-agent-skills",
+     "description_id": "Skill Polymarket untuk coding agent: riset event, scan prediction market, dan streaming data real-time.",
+     "description_original": "Polymarket agent skill for Claude Code, Cursor, Windsurf, and other AI coding assistants. Trade prediction markets, research events, stream real-time data.",
+     "license": "NOASSERTION",
+     "stars": 2,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "polymarket-skills",
+     "repo": "mjunaidca/polymarket-skills",
+     "author": "mjunaidca",
+     "url": "https://github.com/mjunaidca/polymarket-skills",
+     "description_id": "Kumpulan skill Polymarket yang dapat dikomposisi untuk analisa mispricing dengan pendekatan paper trading lebih dulu.",
+     "description_original": "Composable Agent Skills for Polymarket prediction market trading. Paper-trading-first, security-audited.",
+     "license": "NOASSERTION",
+     "stars": 103,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
     }
    ]
   },
@@ -1352,6 +1532,36 @@
       ]
      },
      "note": ""
+    },
+    {
+     "name": "react-three-fiber",
+     "repo": "pmndrs/react-three-fiber",
+     "author": "pmndrs",
+     "url": "https://github.com/pmndrs/react-three-fiber",
+     "description_id": "Renderer React deklaratif untuk membangun visual dan scene 3D interaktif berbasis Three.js.",
+     "description_original": "A React renderer for Three.js",
+     "license": "MIT",
+     "stars": 34500,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
+    },
+    {
+     "name": "mcp-for-blender",
+     "repo": "ahujasid/mcp-for-blender",
+     "author": "ahujasid",
+     "url": "https://github.com/ahujasid/mcp-for-blender",
+     "description_id": "Plugin Blender MCP untuk mengendalikan pemodelan, material, dan animasi 3D Blender langsung dari AI agent.",
+     "description_original": "Community plugin to control Blender 3D with any LLM of your choice. Not affiliated with the official Blender Foundation.",
+     "license": "GPL-3.0",
+     "stars": 39917,
+     "skills_from_this_repo": {
+      "count": 0,
+      "examples": []
+     },
+     "note": "Repo bermanfaat (link-only) — ditambahkan dari kurasi workflow video AI, riset, dan agent."
     }
    ]
   },

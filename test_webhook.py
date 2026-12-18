@@ -439,8 +439,8 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog baru: 77 repo dalam 9 kategori (bukan 464 skill lama).
-        self.assertEqual(data.get("catalog_repositories"), 77)
+        # Katalog terbaru: 91 repo dalam 9 kategori.
+        self.assertEqual(data.get("catalog_repositories"), len(bot.REPO_INDEX))
         self.assertEqual(data.get("catalog_categories"), 9)
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 

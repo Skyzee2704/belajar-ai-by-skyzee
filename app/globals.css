@@ -831,6 +831,67 @@ input:focus, textarea:focus {
 /* ===== bottom glass dock (mobile + Mini App) ===== */
 .bottom-nav { display: none; }
 
+/* ===== Jual Skill AI (Marketplaces) ===== */
+.sell-wrap { margin-top: 28px; display: flex; flex-direction: column; gap: 28px; }
+.sell-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+}
+.sell-card {
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  text-decoration: none; color: inherit;
+}
+.sell-card.bonus {
+  border-color: rgba(255, 146, 68, 0.28);
+  background: linear-gradient(160deg, rgba(255, 138, 60, 0.08), rgba(20, 17, 13, 0.94) 55%);
+}
+.sell-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.sell-badge {
+  flex: none; padding: 4px 10px; border-radius: 999px;
+  font-family: var(--mono); font-size: 0.7rem; font-weight: 500;
+  color: var(--orange-soft); background: var(--orange-dim);
+  border: 1px solid rgba(255, 140, 62, 0.34); white-space: nowrap;
+}
+.sell-foot {
+  margin-top: auto; padding-top: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.sell-cta {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--orange-soft); font-size: 0.84rem; font-weight: 600;
+  transition: transform 0.2s, color 0.2s;
+}
+.sell-card:hover .sell-cta { color: #ffd4b3; transform: translateX(2px); }
+.sell-tips {
+  padding: 26px 28px; border-radius: var(--radius);
+  border: 1px solid rgba(255, 146, 68, 0.22);
+  background: linear-gradient(165deg, rgba(255, 146, 68, 0.06), rgba(18, 16, 12, 0.94) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.05);
+}
+.sell-tips-list {
+  list-style: none; padding: 0; margin: 16px 0 0;
+  display: grid; gap: 12px;
+}
+.sell-tips-list li {
+  display: flex; align-items: flex-start; gap: 12px;
+  color: var(--secondary); font-size: 0.94rem; line-height: 1.58;
+}
+.tip-num {
+  flex: none; padding: 2px 8px; border-radius: 7px; margin-top: 2px;
+  font-size: 0.74rem; color: var(--orange-soft);
+  background: rgba(255, 125, 36, 0.14); border: 1px solid rgba(255, 125, 36, 0.28);
+}
+.sell-tips-note {
+  margin: 18px 0 0; padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted); font-size: 0.85rem; line-height: 1.55;
+}
+@media (max-width: 780px) {
+  .sell-grid { grid-template-columns: 1fr; gap: 13px; }
+  .sell-tips { padding: 20px 18px; }
+}
+
 /* ===== footer ===== */
 footer.site {
   display: block; margin-top: 108px; padding: 44px 0 0;

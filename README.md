@@ -44,7 +44,7 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis — te
 
 ## Ringkasan
 
-**Belajar AI oleh Skyzee** mengumpulkan **77 repositori & skill AI** dalam **9 kategori** beserta **tutorial langkah demi langkah** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
+**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **9 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Tempat Jualan Skill AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
 
 > [!NOTE]
 > **Source-Available (Audit & Bug Report Only)** — Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
@@ -65,8 +65,9 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 
 ## Fitur Utama
 
-- **Katalog Link-Only Terkurasi** — Menghimpun 77 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
+- **Katalog Link-Only Terkurasi** — Menghimpun 91 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
 - **Tutorial Langkah demi Langkah** — Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
+- **Tempat Jualan Skill AI** — Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) lengkap dengan rincian fee/share serta tips monetisasi karya AI.
 - **Akses Gratis Berbasis Kuis Singkat** — Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
 - **Autentikasi Modern Tanpa Password** — Login Web memakai Email OTP via **Privy** (cooldown 1 menit per email, verifikasi JWT ES256 di backend, dan cookie sesi `HttpOnly; Secure; SameSite=Lax` bertanda tangan HMAC).
 - **Panel Admin Terintegrasi** — Manajemen member gabungan (Telegram & Web), analitik klik agregat per repositori & sumber, serta sistem broadcast Telegram berformat HTML resmi dengan pengiriman *chunked batching* (`30 pesan / 2 detik`, `120 user / batch`) dan progres real-time anti-timeout.
@@ -78,13 +79,13 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 | Kategori | Repo | Ringkasan Cakupan |
 | :--- | :---: | :--- |
 | **Bug Bounty** | 9 | Skill hunting, audit keamanan, triage, dan pelaporan |
-| **Animation** | 20 | Animasi 2D/3D, Remotion, Shorts, dan workflow video |
-| **Design** | 12 | UI/UX, desain visual, motion, dan styling antarmuka |
+| **Animation** | 26 | Animasi 2D/3D, Remotion, HyperFrames, ComfyUI, FFmpeg, audio & workflow video |
+| **Design** | 13 | UI/UX, desain visual, motion, open media, dan styling antarmuka |
 | **Dokumen** | 5 | Pengolahan Word, PowerPoint, spreadsheet, dan PDF |
-| **Marketing** | 5 | Copywriting, SEO, CRO, email, dan konten sosial |
+| **Marketing** | 6 | Copywriting, SEO, CRO, email, riset tren 30 hari, dan konten sosial |
 | **Development** | 11 | Perencanaan, TDD, debugging, code review, dan MCP |
-| **Tool** | 6 | Utilitas produktivitas, clipping video, dan otomasi |
-| **Games Building** | 7 | Pengembangan game dan aset 3D untuk AI agent |
+| **Tool** | 10 | Utilitas produktivitas, web scraping, mental model skill, dan agent workflow |
+| **Games Building** | 9 | Pengembangan game, React Three Fiber, Blender MCP, dan aset 3D |
 | **Make Fun** | 2 | Repositori eksperimen dan utilitas dari Skyzee |
 
 Lihat daftar lengkap seluruh repositori beserta kredit dan lisensi pembuat aslinya di [ORIGINAL-REPOS-CATALOG.md](./ORIGINAL-REPOS-CATALOG.md).

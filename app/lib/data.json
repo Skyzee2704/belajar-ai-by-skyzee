@@ -1,6 +1,6 @@
 {
  "stats": {
-  "total_repositories": 77,
+  "total_repositories": 91,
   "total_skills_attributed": 548,
   "total_skills_in_old_catalog": 464,
   "local_only_skills_not_in_catalog": 88
@@ -464,6 +464,84 @@
       "id": "Panduan motion design untuk agent, termasuk timing, easing, koreografi, dan prinsip animasi Disney untuk UI.",
       "en": "Motion-design guidance for agents, covering timing, easing, choreography, and Disney animation principles for UI."
      }
+    },
+    {
+     "name": "remotion",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/remotion",
+     "license": "NOASSERTION",
+     "stars": 80238,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Framework React untuk membuat dan me-render video secara programatis lewat kode.",
+      "en": "React framework for creating and rendering videos programmatically with code."
+     }
+    },
+    {
+     "name": "hyperframes",
+     "author": "heygen-com",
+     "url": "https://github.com/heygen-com/hyperframes",
+     "license": "Apache-2.0",
+     "stars": 110138,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Editor video AI open-source dari HeyGen untuk menulis HTML dan me-render video MP4 lewat Claude Code atau Codex.",
+      "en": "Open-source AI video editor by HeyGen to compose in HTML and render MP4 videos with Claude Code or Codex."
+     }
+    },
+    {
+     "name": "FFmpeg",
+     "author": "FFmpeg",
+     "url": "https://github.com/FFmpeg/FFmpeg",
+     "license": "NOASSERTION",
+     "stars": 69845,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Suite multimedia open-source standar industri untuk merakit, mengonversi, dan me-render video serta audio.",
+      "en": "Industry-standard open-source multimedia suite for assembling, converting, and rendering video and audio."
+     }
+    },
+    {
+     "name": "ComfyUI",
+     "author": "Comfy-Org",
+     "url": "https://github.com/Comfy-Org/ComfyUI",
+     "license": "GPL-3.0",
+     "stars": 151935,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Engine visual dan video AI berbasis node modular untuk menjalankan model difusi lokal dengan kontrol penuh.",
+      "en": "Modular node-based diffusion engine and GUI for running local AI image and video generation workflows."
+     }
+    },
+    {
+     "name": "audiocraft",
+     "author": "facebookresearch",
+     "url": "https://github.com/facebookresearch/audiocraft",
+     "license": "MIT",
+     "stars": 24051,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Library AI audio dan musik dari Meta (MusicGen & EnCodec) untuk menghasilkan musik dan efek suara terkontrol.",
+      "en": "Meta's deep learning audio and music generation library featuring MusicGen and EnCodec."
+     }
+    },
+    {
+     "name": "librosa",
+     "author": "librosa",
+     "url": "https://github.com/librosa/librosa",
+     "license": "ISC",
+     "stars": 10246,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Library Python untuk analisis audio, deteksi beat, tempo, dan sinkronisasi musik pada produksi video.",
+      "en": "Python library for audio analysis, beat tracking, tempo detection, and music sync in video pipelines."
+     }
     }
    ]
   },
@@ -667,6 +745,19 @@
       "id": "Skill Claude Code untuk menjaga konsistensi desain antarmuka dengan catatan dan aturan proyek.",
       "en": "A Claude Code skill for consistent interface design using project memory and design rules."
      }
+    },
+    {
+     "name": "openverse",
+     "author": "WordPress",
+     "url": "https://github.com/WordPress/openverse",
+     "license": "MIT",
+     "stars": 1274,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Mesin pencari open-source untuk aset gambar dan audio berlisensi terbuka bebas royalti.",
+      "en": "Open-source search engine for openly licensed images and audio assets."
+     }
     }
    ]
   },
@@ -826,6 +917,19 @@
      "desc": {
       "id": "Menyusun post, thread, carousel, skrip video pendek, dan kalender konten sosial organik.",
       "en": "Creates organic social posts, threads, carousels, short-video scripts, and content calendars."
+     }
+    },
+    {
+     "name": "last30days-skill",
+     "author": "mvanhorn",
+     "url": "https://github.com/mvanhorn/last30days-skill",
+     "license": "MIT",
+     "stars": 85654,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill riset tren 30 hari terakhir lintas Reddit, X, YouTube, TikTok, HN, Polymarket, dan 15+ sumber sosial lainnya.",
+      "en": "Agentic social research skill covering trends across Reddit, X, YouTube, TikTok, HN, Polymarket, and 15+ sources."
      }
     }
    ]
@@ -1089,6 +1193,58 @@
       "id": "Server MCP agar coding agent bisa memakai Chrome DevTools untuk navigasi, JavaScript, console, network, dan screenshot.",
       "en": "An MCP server for coding agents to use Chrome DevTools for navigation, JavaScript, console, network, and screenshots."
      }
+    },
+    {
+     "name": "nuwa-skill",
+     "author": "alchaincyf",
+     "url": "https://github.com/alchaincyf/nuwa-skill",
+     "license": "MIT",
+     "stars": 40746,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill untuk mendistilasi cara berpikir, mental model, heuristik keputusan, dan gaya ekspresi tokoh ke AI agent.",
+      "en": "Skill to distill any thinker's mental models, decision heuristics, and expression style into an AI agent."
+     }
+    },
+    {
+     "name": "Scrapling",
+     "author": "D4Vinci",
+     "url": "https://github.com/D4Vinci/Scrapling",
+     "license": "BSD-3-Clause",
+     "stars": 109864,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Framework web scraping Python adaptif yang menangani mulai dari satu request cepat hingga crawl skala besar.",
+      "en": "Adaptive Python web scraping framework handling everything from single requests to full-scale crawls."
+     }
+    },
+    {
+     "name": "polymarket-agent-skills",
+     "author": "bowen31337",
+     "url": "https://github.com/bowen31337/polymarket-agent-skills",
+     "license": "NOASSERTION",
+     "stars": 2,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill Polymarket untuk coding agent: riset event, scan prediction market, dan streaming data real-time.",
+      "en": "Polymarket agent skill for researching prediction market events and streaming real-time market data."
+     }
+    },
+    {
+     "name": "polymarket-skills",
+     "author": "mjunaidca",
+     "url": "https://github.com/mjunaidca/polymarket-skills",
+     "license": "NOASSERTION",
+     "stars": 103,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Kumpulan skill Polymarket yang dapat dikomposisi untuk analisa mispricing dengan pendekatan paper trading lebih dulu.",
+      "en": "Composable Polymarket agent skills for mispricing analysis with a paper-trading-first workflow."
+     }
     }
    ]
   },
@@ -1205,6 +1361,32 @@
       "id": "28 skill alur kerja Blender 5.3 untuk modeling, UV, PBR, baking, rigging, animasi, export, dan QA.",
       "en": "28 Blender 5.3 workflow skills for modeling, UVs, PBR, baking, rigging, animation, export, and QA."
      }
+    },
+    {
+     "name": "react-three-fiber",
+     "author": "pmndrs",
+     "url": "https://github.com/pmndrs/react-three-fiber",
+     "license": "MIT",
+     "stars": 34500,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Renderer React deklaratif untuk membangun visual dan scene 3D interaktif berbasis Three.js.",
+      "en": "Declarative React renderer for building interactive 3D visuals and scenes with Three.js."
+     }
+    },
+    {
+     "name": "mcp-for-blender",
+     "author": "ahujasid",
+     "url": "https://github.com/ahujasid/mcp-for-blender",
+     "license": "GPL-3.0",
+     "stars": 39917,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Plugin Blender MCP untuk mengendalikan pemodelan, material, dan animasi 3D Blender langsung dari AI agent.",
+      "en": "Blender MCP plugin that lets LLMs and AI agents control 3D modeling, materials, and scenes in Blender."
+     }
     }
    ]
   },
@@ -1301,5 +1483,188 @@
     "en": "<b>Main requirement:</b> An Android or iOS phone with eSIM support. Check your device settings first — if eSIM is not supported, this method cannot be used.\n\n<b>Step 1 — Prepare VPN</b>\nDownload and enable Windscribe VPN (free), then connect to a United States (US) server. Keep the VPN active throughout sign-up until payment is complete.\n\n<b>Step 2 — Open Google Fi</b>\nOpen the following link in your browser:\nhttps://fi.google.com/about/plans/unlimited-premium\n\n<b>Step 3 — Choose Plan</b>\nSelect the <b>Unlimited Premium</b> plan ($65/month). This is the tier that includes the Google AI Ultra benefit, so make sure not to pick a lower plan.\n\n<b>Step 4 — Sign Up</b>\nClick <b>\"Bring my phone\"</b>, then complete registration:\n• Sign in with the Google account you want to use (remember this email for the final step)\n• Enter a US address (you can look up a sample US address on Google)\n• Proceed to the payment page\n\n<b>Step 5 — Pay</b>\nComplete checkout for the $65 plan (only $0.1 is actually charged and it is refunded afterward) until the transaction succeeds and your Google Fi account is active.\n\n<b>Step 6 — Install eSIM</b>\nOnce paid, download the Google Fi app on your phone, sign in with the same account, and follow the in-app instructions to download and activate the eSIM.\n\n<b>Step 7 — Claim Google AI Ultra</b>\nFinally, open in your browser:\nhttps://one.google.com\n\nSign in with the same Google account used for Google Fi. Find the <b>30 TB</b> plan and click <b>Upgrade</b> to activate Google AI Ultra on your account.\n\nDone — enjoy Google AI Ultra!"
    }
   }
- ]
+ ],
+ "marketplaces": [
+  {
+   "id": "agensi",
+   "name": "Agensi",
+   "url": "https://agensi.io/sell",
+   "share": {
+    "id": "70% Creator Share",
+    "en": "70% Creator Share"
+   },
+   "focus": {
+    "id": "SKILL.md & Tools Bawaan",
+    "en": "SKILL.md & Built-in Tools"
+   },
+   "desc": {
+    "id": "Jualan agent skill (SKILL.md) yang langsung terhubung ke tools bawaan seperti video, gambar, voiceover, SEO, sampai cari leads. Pembeli tidak perlu API key; payout ke bank via Stripe atau USDC via Zoneless.",
+    "en": "Sell agent skills (SKILL.md) pre-wired to built-in video, image, voiceover, SEO, and lead tools. Buyers need no API keys; 70% creator share with payouts via Stripe or USDC (Zoneless)."
+   },
+   "payout": {
+    "id": "Fee flat 30% · Payout Stripe / USDC",
+    "en": "30% flat fee · Stripe / USDC payout"
+   }
+  },
+  {
+   "id": "skillsync",
+   "name": "Skillsync",
+   "url": "https://skillsync.com",
+   "share": {
+    "id": "90% Creator Share",
+    "en": "90% Creator Share"
+   },
+   "focus": {
+    "id": "Claude Code & Cursor",
+    "en": "Claude Code & Cursor"
+   },
+   "desc": {
+    "id": "Marketplace khusus agent skills untuk Claude Code, Cursor, dan agent sejenis. Bebas tentukan harga sendiri tanpa biaya bulanan; fee hanya 10% saat terjual (seller saat ini masih sistem invite).",
+    "en": "Dedicated marketplace for Claude Code, Cursor, and similar agent skills. Set your own prices with zero monthly fees and only 10% per sale via Stripe (currently invite-based for sellers)."
+   },
+   "payout": {
+    "id": "Fee 10% saat laku · Payout Stripe",
+    "en": "10% per sale · Stripe payout"
+   }
+  },
+  {
+   "id": "sigrix",
+   "name": "Sigrix",
+   "url": "https://sigrix.io/sell",
+   "share": {
+    "id": "80–85% Creator Share",
+    "en": "80–85% Creator Share"
+   },
+   "focus": {
+    "id": "Skill, Playbook & MCP",
+    "en": "Skills, Playbooks & MCP"
+   },
+   "desc": {
+    "id": "Cakupan lebih luas: bisa jual prompt, persona, SKILL.md, playbook, bundle, sampai MCP server. Creator dapat 80% per penjualan (85% untuk founding seller) tanpa biaya bulanan, review manual 1–2 hari.",
+    "en": "Sell prompts, personas, SKILL.md, playbooks, bundles, and MCP servers. Creators keep 80% per sale (85% for founding sellers) with no monthly fees; manual review takes 1–2 days."
+   },
+   "payout": {
+    "id": "Tanpa biaya bulanan · Review 1–2 hari",
+    "en": "No monthly fee · 1–2 day review"
+   }
+  },
+  {
+   "id": "n8n-creators",
+   "name": "n8n Creator Hub",
+   "url": "https://n8n.io/creators",
+   "share": {
+    "id": "Paid Templates",
+    "en": "Paid Templates"
+   },
+   "focus": {
+    "id": "Workflow Automation JSON",
+    "en": "Workflow Automation JSON"
+   },
+   "desc": {
+    "id": "Cocok untuk kreator workflow automation n8n (lead routing, content factory, dll.). Export JSON-nya lalu jual di sini — kirim 3 template gratis dulu untuk menjadi verified creator sebelum membuka template berbayar.",
+    "en": "Ideal for n8n automation builders (lead routing, content factories, etc.). Submit 3 free templates to become a verified creator, then monetize your exported JSON workflows."
+   },
+   "payout": {
+    "id": "Syarat 3 template gratis dulu",
+    "en": "Requires 3 free templates first"
+   }
+  },
+  {
+   "id": "gumroad",
+   "name": "Gumroad",
+   "url": "https://gumroad.com",
+   "share": {
+    "id": "Paling Fleksibel",
+    "en": "Most Flexible"
+   },
+   "focus": {
+    "id": "Produk Digital & Direct Link",
+    "en": "Digital Products & Direct Links"
+   },
+   "desc": {
+    "id": "Platform paling fleksibel untuk menjual produk AI dalam format apa pun: ebook, template Notion, workflow JSON, aset desain, hingga prompt pack dengan link jualan milik sendiri.",
+    "en": "The most flexible storefront for any AI product format — ebooks, Notion templates, workflow JSON, design assets, and prompt packs — under your own direct link."
+   },
+   "payout": {
+    "id": "Fee 10% + $0.50 (link sendiri) / 30% Discover",
+    "en": "10% + $0.50 direct / 30% Discover"
+   }
+  },
+  {
+   "id": "whop",
+   "name": "Whop",
+   "url": "https://whop.com",
+   "share": {
+    "id": "Membership & Storefront",
+    "en": "Memberships & Storefront"
+   },
+   "focus": {
+    "id": "Komunitas & Micro-Product",
+    "en": "Communities & Micro-Products"
+   },
+   "desc": {
+    "id": "Pas untuk menjual akses komunitas, prompt library, AI tools, atau paket langganan micro-product. Sudah dilengkapi storefront dan sistem membership bawaan.",
+    "en": "Great for selling community access, prompt libraries, AI tools, or micro-product subscriptions with built-in storefront and membership management."
+   },
+   "payout": {
+    "id": "Fee mulai 2.7% + $0.30 kartu domestik",
+    "en": "Starts at 2.7% + $0.30 domestic card"
+   }
+  },
+  {
+   "id": "lemonsqueezy",
+   "name": "Lemon Squeezy",
+   "url": "https://lemonsqueezy.com",
+   "share": {
+    "id": "Global Merchant of Record",
+    "en": "Global Merchant of Record"
+   },
+   "focus": {
+    "id": "Plugin, Digital & AI Wrapper",
+    "en": "Plugins, Digital & AI Wrappers"
+   },
+   "desc": {
+    "id": "Alternatif Gumroad untuk menjual produk digital, plugin, atau AI wrapper ke pasar global. Pajak internasional otomatis ditangani sebagai Merchant of Record.",
+    "en": "Global alternative to Gumroad for digital products, plugins, and AI wrappers — international sales tax is handled automatically as Merchant of Record."
+   },
+   "payout": {
+    "id": "Fee 5% + $0.50 · Pajak otomatis",
+    "en": "5% + $0.50 fee · Automatic tax"
+   }
+  },
+  {
+   "id": "promptbase",
+   "name": "PromptBase",
+   "url": "https://promptbase.com",
+   "bonus": true,
+   "share": {
+    "id": "Bonus · Khusus Prompt",
+    "en": "Bonus · Prompt Marketplace"
+   },
+   "focus": {
+    "id": "Prompt Teks & Gambar",
+    "en": "Text & Image Prompts"
+   },
+   "desc": {
+    "id": "Kalau fokusmu murni menjual prompt teks atau gambar, PromptBase masih aktif dan ramai dipakai pembeli global.",
+    "en": "If you focus purely on text or image prompts, PromptBase remains an active global prompt marketplace."
+   },
+   "payout": {
+    "id": "Fee 20% marketplace / 0% link referral sendiri",
+    "en": "20% marketplace / 0% own referral link"
+   }
+  }
+ ],
+ "marketplace_tips": {
+  "id": [
+   "Jangan cuma jual 1 prompt mentah — kemas jadi skill siap pakai, workflow jalan, atau solusi yang langsung membereskan masalah spesifik.",
+   "Untuk workflow n8n/Make, pastikan seluruh API key dan data pribadi sudah dibersihkan lalu sertakan README singkat cara pakainya.",
+   "Manfaatkan marketplace baru seperti Agensi atau Sigrix untuk early traffic, tapi tetap pajang juga di Gumroad atau Whop supaya punya link jualan sendiri."
+  ],
+  "en": [
+   "Don't just sell a single raw prompt — package it as a ready-to-run skill, working workflow, or solution to a specific problem.",
+   "For n8n/Make workflows, strip all API keys and personal data first and include a clear, concise README.",
+   "Use newer marketplaces like Agensi or Sigrix for early traffic, while keeping listings on Gumroad or Whop so you own your direct sales link."
+  ]
+ }
 }

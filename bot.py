@@ -1775,6 +1775,64 @@ async def build_quiz_prompt(
     return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
 
 
+SKILL_MARKETPLACES: list[dict[str, str]] = [
+    {
+        "name": "Agensi",
+        "url": "https://agensi.io/sell",
+        "badge": "70% share · SKILL.md",
+        "desc": "Jual agent skill (SKILL.md) yang nyambung ke tools bawaan (video, gambar, voiceover, SEO, leads). Buyer tanpa API key, payout bank via Stripe atau USDC (Zoneless).",
+    },
+    {
+        "name": "Skillsync",
+        "url": "https://skillsync.com",
+        "badge": "90% share · Claude Code & Cursor",
+        "desc": "Marketplace khusus agent skills untuk Claude Code, Cursor, dan sejenisnya. Bebas tentukan harga, fee 10% saat laku tanpa biaya bulanan (seller via invite).",
+    },
+    {
+        "name": "Sigrix",
+        "url": "https://sigrix.io/sell",
+        "badge": "80–85% share · Skill & MCP",
+        "desc": "Jual prompt, persona, SKILL.md, playbook, bundle, sampai MCP server. Creator dapat 80% (85% founding seller), tanpa biaya bulanan, review manual 1–2 hari.",
+    },
+    {
+        "name": "n8n Creator Hub",
+        "url": "https://n8n.io/creators",
+        "badge": "Workflow JSON · n8n",
+        "desc": "Jual workflow automation n8n (lead routing, content factory, dll.) dalam format JSON. Kirim 3 template gratis dulu untuk jadi verified creator.",
+    },
+    {
+        "name": "Gumroad",
+        "url": "https://gumroad.com",
+        "badge": "Paling fleksibel · Direct link",
+        "desc": "Jual produk AI dalam format apa pun (ebook, template Notion, workflow JSON, aset desain, prompt pack). Fee 10% + $0.50 (link sendiri) / 30% Discover.",
+    },
+    {
+        "name": "Whop",
+        "url": "https://whop.com",
+        "badge": "Komunitas & Membership",
+        "desc": "Cocok untuk jual akses komunitas, prompt library, AI tools, atau langganan micro-product. Fee mulai 2.7% + $0.30 (kartu domestik) + storefront bawaan.",
+    },
+    {
+        "name": "Lemon Squeezy",
+        "url": "https://lemonsqueezy.com",
+        "badge": "Global Tax MoR · Plugin & SaaS",
+        "desc": "Alternatif Gumroad untuk produk digital, plugin, atau AI wrapper ke pasar global. Pajak otomatis di-handle (Merchant of Record), fee 5% + $0.50.",
+    },
+    {
+        "name": "PromptBase (Bonus)",
+        "url": "https://promptbase.com",
+        "badge": "Khusus Prompt",
+        "desc": "Kalau fokus murni jualan prompt teks atau gambar — fee 20% di marketplace, 0% lewat link referral sendiri.",
+    },
+]
+
+SKILL_MARKETPLACE_TIPS: list[str] = [
+    "Jangan cuma jual 1 prompt mentah — bungkus jadi skill siap jalan, workflow, atau solusi masalah spesifik.",
+    "Untuk workflow n8n/Make, bersihkan semua API key & data pribadi lalu sertakan README singkat cara pakainya.",
+    "Pakai marketplace baru (Agensi/Sigrix) buat early traffic, tapi tetap pajang juga di Gumroad atau Whop biar punya link jualan sendiri.",
+]
+
+
 def build_main_menu_text(
     remaining: timedelta | None = None,
     *,
@@ -1794,6 +1852,7 @@ def build_main_menu_text(
         "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 9 kategori repo\n"
         "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
         "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
+        "• 💸 <b>Jual Skill AI</b> — 7+ marketplace aktif untuk jualan skill &amp; produk AI\n"
         "• 📱 <b>Buka Mini App</b> — Katalog versi web, langsung di Telegram\n"
         "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
         "• /status — Cek status unlock &amp; sisa waktu"
@@ -1809,11 +1868,35 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
+                InlineKeyboardButton("💸 Jual Skill AI", callback_data="menu:jual"),
+            ],
+            [
                 InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
             ],
             [build_mini_app_button()],
         ]
     )
+
+
+def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
+    """Bangun pesan 1-bubble daftar tempat jualan skill AI + tips mulai."""
+    blocks = [
+        "💸 <b>Tempat Jualan Skill &amp; Produk AI</b>\n"
+        "Sudah bikin agent skill, workflow automation, atau template? "
+        "Ini platform aktif yang bisa langsung kamu pakai:"
+    ]
+    for i, m in enumerate(SKILL_MARKETPLACES, start=1):
+        blocks.append(
+            f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
+            f"— <i>{html.escape(m['badge'])}</i>\n{html.escape(m['desc'])}"
+        )
+    tips_block = "💡 <b>Tips Sebelum Mulai:</b>\n" + "\n".join(
+        f"• {html.escape(tip)}" for tip in SKILL_MARKETPLACE_TIPS
+    )
+    blocks.append(tips_block)
+    text = "\n\n".join(blocks)
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="menu:main")]])
+    return text, kb
 
 
 def build_tutorials_menu() -> tuple[str, InlineKeyboardMarkup]:
@@ -2777,6 +2860,14 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         if context.user_data is not None:
             context.user_data.pop("awaiting_search", None)
         text, keyboard = build_tutorials_menu()
+        await _safe_edit_message_text(
+            query, text, parse_mode=ParseMode.HTML, reply_markup=keyboard,
+            disable_web_page_preview=True,
+        )
+    elif action == "jual":
+        if context.user_data is not None:
+            context.user_data.pop("awaiting_search", None)
+        text, keyboard = build_marketplace_menu()
         await _safe_edit_message_text(
             query, text, parse_mode=ParseMode.HTML, reply_markup=keyboard,
             disable_web_page_preview=True,

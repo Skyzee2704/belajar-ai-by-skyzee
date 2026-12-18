@@ -144,13 +144,13 @@ const COPY = {
     stars: '{n} bintang', openRepo: 'Buka di {host}',
     repoCredit: 'Sumber: {author}. Seluruh kode dan isi repo tetap berada di tautan aslinya.',
     tutorialBadge: 'Panduan Praktis', tutorialLabel: 'Baca panduan',
-    menuCategory: 'Kategori', menuTutorial: 'Tutorial', menuSell: 'Jual Skill', mainMenu: 'Menu utama',
+    menuCategory: 'Kategori', menuTutorial: 'Tutorial', menuSell: 'Marketplace', mainMenu: 'Menu utama',
     tutorialLead: 'Panduan langkah demi langkah dari Skyzee, ringkas dan siap langsung kamu praktikkan.',
     sellBadge: 'Monetisasi Karya AI',
-    sellLead: 'Sudah bikin agent skill, workflow automation, atau template AI? Ini kumpulan marketplace aktif yang bisa langsung kamu pakai buat jualan.',
+    sellLead: 'Sudah bikin agent skill, prompt, workflow automation, template, atau produk AI lainnya? Ini kumpulan marketplace aktif yang bisa langsung kamu pakai buat jualan.',
     sellOpen: 'Kunjungi Platform',
     sellTipsTitle: 'Tips Sebelum Mulai Jualan',
-    sellTipsNote: 'Market skill & agent AI masih baru — justru waktu terbaik buat mulai tes produk kecil-kecilan lebih dulu.',
+    sellTipsNote: 'Market produk, skill, & workflow AI masih baru — justru waktu terbaik buat mulai tes produk kecil-kecilan lebih dulu.',
     backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web', webOpen: 'Web aktif', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
     support: 'Support Me', supportTitle: 'Dukung Skyzee',
@@ -229,13 +229,13 @@ const COPY = {
     stars: '{n} stars', openRepo: 'Open on {host}',
     repoCredit: 'Source: {author}. All code and content live at the original repository.',
     tutorialBadge: 'Practical Guide', tutorialLabel: 'Read guide',
-    menuCategory: 'Category', menuTutorial: 'Tutorial', menuSell: 'Sell Skills', mainMenu: 'Main menu',
+    menuCategory: 'Category', menuTutorial: 'Tutorial', menuSell: 'Marketplace', mainMenu: 'Main menu',
     tutorialLead: 'Step-by-step guides from Skyzee, concise and ready to put into practice.',
-    sellBadge: 'Monetize AI Skills',
-    sellLead: 'Built an agent skill, automation workflow, or AI template? Here are active marketplaces where you can start selling right away.',
+    sellBadge: 'Monetize AI Creations',
+    sellLead: 'Built an agent skill, prompt pack, automation workflow, template, or AI digital product? Here are active marketplaces where you can start selling right away.',
     sellOpen: 'Visit Platform',
     sellTipsTitle: 'Tips Before You Launch',
-    sellTipsNote: 'The AI skill & agent market is still early — the best time to test focused, small products first.',
+    sellTipsNote: 'The AI product, skill & workflow market is still early — the best time to test focused, small products first.',
     backTutorials: 'Back to tutorials',
     previewModes: 'Preview mode', webMode: 'Web', webOpen: 'Web active', tgLocked: 'TG locked', tgOpen: 'TG active', adminMode: 'Admin',
     support: 'Support Me', supportTitle: 'Support Skyzee',
@@ -1557,7 +1557,7 @@ export default function Page() {
                   ) : menu === 'jual' ? (
                     <>
                       <span className="eyebrow">{t.sellBadge}</span>
-                      <h1>{lang === 'id' ? <>Tempat Jualan <span className="accent-word">Skill AI</span></> : <>Sell Your <span className="accent-word">AI Skills</span></>}</h1>
+                      <h1>{lang === 'id' ? <>Marketplace <span className="accent-word">Karya AI</span></> : <>AI Creator <span className="accent-word">Marketplaces</span></>}</h1>
                       <p className="lead">{t.sellLead}</p>
                     </>
                   ) : (

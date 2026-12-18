@@ -44,7 +44,7 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis — te
 
 ## Ringkasan
 
-**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **9 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Tempat Jualan Skill AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
+**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **9 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
 
 > [!NOTE]
 > **Source-Available (Audit & Bug Report Only)** — Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
@@ -67,7 +67,7 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 
 - **Katalog Link-Only Terkurasi** — Menghimpun 91 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
 - **Tutorial Langkah demi Langkah** — Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
-- **Tempat Jualan Skill AI** — Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) lengkap dengan rincian fee/share serta tips monetisasi karya AI.
+- **Marketplace Karya AI** — Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) untuk menjual agent skill, prompt, workflow, template, hingga produk digital AI lengkap dengan info fee/share serta tips mulai.
 - **Akses Gratis Berbasis Kuis Singkat** — Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
 - **Autentikasi Modern Tanpa Password** — Login Web memakai Email OTP via **Privy** (cooldown 1 menit per email, verifikasi JWT ES256 di backend, dan cookie sesi `HttpOnly; Secure; SameSite=Lax` bertanda tangan HMAC).
 - **Panel Admin Terintegrasi** — Manajemen member gabungan (Telegram & Web), analitik klik agregat per repositori & sumber, serta sistem broadcast Telegram berformat HTML resmi dengan pengiriman *chunked batching* (`30 pesan / 2 detik`, `120 user / batch`) dan progres real-time anti-timeout.

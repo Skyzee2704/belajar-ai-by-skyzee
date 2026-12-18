@@ -1852,7 +1852,7 @@ def build_main_menu_text(
         "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 9 kategori repo\n"
         "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
         "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
-        "• 💸 <b>Jual Skill AI</b> — 7+ marketplace aktif untuk jualan skill &amp; produk AI\n"
+        "• 💸 <b>Marketplace AI</b> — 7+ tempat jualan skill, prompt, workflow &amp; produk AI\n"
         "• 📱 <b>Buka Mini App</b> — Katalog versi web, langsung di Telegram\n"
         "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
         "• /status — Cek status unlock &amp; sisa waktu"
@@ -1868,7 +1868,7 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
             ],
             [
                 InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
-                InlineKeyboardButton("💸 Jual Skill AI", callback_data="menu:jual"),
+                InlineKeyboardButton("💸 Marketplace AI", callback_data="menu:jual"),
             ],
             [
                 InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
@@ -1881,9 +1881,9 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
 def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
     """Bangun pesan 1-bubble daftar tempat jualan skill AI + tips mulai."""
     blocks = [
-        "💸 <b>Tempat Jualan Skill &amp; Produk AI</b>\n"
-        "Sudah bikin agent skill, workflow automation, atau template? "
-        "Ini platform aktif yang bisa langsung kamu pakai:"
+        "💸 <b>Marketplace Karya &amp; Produk AI</b>\n"
+        "Sudah bikin agent skill, prompt, workflow automation, atau template AI? "
+        "Ini platform aktif yang bisa langsung kamu pakai buat jualan:"
     ]
     for i, m in enumerate(SKILL_MARKETPLACES, start=1):
         blocks.append(

@@ -381,15 +381,23 @@ class WebhookTest(unittest.TestCase):
         cls.thread.start()
         cls.secret = bot.TELEGRAM_WEBHOOK_SECRET
         assert cls.secret, "TELEGRAM_WEBHOOK_SECRET kosong di .env.local"
-        # Token path admin khusus tes (token asli tidak pernah dipakai di tes).
-        cls._orig_admin_token_hash = webhook._ADMIN_PATH_TOKEN_SHA256
-        webhook._ADMIN_PATH_TOKEN_SHA256 = hashlib.sha256(
-            TEST_ADMIN_TOKEN.encode()
-        ).hexdigest()
+        # Password & token path admin khusus tes (nilai produksi tidak ada di kode/tes).
+        cls._orig_admin_password = os.environ.get("ADMIN_PASSWORD")
+        cls._orig_admin_token = os.environ.get("ADMIN_PATH_TOKEN")
+        cls._test_admin_password = "tes-admin-password-unit-123"
+        os.environ["ADMIN_PASSWORD"] = cls._test_admin_password
+        os.environ["ADMIN_PATH_TOKEN"] = TEST_ADMIN_TOKEN
 
     @classmethod
     def tearDownClass(cls):
-        webhook._ADMIN_PATH_TOKEN_SHA256 = cls._orig_admin_token_hash
+        if cls._orig_admin_password is None:
+            os.environ.pop("ADMIN_PASSWORD", None)
+        else:
+            os.environ["ADMIN_PASSWORD"] = cls._orig_admin_password
+        if cls._orig_admin_token is None:
+            os.environ.pop("ADMIN_PATH_TOKEN", None)
+        else:
+            os.environ["ADMIN_PATH_TOKEN"] = cls._orig_admin_token
         cls.server.shutdown()
         cls.server.server_close()
         # Semua akses DB lewat loop permanen webhook (pool terikat ke loop itu).
@@ -742,8 +750,8 @@ class WebhookTest(unittest.TestCase):
                 self.assertIn("<form", body)
                 self.assertIn('type="password"', body)
                 self.assertIn('<form method="post">', body)
-                self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
-                self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+                self.assertNotIn(self._test_admin_password, body)
+                self.assertNotIn(TEST_ADMIN_TOKEN, body)
                 self.assertNotIn("admin_session=", body)
                 self.assertNotIn("Daftar User", body)
 
@@ -792,7 +800,7 @@ class WebhookTest(unittest.TestCase):
         self.assertIn("<form", body)
         self.assertNotIn(TEST_ADMIN_TOKEN, body)
         self.assertIn('<form method="post">', body)
-        self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+        self.assertNotIn(self._test_admin_password, body)
 
     def test_admin_get_via_rewrite_wrong_query_token_404(self):
         status, _, body = self._req_raw(
@@ -810,8 +818,8 @@ class WebhookTest(unittest.TestCase):
         self.assertNotIn(TEST_ADMIN_TOKEN, body)
         self.assertIn('<form method="post">', body)
         # Tidak ada hash/digest di respons mana pun.
-        self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
-        self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+        self.assertNotIn(self._test_admin_password, body)
+        self.assertNotIn(TEST_ADMIN_TOKEN, body)
         self.assertNotIn("admin_session=", body)
         self.assertNotIn("Daftar User", body)
 
@@ -834,7 +842,7 @@ class WebhookTest(unittest.TestCase):
             )
             self.assertEqual(status, 401)
             self.assertIn("Password salah", body)
-            self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
+            self.assertNotIn(self._test_admin_password, body)
             self.assertNotIn("Daftar User", body)
         finally:
             webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
@@ -974,24 +982,18 @@ class WebhookTest(unittest.TestCase):
             self.assertIn('href="/admin/stats"', body)
             self.assertNotIn("Kirim Pesan ke Semua User", body)
             self.assertNotIn("Repo Terpopuler", body)
-            self.assertNotIn(webhook._ADMIN_PASSWORD_DIGEST.hex(), body)
-            self.assertNotIn(webhook._ADMIN_PATH_TOKEN_SHA256, body)
+            self.assertNotIn(self._test_admin_password, body)
+            self.assertNotIn(TEST_ADMIN_TOKEN, body)
             self.assertNotIn(TEST_ADMIN_TOKEN, body)
         finally:
             webhook._run(_cleanup_user(555444333))
 
     def test_admin_login_post_correct_password_redirects_to_member(self):
         """POST /admin/login password benar -> 303 /admin/member + cookie
-        sesi Path=/admin. Digest di-patch ke password tes (password asli
-        tidak pernah ada di tes)."""
-        orig_digest = webhook._ADMIN_PASSWORD_DIGEST
+        sesi Path=/admin (menggunakan env ADMIN_PASSWORD khusus tes)."""
+        orig_password = os.environ.get("ADMIN_PASSWORD")
         test_password = "tes-login-ok-123"
-        webhook._ADMIN_PASSWORD_DIGEST = hashlib.pbkdf2_hmac(
-            "sha256",
-            test_password.encode("utf-8"),
-            webhook._ADMIN_PBKDF2_SALT,
-            webhook._ADMIN_PBKDF2_ITERATIONS,
-        )
+        os.environ["ADMIN_PASSWORD"] = test_password
         try:
             status, headers, _ = self._req_raw(
                 "POST", "/admin/login",
@@ -1008,7 +1010,10 @@ class WebhookTest(unittest.TestCase):
             self.assertIn("Path=/admin", set_cookie)
             self.assertIn("HttpOnly", set_cookie)
         finally:
-            webhook._ADMIN_PASSWORD_DIGEST = orig_digest
+            if orig_password is None:
+                os.environ.pop("ADMIN_PASSWORD", None)
+            else:
+                os.environ["ADMIN_PASSWORD"] = orig_password
             webhook._run(_cleanup_admin_ip("203.0.113.77"))
 
     def test_admin_login_post_wrong_password_401(self):

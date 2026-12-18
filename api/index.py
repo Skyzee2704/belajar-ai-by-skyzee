@@ -6,20 +6,14 @@ menerima update Telegram, memverifikasi header
 memprosesnya via python-telegram-bot Application (initialize sekali per
 instance warm, lalu process_update per request).
 
-GET /admin/<token-64-hex>: halaman admin read-only (daftar user Neon) di
-balik path rahasia 256-bit + login password — yang ditanam di kode hanya
-HASH PBKDF2 passwordnya dan SHA-256 token path, bukan password/token itu
-sendiri; sesi berupa cookie HMAC HttpOnly + Secure; 5x login gagal dari
-satu IP -> kunci 15 menit (tabel admin_login_attempts di Neon).
-
-Admin dipecah jadi 3 halaman bersih TANPA hash/token di URL (Sky,
-5 Des 2026): /admin/member (daftar user), /admin/broadcast (form kirim
-pesan), /admin/stats (ranking repo terpopuler). Ketiganya dilindungi
-SESSION COOKIE 7 hari yang sama — login sekali di /admin atau
-/admin/login (password + lockout IP seperti di atas), lalu cookie yang
-menjaga sesi. URL lama /admin/<token> tetap jalan sebagai pintu masuk:
-GET ke sana memverifikasi token, lalu set cookie sesi + redirect 302 ke
-/admin/member.
+GET /admin, /admin/login, /admin/member, /admin/broadcast, /admin/stats:
+panel admin yang dilindungi password dari env var `ADMIN_PASSWORD` (tidak
+ada password/hash yang ditanam di kode), cookie sesi `admin_session`
+HttpOnly + Secure bertanda tangan HMAC-SHA256 (memadukan `ADMIN_PASSWORD`
+dan secret env server), serta lockout IP persisten di Neon (5x gagal ->
+kunci 15 menit via tabel `admin_login_attempts`). Jalur legacy
+`/admin/<token-64-hex>` nonaktif secara default kecuali env
+`ADMIN_PATH_TOKEN` disetel secara eksplisit.
 
 GET /go (atau /api/index.py?go=1): redirect Shopee bertanda tangan,
 catat klik di Postgres sebelum mengirim respons 302.
@@ -378,53 +372,55 @@ def _secret_ok(received: str | None) -> bool:
     return hmac.compare_digest(received, expected)
 
 
-# --- Admin /admin (read-only, daftar user) ---
-# Keamanan: password TIDAK PERNAH tertulis plaintext di mana pun. Yang
-# ditanam di kode hanya HASH PBKDF2-HMAC-SHA256-nya (salt + iterasi di bawah).
-# Sesi login berupa HMAC atas digest itu, bukan digest itu sendiri — jadi
-# nilai cookie maupun isi respons TIDAK PERNAH mengandung password/hash.
-#
-# Lapisan tambahan (Sky, 2 Des 2026):
-#  - Secret path 256-bit: /admin HANYA dilayani di /admin/<token-64-hex>.
-#    Yang ditanam di kode hanya SHA-256 hex token itu, bukan tokennya.
-#    Tanpa token / token salah -> 404 (tidak bocor bahwa endpoint itu ada).
-#  - Rate limit + lockout persist di Neon (tabel admin_login_attempts):
-#    5x gagal -> kunci IP 15 menit, dicek SEBELUM verifikasi password.
-_ADMIN_PBKDF2_SALT = b"belajar-ai-admin-v1"
-_ADMIN_PBKDF2_ITERATIONS = 100000
-_ADMIN_PASSWORD_DIGEST = bytes.fromhex(
-    "30bd8b81a55d6c2d4a6318c16ed4d19d935bfeff4124a04b92d9ce8a13e07947"
-)
-_ADMIN_PATH_TOKEN_SHA256 = (
-    "5d67d08ec435465418a43c90921e59d47b4cafb0f1e3c432f3f60d9afe3f2e64"
-)
-_ADMIN_SESSION_LABEL = b"admin-session"
+# --- Admin /admin (member, broadcast, stats) ---
+# Keamanan: password admin dibaca dari env var `ADMIN_PASSWORD` (fail closed
+# jika kosong — tidak ada password atau hash yang ditanam di source code).
+# Cookie sesi `admin_session` berupa HMAC-SHA256 dengan kunci server-side
+# (`ADMIN_SESSION_SECRET` / `TELEGRAM_WEBHOOK_SECRET`), jadi tidak bisa
+# dipalsukan dari source code publik dan otomatis hangus bila password diganti.
+# Rate limit + lockout persisten di Neon (`admin_login_attempts`): 5x salah
+# -> kunci IP 15 menit, dicek SEBELUM verifikasi password.
+_ADMIN_SESSION_LABEL = b"admin-session-v2|"
 _ADMIN_COOKIE = "admin_session"
 _ADMIN_COOKIE_MAX_AGE = 7 * 24 * 3600  # 7 hari
 _ADMIN_MAX_ATTEMPTS = 5
 _ADMIN_LOCKOUT_MINUTES = 15
 
 
+def _admin_password() -> str:
+    return os.getenv("ADMIN_PASSWORD", "").strip()
+
+
 def _admin_password_matches(password: str) -> bool:
-    """Cek password terhadap digest PBKDF2 yang ditanam di kode."""
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        _ADMIN_PBKDF2_SALT,
-        _ADMIN_PBKDF2_ITERATIONS,
+    """Cek password terhadap env var ADMIN_PASSWORD (fail closed bila kosong)."""
+    expected = _admin_password()
+    if not expected or not password:
+        return False
+    return hmac.compare_digest(
+        password.encode("utf-8"), expected.encode("utf-8")
     )
-    return hmac.compare_digest(digest, _ADMIN_PASSWORD_DIGEST)
 
 
 def _admin_session_value() -> str:
-    """Nilai cookie sesi: HMAC-SHA256(digest, 'admin-session')."""
+    """Nilai cookie sesi: HMAC-SHA256(secret_env, 'admin-session-v2|' + password)."""
+    expected = _admin_password()
+    if not expected:
+        return ""
+    key_raw = (
+        os.getenv("ADMIN_SESSION_SECRET")
+        or bot_module.TELEGRAM_WEBHOOK_SECRET
+        or expected
+    ).strip()
     return hmac.new(
-        _ADMIN_PASSWORD_DIGEST, _ADMIN_SESSION_LABEL, hashlib.sha256
+        key_raw.encode("utf-8"),
+        _ADMIN_SESSION_LABEL + expected.encode("utf-8"),
+        hashlib.sha256,
     ).hexdigest()
 
 
 def _admin_session_valid(value: str | None) -> bool:
-    return bool(value) and hmac.compare_digest(value, _admin_session_value())
+    expected = _admin_session_value()
+    return bool(value and expected) and hmac.compare_digest(value, expected)
 
 
 def _admin_cookie_value(headers) -> str | None:
@@ -621,10 +617,17 @@ def _admin_request_token(path: str, query: str) -> str | None:
 
 
 def _admin_path_token_valid(token: str | None) -> bool:
+    """Validasi token path legacy /admin/<64-hex> dari env (fail closed bila kosong)."""
     if not token:
         return False
-    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    return hmac.compare_digest(digest, _ADMIN_PATH_TOKEN_SHA256)
+    expected_token = os.getenv("ADMIN_PATH_TOKEN", "").strip()
+    if expected_token:
+        return hmac.compare_digest(token, expected_token)
+    expected_hash = os.getenv("ADMIN_PATH_TOKEN_SHA256", "").strip().lower()
+    if expected_hash:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(digest, expected_hash)
+    return False
 
 
 # --- Broadcast sekali-kirim (Sky, 5 Des 2026) ---

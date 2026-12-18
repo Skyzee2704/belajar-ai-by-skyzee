@@ -1,0 +1,45 @@
+Belajar AI oleh Skyzee — Source-Available License (All Rights Reserved)
+
+Copyright (c) 2026 Skyzee (@Skyzee2704). All rights reserved.
+
+This repository is made publicly visible as a source-available application for
+transparency, code review, security auditing, and bug reporting. It is NOT
+open-source software.
+
+1. Permitted Uses
+   You are granted a limited, non-exclusive, revocable right to:
+   (a) View, read, and audit the source code in this repository;
+   (b) Report bugs, suggest improvements, or disclose security vulnerabilities
+       to the copyright holder;
+   (c) Submit pull requests with bug fixes or improvements to this repository
+       (by submitting a pull request, you grant the copyright holder a perpetual,
+       worldwide, royalty-free right to use and incorporate your contribution).
+
+2. Prohibited Uses
+   Without prior written permission from the copyright holder (Skyzee), you may
+   NOT:
+   (a) Copy, clone, rebrand, or create a derivative or competing application,
+       website, Telegram bot, or Telegram Mini App using this source code, UI
+       design, or brand assets;
+   (b) Deploy, host, or operate your own instance of this application, whether
+       for commercial or non-commercial purposes;
+   (c) Redistribute, resell, sublicense, or publish modified or unmodified
+       copies of this codebase or its brand assets.
+
+3. Third-Party Repositories & Dependencies
+   - External repositories referenced in the catalog (original-repos-catalog.json,
+     app/lib/data.json, and ORIGINAL-REPOS-CATALOG.md) are included strictly as
+     links and summary descriptions. Their source code is not part of this
+     repository and remains subject to the licenses of their respective owners.
+   - Third-party packages listed in package.json and requirements.txt remain
+     governed by their own respective open-source licenses.
+
+4. Disclaimer
+   THE SOFTWARE AND DOCUMENTATION ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+For permission inquiries or security disclosures, contact Skyzee via:
+- GitHub: https://github.com/Skyzee2704
+- X (Twitter): https://x.com/SkyzeeReal
+- Threads: https://threads.com/@rizianazubistra

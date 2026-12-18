@@ -12,3 +12,4 @@ venv/
 .neon
 node_modules/
 .next/
+AGENTS.md

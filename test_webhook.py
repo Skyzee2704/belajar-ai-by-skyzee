@@ -2529,9 +2529,13 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             "Cara Mendapatkan 3B Token Muse Gratis",
             detail2.callback_query.edit_message_text.call_args.args[0],
         )
-        # Tutorial kedua masih placeholder — rangkumannya belum dikirim Sky.
+        # Tutorial kedua sudah berisi panduan klaim 3B token Muse gratis.
         self.assertIn(
-            "Segera hadir",
+            "sondevstorebot",
+            detail2.callback_query.edit_message_text.call_args.args[0],
+        )
+        self.assertIn(
+            "Claim Your 3B Bonus Muse Tokens",
             detail2.callback_query.edit_message_text.call_args.args[0],
         )
 

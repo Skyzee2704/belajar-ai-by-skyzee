@@ -44,7 +44,7 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis yang t
 
 ## Ringkasan
 
-**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **12 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
+**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **12 kategori**, **3 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
 
 > [!NOTE]
 > **Source-Available (Audit & Bug Report Only):** Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
@@ -94,12 +94,11 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 Lihat daftar lengkap seluruh repositori beserta kredit dan lisensi pembuat aslinya di [ORIGINAL-REPOS-CATALOG.md](./ORIGINAL-REPOS-CATALOG.md).
 
 <details>
-<summary><strong>Lihat daftar tutorial di dalam aplikasi (4 panduan)</strong></summary>
+<summary><strong>Lihat daftar tutorial di dalam aplikasi (3 panduan)</strong></summary>
 
 1. **Cara Membuat Akun Muse:** Panduan langkah demi langkah pendaftaran akun Muse dengan VPN & referral.
-2. **Cara Mendapatkan 3B Token Muse Gratis:** Rangkuman panduan klaim token Muse gratis.
+2. **Cara Mendapatkan 3B Token Muse Gratis:** Panduan klaim bonus 3B token Muse gratis lewat bot Telegram dengan kode referral akun Muse.
 3. **Chrome DevTools Protocol Tanpa MCP:** Mengendalikan Chrome langsung lewat WebSocket CDP dengan contoh Python.
-4. **Metode Legal Google AI Ultra:** Panduan lengkap aktivasi Google Fi eSIM untuk klaim benefit Google AI Ultra.
 
 </details>
 

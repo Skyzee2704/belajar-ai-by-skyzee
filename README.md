@@ -7,7 +7,7 @@
 # Belajar AI oleh Skyzee
 
 **Bangun lebih cepat dengan skill AI pilihan.**<br />
-Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis — tersinkron serempak di **Web App**, **Telegram Mini App**, dan **Bot Telegram**.
+Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis yang tersinkron di **Web App**, **Telegram Mini App**, dan **Bot Telegram**.
 
 <p align="center">
   <a href="https://sky-belajar-ai-bot.vercel.app"><strong>Web App</strong></a>
@@ -47,7 +47,7 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis — te
 **Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **9 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
 
 > [!NOTE]
-> **Source-Available (Audit & Bug Report Only)** — Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
+> **Source-Available (Audit & Bug Report Only):** Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
 
 ---
 
@@ -65,12 +65,12 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 
 ## Fitur Utama
 
-- **Katalog Link-Only Terkurasi** — Menghimpun 91 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
-- **Tutorial Langkah demi Langkah** — Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
-- **Marketplace Karya AI** — Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) untuk menjual agent skill, prompt, workflow, template, hingga produk digital AI lengkap dengan info fee/share serta tips mulai.
-- **Akses Gratis Berbasis Kuis Singkat** — Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
-- **Autentikasi Modern Tanpa Password** — Login Web memakai Email OTP via **Privy** (cooldown 1 menit per email, verifikasi JWT ES256 di backend, dan cookie sesi `HttpOnly; Secure; SameSite=Lax` bertanda tangan HMAC).
-- **Panel Admin Terintegrasi** — Manajemen member gabungan (Telegram & Web), analitik klik agregat per repositori & sumber, serta sistem broadcast Telegram berformat HTML resmi dengan pengiriman *chunked batching* (`30 pesan / 2 detik`, `120 user / batch`) dan progres real-time anti-timeout.
+- **Katalog Link-Only Terkurasi:** Menghimpun 91 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
+- **Tutorial Langkah demi Langkah:** Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
+- **Marketplace Karya AI:** Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) untuk menjual agent skill, prompt, workflow, template, hingga produk digital AI lengkap dengan info fee/share serta tips mulai.
+- **Akses Gratis Berbasis Kuis Singkat:** Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
+- **Autentikasi Modern Tanpa Password:** Login Web memakai Email OTP via **Privy** (cooldown 1 menit per email, verifikasi JWT ES256 di backend, dan cookie sesi `HttpOnly; Secure; SameSite=Lax` bertanda tangan HMAC).
+- **Panel Admin Terintegrasi:** Manajemen member gabungan (Telegram & Web), analitik klik agregat per repositori & sumber, serta sistem broadcast Telegram berformat HTML resmi dengan pengiriman *chunked batching* (`30 pesan / 2 detik`, `120 user / batch`) dan progres real-time anti-timeout.
 
 ---
 
@@ -93,10 +93,10 @@ Lihat daftar lengkap seluruh repositori beserta kredit dan lisensi pembuat aslin
 <details>
 <summary><strong>Lihat daftar tutorial di dalam aplikasi (4 panduan)</strong></summary>
 
-1. **Cara Membuat Akun Muse** — Panduan langkah demi langkah pendaftaran akun Muse dengan VPN & referral.
-2. **Cara Mendapatkan 3B Token Muse Gratis** — Rangkuman panduan klaim token Muse gratis.
-3. **Chrome DevTools Protocol Tanpa MCP** — Mengendalikan Chrome langsung lewat WebSocket CDP dengan contoh Python.
-4. **Metode Legal Google AI Ultra** — Panduan lengkap aktivasi Google Fi eSIM untuk klaim benefit Google AI Ultra.
+1. **Cara Membuat Akun Muse:** Panduan langkah demi langkah pendaftaran akun Muse dengan VPN & referral.
+2. **Cara Mendapatkan 3B Token Muse Gratis:** Rangkuman panduan klaim token Muse gratis.
+3. **Chrome DevTools Protocol Tanpa MCP:** Mengendalikan Chrome langsung lewat WebSocket CDP dengan contoh Python.
+4. **Metode Legal Google AI Ultra:** Panduan lengkap aktivasi Google Fi eSIM untuk klaim benefit Google AI Ultra.
 
 </details>
 
@@ -147,9 +147,9 @@ flowchart LR
 
 | Path | Deskripsi |
 | :--- | :--- |
-| `app/` | Frontend Next.js 16 — katalog Web/Mini App (`page.js`), Privy provider (`providers.js`), antarmuka admin (`admin.js`), styling (`globals.css`), metadata & OG (`layout.js`), serta data katalog (`lib/data.json`). |
-| `api/index.py` | Entrypoint serverless Vercel — webhook Telegram, endpoint `/web/*`, `/miniapp/*`, `/admin/*`, `/admin/api/*`, redirect analitik `/r/<repo>`, dan pengiriman broadcast batch. |
-| `bot.py` | Logika inti Bot Telegram — handler menu inline 1-bubble, sistem kuis acak 4 pilihan, pencarian, tutorial, dan seluruh query database Neon Postgres. |
+| `app/` | Frontend Next.js 16: katalog Web/Mini App (`page.js`), Privy provider (`providers.js`), antarmuka admin (`admin.js`), styling (`globals.css`), metadata & OG (`layout.js`), serta data katalog (`lib/data.json`). |
+| `api/index.py` | Entrypoint serverless Vercel: webhook Telegram, endpoint `/web/*`, `/miniapp/*`, `/admin/*`, `/admin/api/*`, redirect analitik `/r/<repo>`, dan pengiriman broadcast batch. |
+| `bot.py` | Logika inti Bot Telegram: handler menu inline 1-bubble, sistem kuis acak 4 pilihan, pencarian, tutorial, dan seluruh query database Neon Postgres. |
 | `original-repos-catalog.json` | Sumber data katalog repositori untuk backend & bot. |
 | `ORIGINAL-REPOS-CATALOG.md` | Daftar katalog yang mudah dibaca beserta tautan & kredit author asli. |
 | `public/` | Aset publik (logo aplikasi dan gambar Open Graph preview `og-preview.png`). |

@@ -7,7 +7,7 @@ import './globals.css';
 import Providers from './providers';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://sky-belajar-ai-bot.vercel.app';
-const OG_TITLE = 'Belajar AI oleh Skyzee — Skill AI, Repo Pilihan & Tutorial';
+const OG_TITLE = 'Belajar AI oleh Skyzee | Skill AI, Repo Pilihan & Tutorial';
 const OG_DESCRIPTION =
   'Bangun lebih cepat dengan skill AI pilihan. Katalog skill AI, repo pilihan, dan tutorial praktis dari Skyzee untuk langsung dipakai di agent AI kamu.';
 

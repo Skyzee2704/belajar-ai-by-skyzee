@@ -1561,7 +1561,7 @@
     "en": "Workflow Automation JSON"
    },
    "desc": {
-    "id": "Cocok untuk kreator workflow automation n8n (lead routing, content factory, dll.). Export JSON-nya lalu jual di sini — kirim 3 template gratis dulu untuk menjadi verified creator sebelum membuka template berbayar.",
+    "id": "Cocok untuk kreator workflow automation n8n (lead routing, content factory, dll.). Export JSON-nya lalu jual di sini. Kirim 3 template gratis dulu untuk jadi verified creator sebelum membuka template berbayar.",
     "en": "Ideal for n8n automation builders (lead routing, content factories, etc.). Submit 3 free templates to become a verified creator, then monetize your exported JSON workflows."
    },
    "payout": {
@@ -1583,7 +1583,7 @@
    },
    "desc": {
     "id": "Platform paling fleksibel untuk menjual produk AI dalam format apa pun: ebook, template Notion, workflow JSON, aset desain, hingga prompt pack dengan link jualan milik sendiri.",
-    "en": "The most flexible storefront for any AI product format — ebooks, Notion templates, workflow JSON, design assets, and prompt packs — under your own direct link."
+    "en": "The most flexible storefront for any AI product format, including ebooks, Notion templates, workflow JSON, design assets, and prompt packs under your own direct link."
    },
    "payout": {
     "id": "Fee 10% + $0.50 (link sendiri) / 30% Discover",
@@ -1625,7 +1625,7 @@
    },
    "desc": {
     "id": "Alternatif Gumroad untuk menjual produk digital, plugin, atau AI wrapper ke pasar global. Pajak internasional otomatis ditangani sebagai Merchant of Record.",
-    "en": "Global alternative to Gumroad for digital products, plugins, and AI wrappers — international sales tax is handled automatically as Merchant of Record."
+    "en": "Global alternative to Gumroad for digital products, plugins, and AI wrappers. International sales tax is handled automatically as Merchant of Record."
    },
    "payout": {
     "id": "Fee 5% + $0.50 · Pajak otomatis",
@@ -1657,12 +1657,12 @@
  ],
  "marketplace_tips": {
   "id": [
-   "Jangan cuma jual 1 prompt mentah — kemas jadi skill siap pakai, workflow jalan, atau solusi yang langsung membereskan masalah spesifik.",
+   "Jangan cuma jual 1 prompt mentah. Bungkus jadi skill siap pakai, workflow jalan, atau produk yang langsung beresin masalah spesifik.",
    "Untuk workflow n8n/Make, pastikan seluruh API key dan data pribadi sudah dibersihkan lalu sertakan README singkat cara pakainya.",
    "Manfaatkan marketplace baru seperti Agensi atau Sigrix untuk early traffic, tapi tetap pajang juga di Gumroad atau Whop supaya punya link jualan sendiri."
   ],
   "en": [
-   "Don't just sell a single raw prompt — package it as a ready-to-run skill, working workflow, or solution to a specific problem.",
+   "Don't just sell a single raw prompt. Package it as a ready-to-run skill, working workflow, or solution to a specific problem.",
    "For n8n/Make workflows, strip all API keys and personal data first and include a clear, concise README.",
    "Use newer marketplaces like Agensi or Sigrix for early traffic, while keeping listings on Gumroad or Whop so you own your direct sales link."
   ]

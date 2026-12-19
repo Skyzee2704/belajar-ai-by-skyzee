@@ -1822,13 +1822,13 @@ SKILL_MARKETPLACES: list[dict[str, str]] = [
         "name": "PromptBase (Bonus)",
         "url": "https://promptbase.com",
         "badge": "Khusus Prompt",
-        "desc": "Kalau fokus murni jualan prompt teks atau gambar — fee 20% di marketplace, 0% lewat link referral sendiri.",
+        "desc": "Kalau fokus murni jualan prompt teks atau gambar. Fee 20% di marketplace, 0% lewat link referral sendiri.",
     },
 ]
 
 SKILL_MARKETPLACE_TIPS: list[str] = [
-    "Jangan cuma jual 1 prompt mentah — bungkus jadi skill siap jalan, workflow, atau solusi masalah spesifik.",
-    "Untuk workflow n8n/Make, bersihkan semua API key & data pribadi lalu sertakan README singkat cara pakainya.",
+    "Jangan cuma jual 1 prompt mentah. Bungkus jadi skill siap jalan, workflow, atau produk yang langsung beresin masalah spesifik.",
+    "Untuk workflow n8n/Make, bersihkan semua API key dan data pribadi lalu sertakan README singkat cara pakainya.",
     "Pakai marketplace baru (Agensi/Sigrix) buat early traffic, tapi tetap pajang juga di Gumroad atau Whop biar punya link jualan sendiri.",
 ]
 
@@ -1888,7 +1888,7 @@ def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
     for i, m in enumerate(SKILL_MARKETPLACES, start=1):
         blocks.append(
             f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
-            f"— <i>{html.escape(m['badge'])}</i>\n{html.escape(m['desc'])}"
+            f"(<i>{html.escape(m['badge'])}</i>)\n{html.escape(m['desc'])}"
         )
     tips_block = "💡 <b>Tips Sebelum Mulai:</b>\n" + "\n".join(
         f"• {html.escape(tip)}" for tip in SKILL_MARKETPLACE_TIPS

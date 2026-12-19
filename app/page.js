@@ -428,7 +428,12 @@ export default function Page() {
   const fmtStars = (n) =>
     new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
   const catLabel = (name) => name;
-  const catDesc = (name) => CATEGORY[name][lang];
+  const catIcon = (name) => (CATEGORY[name] && CATEGORY[name].icon) || 'spark';
+  const catDesc = (name) => {
+    const cat = data.categories.find((c) => c.name === name);
+    if (cat && cat.desc && cat.desc[lang]) return cat.desc[lang];
+    return (CATEGORY[name] && CATEGORY[name][lang]) || '';
+  };
   const unlocked = lifetime || (unlockUntil > 0 && unlockUntil > now);
 
   useEffect(() => {
@@ -1481,7 +1486,7 @@ export default function Page() {
                       <div className="index-row" style={{ cursor: 'default' }}>
                         <span className="index-num">{String(i + 1).padStart(2, '0')}</span>
                         <div className="index-main">
-                          <span className="index-ico"><Icon name={CATEGORY[c.name].icon} className="sm" /></span>
+                          <span className="index-ico"><Icon name={catIcon(c.name)} className="sm" /></span>
                           <div>
                             <h3>{catLabel(c.name)}</h3>
                             <p>{catDesc(c.name)}</p>
@@ -1758,7 +1763,7 @@ export default function Page() {
                 {data.categories.map((c, i) => (
                   <Reveal key={c.name} delay={(i % 3) * 90}>
                     <button type="button" className="cat-card" style={{ width: '100%', height: '100%' }} onClick={() => openCategory(c.name)}>
-                      <span className="ico"><Icon name={CATEGORY[c.name].icon} /></span>
+                      <span className="ico"><Icon name={catIcon(c.name)} /></span>
                       <h3>{catLabel(c.name)}</h3>
                       <p>{catDesc(c.name)}</p>
                       <span className="meta">
@@ -1921,7 +1926,7 @@ export default function Page() {
               </button>
               <article className="card detail-box">
                 <div className="badge-line" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                  <Icon name={CATEGORY[repoSel.cat].icon} className="sm" />
+                  <Icon name={catIcon(repoSel.cat)} className="sm" />
                   <span>{catLabel(repoSel.cat)}</span>
                 </div>
                 <h1>{repoSel.repo.name}</h1>

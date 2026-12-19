@@ -1,10 +1,4 @@
 {
- "stats": {
-  "total_repositories": 91,
-  "total_skills_attributed": 548,
-  "total_skills_in_old_catalog": 464,
-  "local_only_skills_not_in_catalog": 88
- },
  "categories": [
   {
    "name": "Bug Bounty",

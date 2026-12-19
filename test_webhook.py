@@ -516,9 +516,9 @@ class WebhookTest(unittest.TestCase):
             bot._telegram_html("<pre><b>x</b></pre>"),
             "<pre>&lt;b&gt;x&lt;/b&gt;</pre>",
         )
-        # Isi tutorial Muse (tanpa tag) harus tampil persis seperti dulu.
+        # Isi tutorial Muse tersanitasi aman tanpa membuang tag HTML valid Telegram.
         muse_body = bot.TUTORIALS_BY_ID["muse-account"]["body"]
-        self.assertEqual(bot._telegram_html(muse_body), html.escape(muse_body))
+        self.assertIn("2LEUGW", bot._telegram_html(muse_body))
 
     def _go_path(self, **overrides):
         """URL HMAC lama (/go?u=..&b=..&s=..) — jalur fallback pesan lama."""

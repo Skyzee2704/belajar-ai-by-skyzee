@@ -150,10 +150,9 @@ flowchart LR
 
 | Path | Deskripsi |
 | :--- | :--- |
-| `app/` | Frontend Next.js 16: katalog Web/Mini App (`page.js`), Privy provider (`providers.js`), antarmuka admin (`admin.js`), styling (`globals.css`), metadata & OG (`layout.js`), serta data katalog (`lib/data.json`). |
+| `app/` | Frontend Next.js 16: katalog Web/Mini App (`page.js`), Privy provider (`providers.js`), antarmuka admin (`admin.js`), styling (`globals.css`), metadata & OG (`layout.js`), serta sumber data tunggal katalog, tutorial, dan Marketplace AI (`lib/data.json`). |
 | `api/index.py` | Entrypoint serverless Vercel: webhook Telegram, endpoint `/web/*`, `/miniapp/*`, `/admin/*`, `/admin/api/*`, redirect analitik `/r/<repo>`, dan pengiriman broadcast batch. |
-| `bot.py` | Logika inti Bot Telegram: handler menu inline 1-bubble, sistem kuis acak 4 pilihan, pencarian, tutorial, dan seluruh query database Neon Postgres. |
-| `original-repos-catalog.json` | Sumber data katalog repositori untuk backend & bot. |
+| `bot.py` | Logika inti Bot Telegram: handler menu inline 1-bubble, sistem kuis acak 4 pilihan, pencarian, tutorial, Marketplace AI, dan seluruh query database Neon Postgres (membaca langsung dari `app/lib/data.json`). |
 | `ORIGINAL-REPOS-CATALOG.md` | Daftar katalog yang mudah dibaca beserta tautan & kredit author asli. |
 | `public/` | Aset publik (logo aplikasi dan gambar Open Graph preview `og-preview.png`). |
 | `vercel.json` | Konfigurasi routing rewrite dan durasi fungsi serverless Vercel (`sin1`). |

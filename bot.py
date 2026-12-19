@@ -83,12 +83,11 @@ SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
 # Neon Postgres (pooled). WAJIB diisi untuk mode webhook & polling baru.
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
-# Katalog repo (link-only): original-repos-catalog.json — 9 kategori, 77 repo.
-# File ini ikut di-push ke repo. Bot TIDAK mengambil index.json / SKILL.md
-# dari GitHub lagi — 11 repo skill lama sudah dihapus dari GitHub.
-REPOS_CATALOG = json.loads(
-    (BASE_DIR / "original-repos-catalog.json").read_text(encoding="utf-8")
-)
+# Single Source of Truth untuk semua versi (Bot Telegram, Mini App, Web App, API):
+# semua kategori, repo, tutorial, dan Marketplace AI dibaca otomatis dari app/lib/data.json.
+APP_DATA_PATH = BASE_DIR / "app" / "lib" / "data.json"
+APP_DATA: dict[str, Any] = json.loads(APP_DATA_PATH.read_text(encoding="utf-8"))
+REPOS_CATALOG = APP_DATA
 BOT_COMMANDS = [
     BotCommand("start", "Mulai bot & buka menu utama"),
     BotCommand("kategori", "Lihat kategori repo"),
@@ -96,115 +95,21 @@ BOT_COMMANDS = [
     BotCommand("status", "Cek status akses & sisa waktu"),
 ]
 
-# Tutorial inline di bot (BUKAN link repo). Isi tiap tutorial untuk sekarang
-# placeholder — langkah-langkah ASLI baru ditulis begitu Sky mengirim
-# rangkumannya. JANGAN mengarang langkah di sini (no halu).
-TUTORIALS = [
+
+def _pick_lang(val: Any, lang: str = "id") -> str:
+    if isinstance(val, dict):
+        return str(val.get(lang) or val.get("id") or val.get("en") or "").strip()
+    return str(val or "").strip()
+
+
+TUTORIALS: list[dict[str, str]] = [
     {
-        "id": "muse-account",
-        "title": "Cara Membuat Akun Muse",
-        "body": (
-            "Yang kamu butuhkan: aplikasi Windscribe VPN (gratis), alamat email "
-            "yang sama dengan akun Instagram atau Threads kamu, dan kode referral 2LEUGW.\n\n"
-            "1. Download dan instal Windscribe VPN:\n"
-            "• Android: https://play.google.com/store/apps/details?id=com.windscribe.vpn&hl=en&gl=us\n"
-            "• iPhone/iPad: buka https://windscribe.com/download, pilih tab iOS, instal dari App Store\n"
-            "• PC (Chrome): https://chromewebstore.google.com/detail/windscribe-free-proxy-and/hnmpcagpplmpfojmgmnngilcnanddlhb?hl=en\n"
-            "• Semua platform: https://windscribe.com/download\n\n"
-            "2. Buka Windscribe, lalu konek ke server United States - Los Angeles (Dogg). "
-            "Tunggu sampai status Connected.\n\n"
-            "3. Selama VPN masih terhubung, buka https://muse.ai dan daftar dengan email "
-            "yang sama dengan akun Instagram atau Threads kamu.\n\n"
-            "4. Saat diminta, masukkan kode referral 2LEUGW untuk mendapatkan 1B token gratis.\n\n"
-            "5. Selesai - akun Muse kamu sudah aktif dan token gratis langsung masuk.\n\n"
-            "Tips: jangan matikan VPN sebelum pendaftaran selesai; kalau server Los Angeles "
-            "(Dogg) penuh, coba server Los Angeles lainnya."
-        ),
-    },
-    {
-        "id": "muse-free-3b-tokens",
-        "title": "Cara Mendapatkan 3B Token Muse Gratis",
-        "body": "Segera hadir — rangkuman sedang disiapkan.",
-    },
-    {
-        "id": "cdp-tanpa-mcp",
-        "title": "Chrome DevTools Protocol Tanpa MCP",
-        "body": (
-            "<b>Apa itu CDP?</b>\n"
-            "CDP itu bahasa langsung buat ngendaliin Chrome: agent ngomong ke "
-            "Chrome lewat <code>WebSocket</code>, tanpa perantara MCP server. "
-            "Yang dibutuhin cuma Chrome + koneksi WebSocket.\n\n"
-            "<b>1. Jalankan Chrome</b>\n"
-            "Buka Chrome dengan port debugging:\n"
-            "<pre>chrome --headless=new --remote-debugging-port=9222 --no-sandbox --disable-dev-shm-usage --disable-gpu</pre>\n\n"
-            "<b>2. Cari target halaman</b>\n"
-            "Minta daftar tab lewat HTTP:\n"
-            "<pre>GET http://127.0.0.1:9222/json/list</pre>\n"
-            "Ambil <code>webSocketDebuggerUrl</code> dari target type <code>page</code>.\n\n"
-            "<b>3. Kirim perintah lewat WebSocket</b>\n"
-            "Sambung ke URL itu, lalu kirim perintah JSON:\n"
-            "<pre>{\"id\":1,\"method\":\"Page.enable\"}\n"
-            "{\"id\":2,\"method\":\"Runtime.evaluate\",\"params\":{\"expression\":\"1+1\",\"returnByValue\":true}}</pre>\n"
-            "Balasannya:\n"
-            "<pre>{\"id\":2,\"result\":{\"result\":{\"value\":2}}}</pre>\n\n"
-            "<b>Perintah yang paling kepake</b>\n"
-            "• <code>Page.navigate</code> — buka URL\n"
-            "• <code>Runtime.evaluate</code> — jalankan JavaScript, ambil hasilnya\n"
-            "• <code>Runtime.consoleAPICalled</code> — tangkap console.log (event)\n"
-            "• <code>Network.enable</code> — pantau request (event requestWillBeSent)\n"
-            "• <code>Page.captureScreenshot</code> — screenshot (base64 PNG)\n\n"
-            "<b>Contoh Python minimal</b>\n"
-            "Butuh <code>pip install websocket-client</code> dulu:\n"
-            "<pre>import json, urllib.request, websocket\n"
-            "page = [t for t in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list')) if t['type']=='page'][0]\n"
-            "ws = websocket.create_connection(page['webSocketDebuggerUrl'])\n"
-            "ws.send(json.dumps({'id':1,'method':'Runtime.evaluate','params':{'expression':'1+1','returnByValue':True}}))\n"
-            "print(json.loads(ws.recv()))</pre>\n\n"
-            "<b>CDP vs MCP</b>\n"
-            "MCP itu server yang nerjemahin tool jadi perintah CDP; di sini agent "
-            "kirim perintah CDP langsung — lebih ringan, kontrol penuh, tapi "
-            "koneksi + pencocokan <code>id</code> + event loop ditulis sendiri.\n\n"
-            "<b>Tutorial lengkap</b>\n"
-            "Navigasi, console, network, screenshot, versi Node, pola integrasi ke agent:\n"
-            "<a href=\"https://github.com/Skyzee2704/chrome-devtools-protocol-tanpa-mcp\">chrome-devtools-protocol-tanpa-mcp</a>"
-        ),
-    },
-    {
-        "id": "google-ai-ultra-legal",
-        "title": "Metode Legal Google AI Ultra",
-        "body": (
-            "<b>Syarat utama:</b> HP Android/iOS yang sudah mendukung eSIM. Cek dulu di "
-            "pengaturan HP kamu — jika belum mendukung eSIM, metode ini tidak bisa digunakan.\n\n"
-            "<b>Langkah 1 — Siapkan VPN</b>\n"
-            "Download dan aktifkan Windscribe VPN (gratis), lalu sambungkan ke server "
-            "Amerika Serikat (US). Pastikan VPN tetap aktif selama pendaftaran hingga "
-            "pembayaran selesai.\n\n"
-            "<b>Langkah 2 — Buka Google Fi</b>\n"
-            "Buka link berikut di browser:\n"
-            "https://fi.google.com/about/plans/unlimited-premium\n\n"
-            "<b>Langkah 3 — Pilih Plan</b>\n"
-            "Pilih plan <b>Unlimited Premium</b> ($65/bulan). Plan ini yang sudah mencakup "
-            "benefit Google AI Ultra, jadi pastikan tidak memilih plan di bawahnya.\n\n"
-            "<b>Langkah 4 — Daftar</b>\n"
-            "Klik <b>\"Bring my phone\"</b>, lalu ikuti alur pendaftaran:\n"
-            "• Login memakai akun Google yang ingin digunakan (catat email ini, karena akan dipakai lagi di langkah terakhir)\n"
-            "• Isi alamat US (bisa cari contoh alamat US di Google)\n"
-            "• Lanjut hingga halaman pembayaran\n\n"
-            "<b>Langkah 5 — Bayar</b>\n"
-            "Selesaikan pembayaran plan $65 tersebut (yang terpotong hanya $0.1 dan "
-            "akan di-refund setelahnya) hingga transaksi berhasil dan akun Google Fi aktif.\n\n"
-            "<b>Langkah 6 — Install eSIM</b>\n"
-            "Setelah pembayaran berhasil, download aplikasi Google Fi di HP, login dengan akun "
-            "yang sama, lalu ikuti panduan di aplikasi untuk mengunduh dan memasang eSIM "
-            "sampai aktif.\n\n"
-            "<b>Langkah 7 — Klaim Google AI Ultra</b>\n"
-            "Terakhir, buka di browser:\n"
-            "https://one.google.com\n\n"
-            "Login memakai email yang sama dengan akun Google Fi tadi. Cari plan <b>30 TB</b> "
-            "lalu klik <b>Upgrade</b>. Di sinilah benefit Google AI Ultra aktif di akun kamu.\n\n"
-            "Selesai — selamat menikmati Google AI Ultra!"
-        ),
-    },
+        "id": str(t.get("id") or "").strip(),
+        "title": _pick_lang(t.get("title")),
+        "body": _pick_lang(t.get("body")),
+    }
+    for t in APP_DATA.get("tutorials", [])
+    if t.get("id")
 ]
 TUTORIALS_BY_ID = {t["id"]: t for t in TUTORIALS}
 
@@ -274,37 +179,47 @@ def _category_slug(name: str) -> str:
 
 
 def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Bangun mapping kategori + index datar 77 repo dari REPOS_CATALOG."""
+    """Bangun mapping kategori + index datar repo otomatis dari app/lib/data.json."""
     categories: dict[str, dict[str, Any]] = {}
     flat: list[dict[str, Any]] = []
     for cat in REPOS_CATALOG.get("categories", []):
         cat_name = str(cat.get("name") or "").strip()
         cat_id = _category_slug(cat_name)
         repos: list[dict[str, Any]] = []
-        for r in cat.get("repositories", []):
+        raw_repos = cat.get("repos") if "repos" in cat else cat.get("repositories", [])
+        for r in raw_repos or []:
             skills_from = r.get("skills_from_this_repo") or {}
+            skills_count = r.get("skills") if "skills" in r else skills_from.get("count")
+            examples = r.get("examples") if "examples" in r else skills_from.get("examples")
+            desc_val = _pick_lang(r.get("desc")) if "desc" in r else str(
+                r.get("description_id") or r.get("description_original") or ""
+            ).strip()
+            author = str(r.get("author") or "").strip()
+            name = str(r.get("name") or "").strip()
+            repo_slug = str(r.get("repo") or (f"{author}/{name}" if author and name else name)).strip()
             item = {
-                "name": str(r.get("name") or "").strip(),
-                "repo": str(r.get("repo") or "").strip(),
-                "author": str(r.get("author") or "").strip(),
+                "name": name,
+                "repo": repo_slug,
+                "author": author,
                 "url": str(r.get("url") or "").strip(),
                 "category": cat_id,
                 "category_name": cat_name,
-                "description": str(
-                    r.get("description_id") or r.get("description_original") or ""
-                ).strip(),
+                "description": desc_val,
                 "license": str(r.get("license") or "").strip(),
                 "stars": r.get("stars"),
-                "skills_count": skills_from.get("count"),
-                "skill_examples": list(skills_from.get("examples") or []),
+                "skills_count": skills_count,
+                "skill_examples": list(examples or []),
             }
             if item["name"] and item["url"]:
                 repos.append(item)
                 flat.append(item)
+        cat_desc = _pick_lang(cat.get("desc")) or CATEGORY_DESCRIPTIONS.get(
+            cat_id, f"Kumpulan repo dan skill AI untuk {cat_name}."
+        )
         categories[cat_id] = {
             "id": cat_id,
             "name": cat_name,
-            "description": CATEGORY_DESCRIPTIONS.get(cat_id, ""),
+            "description": cat_desc,
             "count": len(repos),
             "repositories": repos,
         }
@@ -1778,71 +1693,30 @@ async def build_quiz_prompt(
     return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
 
 
-SKILL_MARKETPLACES: list[dict[str, str]] = [
-    {
-        "name": "Agensi",
-        "url": "https://www.agensi.io/sell",
-        "badge": "70% share · SKILL.md",
-        "payout": "USDC Solana (Zoneless, cair 14 hari, ramah ID) / Bank via Stripe",
-        "desc": "Jual SKILL.md yang langsung nyambung ke tools bawaan (gambar, video, suara, SEO, leads) tanpa API key buyer. Fee flat 30%, review 24-48 jam.",
-    },
-    {
-        "name": "Skillsync",
-        "url": "https://skillsync.com",
-        "badge": "90% share · YC Backed",
-        "payout": "Bank via Stripe (seller berbayar bertahap / invite)",
-        "desc": "Publikasi skill lintas ChatGPT, Claude, Cursor, Codex & MCP. Fee cuma 10% saat laku, tanpa biaya bulanan.",
-    },
-    {
-        "name": "Sigrix",
-        "url": "https://sigrix.io/sell",
-        "badge": "80% share · Prompt, Skill & MCP",
-        "payout": "Bank via Stripe Connect (tanpa PayPal)",
-        "desc": "Jual prompt, persona, SKILL.md, workflow n8n, bundle, sampai MCP server. Fee 20%, tanpa lock-in, review manusia 1-2 hari.",
-    },
-    {
-        "name": "n8n Creator Hub",
-        "url": "https://n8n.io/creators",
-        "badge": "Workflow Automation JSON",
-        "payout": "PayPal (program creator & afiliasi 30%)",
-        "desc": "Direktori resmi template n8n. Kirim 3 template gratis dulu untuk jadi Verified Creator sebelum buka template berbayar.",
-    },
-    {
-        "name": "Gumroad",
-        "url": "https://gumroad.com",
-        "badge": "Paling fleksibel",
-        "payout": "Bank Lokal Indonesia (IDR) / PayPal (min $100, hold 7 hari; tanpa Payoneer/Wise)",
-        "desc": "Jual format apa pun (ebook, Notion, workflow JSON, SKILL.md, prompt pack). Fee 10% + $0.50 link sendiri / 30% Discover.",
-    },
-    {
-        "name": "Whop",
-        "url": "https://whop.com",
-        "badge": "Komunitas & Membership",
-        "payout": "Bank Lokal Indonesia (170+ negara) / Crypto (fee 5%+$1) / ACH AS",
-        "desc": "Cocok untuk jual komunitas, prompt library, AI tools, atau langganan micro-product. Fee mulai 2.7% + $0.30 kartu domestik.",
-    },
-    {
-        "name": "Lemon Squeezy",
-        "url": "https://lemonsqueezy.com",
-        "badge": "Pajak global otomatis (MoR)",
-        "payout": "Bank Internasional/ID (fee 1%) / PayPal (fee 3%, maks $30) · min $50, tgl 14 & 28",
-        "desc": "Alternatif Gumroad untuk produk digital, plugin, atau AI wrapper ke pasar global. Fee 5% + $0.50 per transaksi.",
-    },
-    {
-        "name": "PromptBase (Bonus)",
-        "url": "https://promptbase.com",
-        "badge": "80-100% share · Khusus Prompt",
-        "payout": "USDC Solana (Zoneless, cair harian tanpa min, ramah ID) / Bank via Stripe (min $30)",
-        "desc": "Khusus prompt teks, gambar & video AI. Fee 20% lewat marketplace, 0% lewat link referral sendiri.",
-    },
-]
+def _load_marketplaces() -> tuple[list[dict[str, str]], list[str]]:
+    items: list[dict[str, str]] = []
+    for m in APP_DATA.get("marketplaces", []):
+        methods = " / ".join(
+            _pick_lang(pm) for pm in (m.get("payout_methods") or []) if _pick_lang(pm)
+        )
+        fee_txt = _pick_lang(m.get("fee"))
+        payout_detail = _pick_lang(m.get("payout"))
+        badge_parts = [p for p in (_pick_lang(m.get("share")), _pick_lang(m.get("focus"))) if p]
+        items.append({
+            "name": str(m.get("name") or "").strip(),
+            "url": str(m.get("url") or "").strip(),
+            "badge": " · ".join(badge_parts[:2]),
+            "fee": fee_txt,
+            "payout": methods or payout_detail,
+            "payout_detail": payout_detail,
+            "desc": _pick_lang(m.get("desc")),
+        })
+    raw_tips = APP_DATA.get("marketplace_tips") or {}
+    tips = [str(t).strip() for t in (raw_tips.get("id") if isinstance(raw_tips, dict) else raw_tips) if str(t).strip()]
+    return items, tips
 
-SKILL_MARKETPLACE_TIPS: list[str] = [
-    "Jangan cuma jual 1 prompt mentah. Bungkus jadi skill siap jalan, workflow, atau produk yang langsung beresin masalah spesifik.",
-    "Untuk workflow n8n/Make, bersihkan semua API key dan data pribadi lalu sertakan README singkat cara pakainya.",
-    "Kreator Indonesia tanpa Stripe luar negeri bisa langsung mulai di Gumroad, Whop, Lemon Squeezy (Bank Lokal/PayPal), atau Agensi & PromptBase (USDC Solana).",
-    "Pakai marketplace baru (Agensi/Sigrix) buat early traffic, tapi tetap pajang juga di Gumroad atau Whop biar punya link jualan sendiri.",
-]
+
+SKILL_MARKETPLACES, SKILL_MARKETPLACE_TIPS = _load_marketplaces()
 
 
 def build_main_menu_text(
@@ -1891,24 +1765,43 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
 
 
 def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
-    """Bangun pesan 1-bubble daftar tempat jualan skill AI + tips mulai."""
-    blocks = [
+    """Bangun pesan 1-bubble daftar marketplace AI otomatis dari app/lib/data.json."""
+    header = (
         "💸 <b>Marketplace Karya &amp; Produk AI</b>\n"
         "Sudah bikin agent skill, prompt, workflow automation, atau template AI? "
         "Ini platform aktif yang bisa langsung kamu pakai buat jualan:"
-    ]
-    for i, m in enumerate(SKILL_MARKETPLACES, start=1):
-        blocks.append(
-            f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
-            f"(<i>{html.escape(m['badge'])}</i>)\n"
-            f"{html.escape(m['desc'])}\n"
-            f"💳 <b>Payout:</b> {html.escape(m['payout'])}"
-        )
-    tips_block = "💡 <b>Tips Sebelum Mulai:</b>\n" + "\n".join(
-        f"• {html.escape(tip)}" for tip in SKILL_MARKETPLACE_TIPS
     )
-    blocks.append(tips_block)
-    text = "\n\n".join(blocks)
+    tips_block = (
+        "💡 <b>Tips Sebelum Mulai:</b>\n"
+        + "\n".join(f"• {html.escape(tip)}" for tip in SKILL_MARKETPLACE_TIPS)
+        if SKILL_MARKETPLACE_TIPS
+        else ""
+    )
+
+    def _render(compact: bool) -> str:
+        blocks = [header]
+        for i, m in enumerate(SKILL_MARKETPLACES, start=1):
+            fee_part = f" | {m['fee']}" if m.get("fee") else ""
+            if compact:
+                blocks.append(
+                    f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
+                    f"(<i>{html.escape(m['badge'])}</i>)\n"
+                    f"💳 <b>Payout:</b> {html.escape(m['payout'])}{html.escape(fee_part)}"
+                )
+            else:
+                blocks.append(
+                    f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
+                    f"(<i>{html.escape(m['badge'])}</i>)\n"
+                    f"{html.escape(m['desc'])}\n"
+                    f"💳 <b>Payout:</b> {html.escape(m['payout'])}{html.escape(fee_part)}"
+                )
+        if tips_block:
+            blocks.append(tips_block)
+        return "\n\n".join(blocks)
+
+    text = _render(compact=False)
+    if len(text) > TELEGRAM_MAX_MESSAGE_LEN:
+        text = _render(compact=True)
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="menu:main")]])
     return text, kb
 

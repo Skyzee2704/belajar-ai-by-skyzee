@@ -831,6 +831,64 @@ input:focus, textarea:focus {
 /* ===== bottom glass dock (mobile + Mini App) ===== */
 .bottom-nav { display: none; }
 
+/* ===== Landing Highlights (Tutorial & Marketplace AI) ===== */
+.highlight-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+}
+.highlight-card {
+  width: 100%; height: 100%; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; padding: 26px 26px 22px;
+  transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.highlight-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 146, 68, 0.42);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.44);
+}
+.highlight-card.featured-market {
+  border-color: rgba(255, 146, 68, 0.28);
+  background: linear-gradient(160deg, rgba(255, 138, 60, 0.08), rgba(20, 17, 13, 0.94) 55%);
+}
+.highlight-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 16px;
+}
+.highlight-ico {
+  width: 42px; height: 42px; border-radius: 12px;
+  display: grid; place-items: center;
+  color: var(--orange-soft);
+  background: rgba(255, 125, 36, 0.14);
+  border: 1px solid rgba(255, 140, 62, 0.34);
+}
+.highlight-card h3 {
+  font-family: var(--serif); font-size: 1.45rem; font-weight: 560;
+  color: var(--ink); margin: 0 0 8px;
+}
+.highlight-body {
+  color: var(--secondary); font-size: 0.93rem; line-height: 1.58; margin: 0 0 18px;
+}
+.highlight-list {
+  list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 9px;
+}
+.highlight-list li {
+  display: flex; align-items: center; gap: 9px;
+  color: var(--ink); font-size: 0.88rem; line-height: 1.4;
+}
+.highlight-list li .icon { color: var(--orange-soft); flex: none; }
+.highlight-chips {
+  display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 18px;
+}
+.highlight-cta {
+  margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line-soft);
+  display: inline-flex; align-items: center; gap: 7px;
+  color: var(--orange-soft); font-size: 0.86rem; font-weight: 600;
+}
+.highlight-card:hover .highlight-cta { color: #ffd4b3; }
+@media (max-width: 780px) {
+  .highlight-grid { grid-template-columns: 1fr; gap: 14px; }
+  .highlight-card { padding: 20px 18px 18px; }
+}
+
 /* ===== Jual Skill AI (Marketplaces) ===== */
 .sell-wrap { margin-top: 28px; display: flex; flex-direction: column; gap: 28px; }
 .sell-grid {

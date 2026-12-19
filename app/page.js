@@ -85,7 +85,7 @@ const COPY = {
     telegramUser: 'Pengguna Telegram',
     accessLocked: 'Akses terkunci', accessOpen: 'Akses aktif',
     heroEyebrow: 'Belajar AI oleh Skyzee',
-    heroLead: 'Mau bikin web, animasi, game, atau riset keamanan? Jelajahi kumpulan skill, repo, dan tutorial pilihan untuk langsung dipakai di agent AI kamu.',
+    heroLead: 'Mau bikin web, animasi, game, atau riset keamanan? Jelajahi kumpulan skill, repo, tutorial praktis, dan direktori Marketplace AI untuk langsung dipakai di agent AI kamu.',
     repos: 'Repo', categories: 'Kategori', tutorials: 'Tutorial', skillsTools: 'Skill & Tool',
     accountStep: 'Akses Katalog', loginTitle: 'Masuk dengan Email',
     loginLead: 'Verifikasi email lalu jawab satu kuis singkat Shopee untuk membuka seluruh katalog selama 12 jam.',
@@ -97,7 +97,16 @@ const COPY = {
     howEyebrow: 'Alur Akses', howTitle: 'Cara akses katalog', howSide: 'Tiga langkah singkat',
     step1Title: 'Masuk dengan Email', step1Body: 'Masukkan alamat email kamu, lalu konfirmasi kode verifikasi 6 digit.',
     step2Title: 'Cek Brand di Shopee', step2Body: 'Buka tautan Shopee yang tersedia, perhatikan nama brand-nya, lalu jawab 1 pertanyaan.',
-    step3Title: 'Akses Penuh 12 Jam', step3Body: 'Seluruh katalog dan tutorial terbuka penuh selama 12 jam, tanpa perlu membeli apa pun.',
+    step3Title: 'Akses Penuh 12 Jam', step3Body: 'Seluruh katalog, tutorial, dan direktori Marketplace AI terbuka penuh selama 12 jam, gratis tanpa perlu membeli apa pun.',
+    moreEyebrow: 'Ada di Dalam', moreSide: 'Gratis setelah login',
+    moreTutTitle: 'Tutorial Praktis',
+    moreTutBadge: '{n} panduan',
+    moreTutBody: 'Panduan langkah demi langkah yang ringkas dan siap langsung dipraktikkan, mulai dari setup akun, trik CDP, sampai workflow AI.',
+    moreTutCta: 'Masuk untuk baca tutorial',
+    moreMarketTitle: 'Marketplace AI',
+    moreMarketBadge: '{n} platform aktif',
+    moreMarketBody: 'Sudah bikin skill AI, prompt, workflow n8n, atau template dan mau mulai jualan? Ada daftar marketplace aktif lengkap dengan info fee, payout, dan tips mulai.',
+    moreMarketCta: 'Masuk untuk lihat marketplace',
     indexTitle: 'Indeks Kategori', indexSide: 'Semua bidang dalam satu katalog',
     otpStep: '01 / Verifikasi Email', otpTitle: 'Masukkan Kode Verifikasi', otpLead: 'Isi 6 digit kode untuk melanjutkan ke verifikasi kuis.',
     otpMeta: 'Verifikasi email', codeFor: 'Kode untuk',
@@ -170,7 +179,7 @@ const COPY = {
     telegramUser: 'Telegram User',
     accessLocked: 'Access locked', accessOpen: 'Access active',
     heroEyebrow: 'Belajar AI by Skyzee',
-    heroLead: 'Building a website, animation, game, or security workflow? Explore curated skills, repos, and practical tutorials ready for your AI agent.',
+    heroLead: 'Building a website, animation, game, or security workflow? Explore curated skills, repos, practical tutorials, and an AI Marketplace directory ready for your AI agent.',
     repos: 'Repos', categories: 'Categories', tutorials: 'Tutorials', skillsTools: 'Skills & Tools',
     accountStep: 'Catalog Access', loginTitle: 'Sign in with Email',
     loginLead: 'Verify your email, then answer one quick Shopee quiz to unlock the full catalog for 12 hours.',
@@ -182,7 +191,16 @@ const COPY = {
     howEyebrow: 'How It Works', howTitle: 'How Access Works', howSide: 'Three quick steps',
     step1Title: 'Sign in with Email', step1Body: 'Enter your email address and confirm the 6-digit verification code.',
     step2Title: 'Check the Brand on Shopee', step2Body: 'Open the Shopee link, note the brand or store name, and answer 1 quick question.',
-    step3Title: 'Full Access for 12 Hours', step3Body: 'Browse the entire catalog and tutorials freely for 12 hours, no purchase needed.',
+    step3Title: 'Full Access for 12 Hours', step3Body: 'Browse the full catalog, tutorials, and AI Marketplace directory freely for 12 hours, no purchase needed.',
+    moreEyebrow: 'Included Inside', moreSide: 'Free after sign-in',
+    moreTutTitle: 'Practical Tutorials',
+    moreTutBadge: '{n} guides',
+    moreTutBody: 'Step-by-step guides ready to put into practice, from account setup and direct CDP tricks to practical AI workflows.',
+    moreTutCta: 'Sign in to read tutorials',
+    moreMarketTitle: 'AI Marketplaces',
+    moreMarketBadge: '{n} active platforms',
+    moreMarketBody: 'Built an AI skill, prompt pack, n8n workflow, or template and want to sell it? Browse active marketplaces with fee, payout, and launch tips.',
+    moreMarketCta: 'Sign in to view marketplaces',
     indexTitle: 'Category Index', indexSide: 'Every domain in one catalog',
     otpStep: '01 / Email Verification', otpTitle: 'Enter Verification Code', otpLead: 'Enter the 6-digit code to proceed to the access quiz.',
     otpMeta: 'Email verification', codeFor: 'Code for',
@@ -345,7 +363,11 @@ function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
 }
 
 const totalRepos = data.categories.reduce((n, c) => n + c.repos.length, 0);
-const skillsTools = Number(data.stats.total_skills_attributed) + totalRepos;
+const totalAttributedSkills = data.categories.reduce(
+  (n, c) => n + c.repos.reduce((m, r) => m + Number(r.skills || 0), 0),
+  0
+);
+const skillsTools = totalAttributedSkills + totalRepos;
 
 export default function Page() {
   const auth = useWebAuth();
@@ -1330,6 +1352,86 @@ export default function Page() {
                     {t.previewCount}
                   </p>
                 </Reveal>
+              </section>
+
+              <section className="section">
+                <Reveal>
+                  <div className="section-head">
+                    <div>
+                      <span className="eyebrow">{t.moreEyebrow}</span>
+                      <h2>
+                        {lang === 'id' ? (
+                          <>Tutorial &amp; <span className="accent-word">Marketplace AI</span></>
+                        ) : (
+                          <>Tutorials &amp; <span className="accent-word">AI Marketplaces</span></>
+                        )}
+                      </h2>
+                    </div>
+                    <span className="side">{t.moreSide}</span>
+                  </div>
+                </Reveal>
+                <div className="highlight-grid">
+                  <Reveal delay={60}>
+                    <button
+                      type="button"
+                      className="card highlight-card"
+                      onClick={() => {
+                        const el = document.getElementById('emailInput');
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          setTimeout(() => el.focus(), 320);
+                        }
+                      }}
+                    >
+                      <div className="highlight-top">
+                        <span className="highlight-ico"><Icon name="book" /></span>
+                        <span className="sell-badge">{tr('moreTutBadge', { n: num(data.tutorials.length) })}</span>
+                      </div>
+                      <h3>{t.moreTutTitle}</h3>
+                      <p className="highlight-body">{t.moreTutBody}</p>
+                      <ul className="highlight-list">
+                        {data.tutorials.map((tut) => (
+                          <li key={tut.id}>
+                            <Icon name="check" className="sm" />
+                            <span>{tut.title[lang]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <span className="highlight-cta">
+                        {t.moreTutCta} <Icon name="arrowRight" className="sm" />
+                      </span>
+                    </button>
+                  </Reveal>
+
+                  <Reveal delay={140}>
+                    <button
+                      type="button"
+                      className="card highlight-card featured-market"
+                      onClick={() => {
+                        const el = document.getElementById('emailInput');
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          setTimeout(() => el.focus(), 320);
+                        }
+                      }}
+                    >
+                      <div className="highlight-top">
+                        <span className="highlight-ico"><Icon name="store" /></span>
+                        <span className="sell-badge">{tr('moreMarketBadge', { n: num((data.marketplaces || []).length) })}</span>
+                      </div>
+                      <h3>{t.moreMarketTitle}</h3>
+                      <p className="highlight-body">{t.moreMarketBody}</p>
+                      <div className="highlight-chips">
+                        {(data.marketplaces || []).map((mp) => (
+                          <span key={mp.id} className="chip">{mp.name}</span>
+                        ))}
+                      </div>
+                      <span className="highlight-cta">
+                        {t.moreMarketCta} <Icon name="arrowRight" className="sm" />
+                      </span>
+                    </button>
+                  </Reveal>
+                </div>
               </section>
 
               <section className="section">

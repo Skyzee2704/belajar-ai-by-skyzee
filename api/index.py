@@ -470,9 +470,9 @@ async def _repo_events_ensure_table() -> None:
 
 
 async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
-    """Ranking repo terpopuler (agregat saja — tanpa riwayat per user).
+    """Ranking repo terpopuler (agregat saja, tanpa riwayat per user).
 
-    all: top 20 sepanjang waktu; week: top 10 dalam 7 hari terakhir.
+    all: top 10 sepanjang waktu; week: top 10 dalam 7 hari terakhir.
     """
     await _repo_events_ensure_table()
     pool = await bot_module.get_pool()
@@ -480,7 +480,7 @@ async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
         "SELECT repo_name, "
         "COUNT(*) AS clicks "
         "FROM repo_events WHERE event_type = 'click' GROUP BY repo_name "
-        "ORDER BY clicks DESC, repo_name ASC LIMIT 20"
+        "ORDER BY clicks DESC, repo_name ASC LIMIT 10"
     )
     week_query = (
         "SELECT repo_name, "
@@ -494,6 +494,62 @@ async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
         all_rows = await conn.fetch(all_query)
         week_rows = await conn.fetch(week_query)
     return {"all": [dict(r) for r in all_rows], "week": [dict(r) for r in week_rows]}
+
+
+async def _fetch_content_stats(
+    event_type: str, label_map: dict[str, str], limit: int = 10,
+) -> dict[str, Any]:
+    """Statistik klik agregat untuk tutorial atau marketplace dari repo_events."""
+    await _repo_events_ensure_table()
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        totals = await conn.fetchrow(
+            "SELECT COUNT(*) AS total, "
+            "COUNT(*) FILTER (WHERE created_at >= now() - interval '7 days') AS week "
+            "FROM repo_events WHERE event_type = $1",
+            event_type,
+        )
+        split_rows = await conn.fetch(
+            "SELECT COALESCE(source, 'bot') AS source, COUNT(*) AS clicks "
+            "FROM repo_events WHERE event_type = $1 GROUP BY source",
+            event_type,
+        )
+        all_rows = await conn.fetch(
+            "SELECT repo_name AS item_id, COUNT(*) AS clicks "
+            "FROM repo_events WHERE event_type = $1 GROUP BY repo_name "
+            "ORDER BY clicks DESC, repo_name ASC LIMIT $2",
+            event_type, limit,
+        )
+        week_rows = await conn.fetch(
+            "SELECT repo_name AS item_id, COUNT(*) AS clicks "
+            "FROM repo_events WHERE event_type = $1 "
+            "AND created_at >= now() - interval '7 days' "
+            "GROUP BY repo_name ORDER BY clicks DESC, repo_name ASC LIMIT $2",
+            event_type, limit,
+        )
+    split = {"bot": 0, "miniapp": 0, "web": 0}
+    for r in split_rows:
+        src = r["source"] if r["source"] in ("miniapp", "web") else "bot"
+        split[src] += int(r["clicks"])
+
+    def _map_rows(rows: list[Any]) -> list[dict[str, Any]]:
+        out = []
+        for r in rows:
+            iid = str(r["item_id"])
+            out.append({
+                "id": iid,
+                "label": label_map.get(iid, iid),
+                "clicks": int(r["clicks"]),
+            })
+        return out
+
+    return {
+        "total_clicks": int(totals["total"] or 0),
+        "clicks_7d": int(totals["week"] or 0),
+        "source_split": split,
+        "all": _map_rows(all_rows),
+        "week": _map_rows(week_rows),
+    }
 
 
 async def _admin_ensure_attempts_table() -> None:
@@ -1267,7 +1323,59 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 .login-card button{width:100%;margin-top:20px}
 .logo{flex:none;min-width:0}.logo img{flex:none}.logo-title,.logo small{white-space:nowrap}.pill{flex:none}.header-in{flex-wrap:wrap;row-gap:8px}.admin-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:18px 22px;border-top:1px solid var(--line-soft);color:var(--muted);font-size:.86rem}.pager-btns{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}.pager-btns a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;min-width:42px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--secondary);font-weight:570;text-decoration:none}.pager-btns a:hover{color:var(--orange-soft);border-color:rgba(255,125,36,.5)}.pager-btns a.current{background:var(--orange);border-color:var(--orange);color:#1d1204}.pager-btns .disabled{opacity:.4;pointer-events:none}.pager-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:24px;color:var(--muted)}.site-footer{padding:22px 16px calc(22px + env(safe-area-inset-bottom));color:var(--muted);font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;text-align:center;border-top:1px solid var(--line-soft)}
 @media(max-width:860px){.admin-summary{grid-template-columns:1fr 1fr;gap:12px}.admin-stat{padding:18px}.card{padding:24px 20px}}
-@media(max-width:720px){main.app{padding:38px 18px 56px}.header-in{padding:12px 18px}.admin-summary{grid-template-columns:1fr 1fr}.admin-tabs{width:100%}.admin-tabs a{flex:1;justify-content:center;padding:11px 12px}th,td{padding:13px 14px}.login-wrap{padding:44px 18px 56px}input,textarea{font-size:16px}}
+.admin-panel{display:none}.admin-panel.active{display:block;animation:adminTabIn .18s ease}
+@keyframes adminTabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.stats-subtabs{display:inline-flex;flex-wrap:wrap;gap:5px;margin:0 0 24px;padding:5px;border-radius:14px;border:1px solid rgba(255,146,68,.2);background:linear-gradient(180deg,rgba(26,23,18,.95),rgba(17,15,12,.96));box-shadow:inset 0 1px 0 rgba(255,248,235,.06)}
+.stats-subtabs button{min-height:36px;padding:7px 16px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--secondary);font-size:.84rem;font-weight:580;cursor:pointer;transition:background .18s,color .18s,box-shadow .18s,border-color .18s}
+.stats-subtabs button:hover{color:var(--ink);background:rgba(255,255,255,.045)}
+.stats-subtabs button.active{background:linear-gradient(135deg,#ffaa66,#ff7d24 58%,#ea5e0c);color:#191005;font-weight:660;box-shadow:0 6px 18px rgba(255,125,36,.32),inset 0 1px 0 rgba(255,255,255,.35)}
+.stats-block{position:relative;overflow:hidden;margin-bottom:24px;padding:28px 28px 26px;border-radius:20px;border:1px solid rgba(255,146,68,.16);background:radial-gradient(640px 260px at 92% 0%,rgba(255,125,36,.08),transparent 65%),linear-gradient(168deg,rgba(28,24,18,.94),rgba(15,13,10,.98) 65%);box-shadow:0 22px 48px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,248,235,.07)}
+.stats-block.hidden{display:none}
+.stats-block-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.stats-block-head h2{margin:0 0 6px;font-size:1.55rem}
+.stats-block-head p{margin:0;color:var(--secondary);font-size:.9rem;max-width:58ch}
+.stats-totals{display:flex;gap:10px;flex-wrap:wrap}
+.stats-total-pill{padding:9px 14px;border-radius:13px;border:1px solid rgba(255,248,235,.09);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:2px;min-width:112px}
+.stats-total-pill.hot{border-color:rgba(255,146,68,.35);background:linear-gradient(160deg,rgba(255,135,54,.14),rgba(255,135,54,.03))}
+.stats-total-pill small{font-family:var(--mono);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stats-total-pill b{font-family:var(--mono);font-size:1.2rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.stats-total-pill.hot b{color:var(--orange-soft)}
+.src-panel{padding:16px 18px;border-radius:15px;border:1px solid var(--line-soft);background:rgba(10,9,7,.55);margin-bottom:22px}
+.src-panel-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.src-stack{height:10px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;display:flex;gap:2px;padding:1px;border:1px solid rgba(255,255,255,.05)}
+.src-seg{height:100%;border-radius:999px;transition:width .4s ease}
+.src-seg.bot{background:linear-gradient(90deg,#5aa5ef,#87c4ff)}
+.src-seg.miniapp{background:linear-gradient(90deg,#ea5e0c,#ff9a4d)}
+.src-seg.web{background:linear-gradient(90deg,#df6b6b,#f3a1a1)}
+.src-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.src-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-soft);background:rgba(255,255,255,.025);font-size:.82rem;color:var(--secondary)}
+.src-chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.src-chip i.bot{background:#73b7fa;box-shadow:0 0 8px rgba(115,183,250,.55)}
+.src-chip i.miniapp{background:#ff8c3a;box-shadow:0 0 8px rgba(255,140,58,.55)}
+.src-chip i.web{background:#ee8b8b;box-shadow:0 0 8px rgba(238,139,139,.5)}
+.src-chip b{font-family:var(--mono);color:var(--ink);font-weight:600}
+.src-chip span.pct{font-family:var(--mono);font-size:.74rem;color:var(--muted)}
+.rank-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.rank-box{padding:18px 18px 16px;border-radius:16px;border:1px solid var(--line-soft);background:linear-gradient(180deg,rgba(22,19,15,.84),rgba(13,12,10,.92))}
+.rank-box-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+.rank-box-head h3{margin:0;font-size:.98rem;font-family:var(--sans);font-weight:620;color:var(--ink)}
+.rank-box-head span{font-family:var(--mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--orange-soft);padding:3px 9px;border-radius:999px;background:var(--orange-dim);border:1px solid rgba(255,146,68,.26)}
+.rank-list{display:flex;flex-direction:column;gap:9px}
+.rank-item{padding:10px 12px;border-radius:12px;border:1px solid rgba(255,248,235,.05);background:rgba(255,255,255,.018);transition:border-color .2s,background .2s,transform .2s}
+.rank-item:hover{border-color:rgba(255,146,68,.28);background:rgba(255,146,68,.045);transform:translateX(2px)}
+.rank-top{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.rank-badge{flex:none;min-width:28px;height:24px;padding:0 7px;border-radius:8px;display:inline-grid;place-items:center;font-family:var(--mono);font-size:.72rem;font-weight:600;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line-soft)}
+.rank-badge.r1{color:#1b1104;background:linear-gradient(135deg,#ffd98a,#ff9b3d);border-color:rgba(255,217,138,.6);box-shadow:0 4px 12px rgba(255,155,61,.32)}
+.rank-badge.r2{color:#15181d;background:linear-gradient(135deg,#e8eef5,#b4c0ce);border-color:rgba(232,238,245,.5)}
+.rank-badge.r3{color:#1b1109;background:linear-gradient(135deg,#f0b384,#c97a46);border-color:rgba(240,179,132,.45)}
+.rank-name{flex:1;min-width:0;font-family:var(--mono);font-size:.84rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-val{flex:none;font-family:var(--mono);font-size:.84rem;font-weight:600;color:var(--orange-soft);font-variant-numeric:tabular-nums}
+.rank-bar{height:5px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.rank-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(255,125,36,.55),#ff9f55)}
+.rank-item.top1 .rank-bar span{background:linear-gradient(90deg,#ea5e0c,#ff9b3d,#ffd48a)}
+.rank-empty{padding:26px 12px;text-align:center;color:var(--muted);font-size:.88rem}
+@media(max-width:860px){.rank-cols{grid-template-columns:1fr}}
+@media(max-width:720px){main.app{padding:38px 18px 56px}.header-in{padding:12px 18px}.admin-summary{grid-template-columns:1fr 1fr}.admin-tabs{width:100%}.admin-tabs a{flex:1;justify-content:center;padding:11px 12px}th,td{padding:13px 14px}.login-wrap{padding:44px 18px 56px}input,textarea{font-size:16px}.stats-block{padding:20px 16px}}
 """
 
 
@@ -1290,18 +1398,19 @@ def _admin_header(active: str = "") -> str:
     )
 
 
-def _admin_heading(active: str, title: str, lead: str) -> str:
-    """Judul halaman admin + tab navigasi, mengikuti admin preview."""
+def _admin_heading(active: str, title: str, lead: str, *, spa: bool = False) -> str:
+    """Judul halaman admin + tab navigasi (mendukung #hash tanpa reload)."""
     links = []
     for page, label in _ADMIN_NAV_ITEMS:
         cls = "active" if page == active else ""
+        href = f"#{page}" if spa else f"/admin/{page}"
         links.append(
-            f'<a class="{cls}" href="/admin/{page}">{label}</a>'
+            f'<a class="{cls}" href="{href}" data-admin-tab="{page}">{label}</a>'
         )
     return (
         '<main class="app"><div class="admin-heading">'
         '<p class="eyebrow">Panel Admin</p>'
-        f'<h1>{title}</h1><p class="lead">{lead}</p></div>'
+        f'<h1 id="admin-page-title">{title}</h1><p class="lead" id="admin-page-lead">{lead}</p></div>'
         '<nav class="admin-nav" aria-label="Admin"><div class="admin-tabs">'
         + "".join(links)
         + '</div><a class="admin-exit" href="/">Kembali ke tampilan user</a></nav>'
@@ -1465,7 +1574,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
-            return (f'<a class="{cls}" href="/admin/member?page={n}">'
+            return (f'<a class="{cls}" href="/admin/member?page={n}#member">'
                     f'{label}</a>')
         nums = "".join(
             '<span class="pager-ellipsis" aria-hidden="true">…</span>'
@@ -1688,7 +1797,7 @@ fd.append("photo",photo.files[0]);
 }else if(photoUrl.value.trim()){
 fd.append("photo_url",photoUrl.value.trim());
 }
-var res=await fetch(window.location.pathname,{
+var res=await fetch("/admin/broadcast",{
 method:"POST",
 credentials:"same-origin",
 headers:{"X-Broadcast-Ajax":"1"},
@@ -1872,84 +1981,380 @@ def _admin_broadcast_page_html(user_count: int) -> str:
     )
 
 
+def _admin_ranking_table(
+    rows: list[dict[str, Any]], caption: str, col_label: str = "Repo",
+    label_key: str = "repo_name",
+) -> str:
+    """Kartu ranking visual dengan lencana peringkat (#1-#3) + progress bar proporsional."""
+    if not rows:
+        inner = '<div class="rank-empty">Belum ada data klik tercatat.</div>'
+    else:
+        max_clicks = max(1, max(int(r["clicks"]) for r in rows))
+        items_html = []
+        for rank, row in enumerate(rows, start=1):
+            val = str(row.get(label_key) or row.get("label") or row.get("repo_name") or "")
+            clicks = int(row["clicks"])
+            pct = max(5, round((clicks / max_clicks) * 100))
+            badge_cls = f" r{rank}" if rank <= 3 else ""
+            item_cls = " top1" if rank == 1 else ""
+            items_html.append(
+                f'<div class="rank-item{item_cls}">'
+                '<div class="rank-top">'
+                f'<span class="rank-badge{badge_cls}">#{rank}</span>'
+                f'<span class="rank-name" title="{html.escape(val, quote=True)}">{html.escape(val)}</span>'
+                f'<span class="rank-val">{clicks:,}</span>'.replace(",", ".")
+                + '</div>'
+                f'<div class="rank-bar"><span style="width:{pct}%"></span></div>'
+                '</div>'
+            )
+        inner = '<div class="rank-list">' + "".join(items_html) + '</div>'
+    return (
+        '<div class="rank-box">'
+        '<div class="rank-box-head">'
+        f'<h3>{html.escape(caption)}</h3>'
+        f'<span>Top 10 · {html.escape(col_label)}</span>'
+        '</div>'
+        + inner
+        + '</div>'
+    )
+
+
 def _admin_top_repos_table(rows: list[dict[str, Any]], caption: str) -> str:
-    """Satu tabel ranking (peringkat, repo, klik)."""
-    body_rows = []
-    for rank, row in enumerate(rows, start=1):
-        body_rows.append(
-            '<tr><td>{}</td><td class="mono">{}</td><td>{}</td></tr>'.format(
-                rank,
-                html.escape(str(row["repo_name"])),
-                int(row["clicks"]),
-            )
+    return _admin_ranking_table(rows, caption, col_label="Repo", label_key="repo_name")
+
+
+def _admin_stats_block_html(
+    block_id: str,
+    title: str,
+    subtitle: str,
+    col_label: str,
+    label_key: str,
+    data: dict[str, Any] | None,
+    extra_note: str = "",
+) -> str:
+    def _fmt_n(n: int) -> str:
+        return f"{int(n):,}".replace(",", ".")
+
+    rows_all = (data or {}).get("all") or []
+    rows_week = (data or {}).get("week") or []
+    split = (data or {}).get("source_split") or {}
+    total_clicks = int((data or {}).get("total_clicks", 0))
+    clicks_7d = int((data or {}).get("clicks_7d", 0))
+    split_sum = max(1, sum(int(split.get(k, 0)) for k in ("bot", "miniapp", "web")))
+    labels = {"bot": "Bot Telegram", "miniapp": "Mini App", "web": "Web"}
+
+    segs = []
+    chips = []
+    for k in ("bot", "miniapp", "web"):
+        cnt = int(split.get(k, 0))
+        pct = round((cnt / split_sum) * 100) if total_clicks > 0 else 0
+        if cnt > 0:
+            segs.append(f'<div class="src-seg {k}" style="width:{max(2, pct)}%"></div>')
+        chips.append(
+            f'<span class="src-chip"><i class="{k}"></i>{labels[k]} '
+            f'<b>{_fmt_n(cnt)}</b> <span class="pct">({pct}%)</span></span>'
         )
-    if not body_rows:
-        body_rows.append('<tr><td colspan="3" class="empty-state">Belum ada data.</td></tr>')
+
+    src_panel = (
+        '<div class="src-panel">'
+        '<div class="src-panel-top"><span>Distribusi sumber klik</span>'
+        f'<span>{html.escape(extra_note) if extra_note else "Agregat real-time"}</span></div>'
+        '<div class="src-stack">' + "".join(segs) + '</div>'
+        '<div class="src-legend">' + "".join(chips) + '</div>'
+        '</div>'
+    )
     return (
-        '<div class="table-scroll" role="region" aria-label="'
-        + html.escape(caption) + '" tabindex="0">'
-        '<table>'
-        f'<caption>{html.escape(caption)}</caption>'
-        '<thead><tr><th scope="col">#</th><th scope="col">Repo</th>'
-        '<th scope="col">Klik</th></tr></thead><tbody>'
-        + "".join(body_rows) + '</tbody></table></div>'
+        f'<section class="stats-block" data-stats-kind="{html.escape(block_id)}" '
+        f'aria-labelledby="stats-{html.escape(block_id)}-title">'
+        '<div class="stats-block-head">'
+        f'<div><h2 id="stats-{html.escape(block_id)}-title">{html.escape(title)}</h2>'
+        f'<p>{html.escape(subtitle)}</p></div>'
+        '<div class="stats-totals">'
+        f'<div class="stats-total-pill"><small>Total Klik</small><b>{_fmt_n(total_clicks)}</b></div>'
+        f'<div class="stats-total-pill hot"><small>7 Hari Terakhir</small><b>{_fmt_n(clicks_7d)}</b></div>'
+        '</div></div>'
+        + src_panel
+        + '<div class="rank-cols">'
+        + _admin_ranking_table(rows_all, "Sepanjang waktu", col_label=col_label, label_key=label_key)
+        + _admin_ranking_table(rows_week, "7 hari terakhir", col_label=col_label, label_key=label_key)
+        + '</div></section>'
     )
 
 
-def _admin_top_repos_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
-    """Seksi ranking repo terpopuler (agregat saja).
+def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
+    """Seksi statistik lengkap: Repo Terpopuler (Top 10), Tutorial, dan Marketplace AI."""
+    def _fmt_n(n: int) -> str:
+        return f"{int(n):,}".replace(",", ".")
 
-    Angka di sini HANYA dari tabel `repo_events` (query agregat GROUP BY di
-    `_fetch_top_repos`) — tidak ada data seed/buatan di mana pun. Klik
-    berasal dari redirect /r/<nama>, setelah filter UA dan dedup v2.
-    Histori metode lama tetap digabung, tanpa reset data.
-    """
-    rows_all = (top or {}).get("all") or []
-    rows_week = (top or {}).get("week") or []
-    split = (top or {}).get("source_split") or {}
-    split_html = ""
-    if split:
-        def _fmt_n(n: int) -> str:
-            return f"{int(n):,}".replace(",", ".")
-
-        labels = {"bot": "Bot Telegram", "miniapp": "Mini App", "web": "Web"}
-        split_html = (
-            '<h3>Klik menurut sumber</h3><ul>'
-            + "".join(
-                '<li>' + labels[k] + ': <b>' + _fmt_n(split.get(k, 0)) + '</b></li>'
-                for k in ("bot", "miniapp", "web")
-            )
-            + '</ul><p class="muted">Total klik: <b>'
-            + _fmt_n((top or {}).get("total_clicks", 0))
-            + '</b>, 7 hari terakhir: <b>'
-            + _fmt_n((top or {}).get("clicks_7d", 0)) + '</b>.</p>'
-        )
-    return (
-        '<section class="card" aria-labelledby="top-repos-title">'
-        '<h2 id="top-repos-title">Repo Terpopuler</h2>'
-        '<p class="muted">Repo yang paling sering diklik user. '
-        'Hanya angka agregat per repo, tanpa riwayat klik per user.</p>'
-        '<p class="muted">Metode v2 sejak 6 Des 2026: klik setelah filter '
-        'bot/preview dan dedup 1 detik.</p>'
-        + split_html
-        + '<h3>Sepanjang waktu (top 20)</h3>'
-        + _admin_top_repos_table(rows_all, "Top 20 sepanjang waktu")
-        + '<h3>7 hari terakhir (top 10)</h3>'
-        + _admin_top_repos_table(rows_week, "Top 10 dalam 7 hari terakhir")
-        + '</section>'
+    t_data = (top or {}).get("tutorials") or {}
+    m_data = (top or {}).get("marketplaces") or {}
+    total_7d = (
+        int((top or {}).get("clicks_7d", 0))
+        + int(t_data.get("clicks_7d", 0))
+        + int(m_data.get("clicks_7d", 0))
     )
+    kpi = (
+        '<div class="admin-summary">'
+        '<div class="admin-stat"><b>' + _fmt_n((top or {}).get("total_clicks", 0)) + '</b>'
+        '<span>Klik Repo</span></div>'
+        '<div class="admin-stat"><b>' + _fmt_n(t_data.get("total_clicks", 0)) + '</b>'
+        '<span>Klik Tutorial</span></div>'
+        '<div class="admin-stat"><b>' + _fmt_n(m_data.get("total_clicks", 0)) + '</b>'
+        '<span>Klik Marketplace</span></div>'
+        '<div class="admin-stat hot"><b>' + _fmt_n(total_7d) + '</b>'
+        '<span>Total 7 Hari</span></div></div>'
+    )
+    subtabs = (
+        '<div class="stats-subtabs" role="tablist" aria-label="Filter statistik">'
+        '<button type="button" class="active" data-stats-filter="all">Semua</button>'
+        '<button type="button" data-stats-filter="repo">Repo</button>'
+        '<button type="button" data-stats-filter="tutorial">Tutorial</button>'
+        '<button type="button" data-stats-filter="marketplace">Marketplace AI</button>'
+        '</div>'
+    )
+    repo_card = _admin_stats_block_html(
+        "repo",
+        "Repo Terpopuler",
+        "Repo yang paling sering diklik user. Hanya angka agregat per repo, tanpa riwayat klik per user.",
+        "Repo",
+        "repo_name",
+        top,
+        extra_note="Metode v2 sejak 6 Des 2026: klik setelah filter bot/preview dan dedup 1 detik.",
+    )
+    tut_card = _admin_stats_block_html(
+        "tutorial",
+        "Tutorial Terpopuler",
+        "Tutorial yang paling sering dibuka user di Bot Telegram, Mini App, dan Web.",
+        "Tutorial",
+        "label",
+        t_data,
+    )
+    mp_card = _admin_stats_block_html(
+        "marketplace",
+        "Marketplace AI Terpopuler",
+        "Platform Marketplace AI yang paling sering diklik user di Bot Telegram, Mini App, dan Web.",
+        "Marketplace",
+        "label",
+        m_data,
+    )
+    return kpi + subtabs + repo_card + tut_card + mp_card
 
 
-def _admin_stats_page_html(top: dict[str, list[dict[str, Any]]] | None) -> str:
-    """Halaman /admin/stats: statistik repo saja."""
+def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
+    """Halaman /admin/stats standalone."""
     return _admin_page(
-        "Admin | Statistik Repo",
+        "Admin | Statistik",
         _admin_header("stats")
         + _admin_heading(
             "stats", "Statistik",
-            "Repo yang paling sering diklik user.",
+            "Ringkasan klik repo, tutorial, dan Marketplace AI.",
         )
         + _admin_top_repos_html(top) + '</main>',
+    )
+
+
+_ADMIN_SPA_JS = r"""
+(function(){
+var META={
+  member:{title:"Daftar User",lead:"User Telegram dari bot dan user web email yang pernah berhasil jawab kuis, dalam satu daftar."},
+  broadcast:{title:"Broadcast",lead:"Kirim satu pesan ke semua user Telegram dengan pengiriman bertahap anti-timeout."},
+  stats:{title:"Statistik",lead:"Ringkasan klik agregat untuk Repo (Top 10), Tutorial, dan Marketplace AI."}
+};
+var hTitle=document.getElementById("admin-page-title");
+var hLead=document.getElementById("admin-page-lead");
+var tabs=document.querySelectorAll("[data-admin-tab]");
+var panels=document.querySelectorAll("[data-panel]");
+function activate(name,updateHash){
+  if(!META[name])name="member";
+  for(var i=0;i<tabs.length;i++){
+    tabs[i].classList.toggle("active",tabs[i].getAttribute("data-admin-tab")===name);
+  }
+  for(var j=0;j<panels.length;j++){
+    panels[j].classList.toggle("active",panels[j].getAttribute("data-panel")===name);
+  }
+  if(hTitle)hTitle.textContent=META[name].title;
+  if(hLead)hLead.textContent=META[name].lead;
+  document.title="Admin | "+META[name].title;
+  if(updateHash&&window.location.hash!=="#"+name){
+    if(history.replaceState){history.replaceState(null,"","#"+name);}
+    else{window.location.hash=name;}
+  }
+}
+for(var i=0;i<tabs.length;i++){
+  tabs[i].addEventListener("click",function(ev){
+    ev.preventDefault();
+    activate(this.getAttribute("data-admin-tab"),true);
+  });
+}
+window.addEventListener("hashchange",function(){
+  var h=(window.location.hash||"").replace(/^#/,"");
+  if(META[h])activate(h,false);
+});
+var initHash=(window.location.hash||"").replace(/^#/,"");
+if(META[initHash])activate(initHash,false);
+
+var sBtns=document.querySelectorAll("[data-stats-filter]");
+var sBlocks=document.querySelectorAll("[data-stats-kind]");
+for(var k=0;k<sBtns.length;k++){
+  sBtns[k].addEventListener("click",function(){
+    var f=this.getAttribute("data-stats-filter");
+    for(var a=0;a<sBtns.length;a++)sBtns[a].classList.toggle("active",sBtns[a]===this);
+    for(var b=0;b<sBlocks.length;b++){
+      var kind=sBlocks[b].getAttribute("data-stats-kind");
+      sBlocks[b].classList.toggle("hidden",f!=="all"&&kind!==f);
+    }
+  });
+}
+})();
+"""
+
+
+def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
+    """Isi panel #member untuk halaman admin terpadu 1-halaman."""
+    now = datetime.now(timezone.utc)
+    summary_counts = _members_summary(users)
+    active_count = summary_counts["active"]
+    pages = max(1, (len(users) + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
+    page = min(max(1, page), pages)
+    page_users = users[(page - 1) * _ADMIN_USERS_PER_PAGE: page * _ADMIN_USERS_PER_PAGE]
+    rows = []
+    for u in page_users:
+        expires = u["unlock_expires_at"]
+        active = expires is not None and expires > now
+        status = "Aktif" if active else "Kadaluarsa"
+        badge_class = "status-badge on" if active else "status-badge"
+        if u.get("source") == "web":
+            member_label = str(u.get("email") or "")
+            member_small = "Web email"
+            ava_cls = "member-ava web"
+            ava_icon = _ADMIN_MAIL_ICON
+            source_badge = '<span class="source-badge web">' + _ADMIN_MAIL_ICON + 'Web email</span>'
+        else:
+            username = str(u["username"] or "")
+            member_label = "@" + username if username else "Tanpa username"
+            member_small = "ID " + str(u["user_id"])
+            ava_cls = "member-ava"
+            ava_icon = _ADMIN_SEND_ICON
+            source_badge = '<span class="source-badge telegram">' + _ADMIN_SEND_ICON + 'Telegram</span>'
+        rows.append(
+            '<tr><td><div class="member-id">'
+            '<span class="' + ava_cls + '">' + ava_icon + '</span>'
+            '<span><span class="mono">{}</span>'
+            '<small>{}</small></span></div></td>'
+            '<td>{}</td>'
+            '<td><span class="{}"><span class="dot"></span>{}</span></td>'
+            '<td class="mono date">{}</td><td class="mono date">{}</td></tr>'.format(
+                html.escape(member_label),
+                html.escape(member_small),
+                source_badge,
+                badge_class,
+                status,
+                html.escape(_admin_time_wita(u["unlocked_at"])),
+                html.escape(_admin_time_wita(u["unlock_expires_at"])),
+            )
+        )
+    if not rows:
+        rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
+    if pages > 1:
+        def _pager_link(n: int, label: str, cls: str = "") -> str:
+            return f'<a class="{cls}" href="/admin/member?page={n}#member">{label}</a>'
+        nums = "".join(
+            '<span class="pager-ellipsis" aria-hidden="true">…</span>'
+            if n == "…" else
+            _pager_link(n, str(n), "current" if n == page else "")
+            for n in _page_window(page, pages)
+        )
+        prev_link = (_pager_link(page - 1, "Sebelumnya") if page > 1
+                     else '<a class="disabled" aria-disabled="true">Sebelumnya</a>')
+        next_link = (_pager_link(page + 1, "Berikutnya") if page < pages
+                     else '<a class="disabled" aria-disabled="true">Berikutnya</a>')
+        first = (page - 1) * _ADMIN_USERS_PER_PAGE + 1 if users else 0
+        last = min(page * _ADMIN_USERS_PER_PAGE, len(users))
+        pager = (
+            '<div class="admin-pager"><span>Menampilkan '
+            f'{first} sampai {last} dari {len(users)} user</span>'
+            f'<span class="pager-btns">{prev_link}{nums}{next_link}</span>'
+            f'<span class="mono">Halaman {page} dari {pages}</span></div>'
+        )
+    else:
+        pager = ""
+
+    def _fmt_num(n: int) -> str:
+        return f"{n:,}".replace(",", ".")
+
+    summary = (
+        '<div class="admin-summary">'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["total"]) + '</b>'
+        '<span>Total User</span></div>'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["telegram"]) + '</b>'
+        '<span>Dari Telegram</span></div>'
+        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["web"]) + '</b>'
+        '<span>Dari Web Email</span></div>'
+        '<div class="admin-stat hot"><b>' + _fmt_num(active_count) + '</b>'
+        '<span>Akses Aktif</span></div></div>'
+    )
+    return (
+        summary
+        + '<section class="table-card" aria-labelledby="users-title">'
+        '<h2 id="users-title" hidden>Admin User</h2>'
+        '<div class="table-scroll" role="region" aria-label="Daftar user" tabindex="0">'
+        '<table>'
+        f'<caption>Total: {len(users)} user</caption>'
+        '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
+        '<th scope="col">Status akses</th><th scope="col">Mulai</th>'
+        '<th scope="col">Berakhir</th></tr></thead><tbody>'
+        + "".join(rows) + '</tbody></table></div>' + pager + '</section>'
+    )
+
+
+def _admin_spa_html(
+    users: list[dict[str, Any]],
+    stats: dict[str, Any] | None,
+    initial_tab: str = "member",
+    page: int = 1,
+) -> str:
+    """Satu halaman admin terpadu (#member, #broadcast, #stats) tanpa reload pindah tab."""
+    if initial_tab not in ("member", "broadcast", "stats"):
+        initial_tab = "member"
+    headings = {
+        "member": (
+            "Daftar User",
+            "User Telegram dari bot dan user web email yang pernah berhasil jawab kuis, dalam satu daftar.",
+        ),
+        "broadcast": (
+            "Broadcast",
+            "Kirim satu pesan ke semua user Telegram dengan pengiriman bertahap anti-timeout.",
+        ),
+        "stats": (
+            "Statistik",
+            "Ringkasan klik agregat untuk Repo (Top 10), Tutorial, dan Marketplace AI.",
+        ),
+    }
+    title, lead = headings[initial_tab]
+    tg_count = sum(1 for u in users if u.get("source", "telegram") == "telegram")
+    top_bundle = {
+        "all": (stats or {}).get("top") or [],
+        "week": (stats or {}).get("top_week") or [],
+        "total_clicks": (stats or {}).get("total_clicks", 0),
+        "clicks_7d": (stats or {}).get("clicks_7d", 0),
+        "source_split": (stats or {}).get("source_split") or {},
+        "tutorials": (stats or {}).get("tutorials") or {},
+        "marketplaces": (stats or {}).get("marketplaces") or {},
+    }
+    return _admin_page(
+        f"Admin | {title}",
+        _admin_header(initial_tab)
+        + _admin_heading(initial_tab, title, lead, spa=True)
+        + f'<div id="panel-member" class="admin-panel{" active" if initial_tab == "member" else ""}" data-panel="member">'
+        + _admin_member_panel_html(users, page=page)
+        + '</div>'
+        + f'<div id="panel-broadcast" class="admin-panel{" active" if initial_tab == "broadcast" else ""}" data-panel="broadcast">'
+        + _admin_broadcast_html(tg_count)
+        + '</div>'
+        + f'<div id="panel-stats" class="admin-panel{" active" if initial_tab == "stats" else ""}" data-panel="stats">'
+        + _admin_top_repos_html(top_bundle)
+        + '</div>'
+        + '<script>' + _ADMIN_SPA_JS + '</script></main>',
     )
 
 
@@ -2164,7 +2569,7 @@ def _members_summary(members: list[dict[str, Any]]) -> dict[str, int]:
 
 
 async def _fetch_admin_stats() -> dict[str, Any]:
-    """Statistik klik asli dari repo_events, termasuk split sumber."""
+    """Statistik klik asli dari repo_events untuk Repo, Tutorial, dan Marketplace AI."""
     top = await _fetch_top_repos()
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
@@ -2182,13 +2587,21 @@ async def _fetch_admin_stats() -> dict[str, Any]:
     for r in split_rows:
         src = r["source"] if r["source"] in ("miniapp", "web") else "bot"
         split[src] += int(r["clicks"])
+
+    tut_labels = {t["id"]: t["title"] for t in bot_module.TUTORIALS}
+    mp_labels = {m["id"]: m["name"] for m in bot_module.SKILL_MARKETPLACES if m.get("id")}
+    tut_stats = await _fetch_content_stats("tutorial", tut_labels, limit=10)
+    mp_stats = await _fetch_content_stats("marketplace", mp_labels, limit=10)
+
     return {
         "total_clicks": int(row["total"] or 0),
         "clicks_7d": int(row["week"] or 0),
         "unique_clickers": int(row["unique_clickers"] or 0),
         "top": top["all"][:10],
-        "top_week": top["week"],
+        "top_week": top["week"][:10],
         "source_split": split,
+        "tutorials": tut_stats,
+        "marketplaces": mp_stats,
     }
 
 
@@ -2353,24 +2766,16 @@ class handler(BaseHTTPRequestHandler):
             return xff.split(",")[0].strip()
         return self.client_address[0]
 
-    def _handle_admin_login_get(self) -> None:
-        """GET /admin atau /admin/login: langsung ke /admin/member jika sesi
-        email admin valid, selain itu tampilkan halaman info login email."""
-        if _is_admin_request(self.headers):
-            self._send_redirect("/admin/member")
-            return
-        current_email = _verify_web_session_cookie(self.headers)
-        status = 403 if current_email else 200
-        self._send_html(status, _admin_login_html(current_email=current_email))
-
-    def _handle_admin_member_get(self) -> None:
-        """GET /admin/member: daftar user (wajib sesi email admin)."""
+    def _render_admin_spa(self, initial_tab: str) -> None:
+        """Render 1 halaman admin terpadu (#member, #broadcast, #stats)."""
         if not _is_admin_request(self.headers):
-            self._send_redirect("/admin/login")
+            current_email = _verify_web_session_cookie(self.headers)
+            status = 403 if current_email else 200
+            self._send_html(status, _admin_login_html(current_email=current_email))
             return
         try:
             users = _run(_fetch_admin_users())
-        except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
+        except Exception:  # noqa: BLE001
             bot_module.logger.exception("Gagal memuat daftar user admin")
             self._send_html(
                 500,
@@ -2378,45 +2783,34 @@ class handler(BaseHTTPRequestHandler):
                 "</body></html>",
             )
             return
+        try:
+            stats = _run(_fetch_admin_stats())
+        except Exception:  # noqa: BLE001
+            bot_module.logger.exception("Gagal memuat statistik admin")
+            stats = None
         params = parse_qs(urlsplit(self.path).query)
         try:
             page = int((params.get("page") or ["1"])[0])
         except ValueError:
             page = 1
-        self._send_html(200, _admin_list_html(users, page=page))
+        self._send_html(200, _admin_spa_html(users, stats, initial_tab=initial_tab, page=page))
+
+    def _handle_admin_login_get(self) -> None:
+        """GET /admin atau /admin/login: langsung tampilkan SPA admin jika
+        email admin valid, selain itu tampilkan halaman info login email."""
+        self._render_admin_spa("member")
+
+    def _handle_admin_member_get(self) -> None:
+        """GET /admin/member: halaman admin terpadu dengan tab #member aktif."""
+        self._render_admin_spa("member")
 
     def _handle_admin_broadcast_get(self) -> None:
-        """GET /admin/broadcast: form kirim pesan (wajib sesi email admin)."""
-        if not _is_admin_request(self.headers):
-            self._send_redirect("/admin/login")
-            return
-        try:
-            users = _run(_fetch_admin_users())
-        except Exception:  # noqa: BLE001 - jangan bocorkan detail DB
-            bot_module.logger.exception("Gagal memuat daftar user admin")
-            self._send_html(
-                500,
-                "<!doctype html><html><body><h1>Terjadi kesalahan.</h1>"
-                "</body></html>",
-            )
-            return
-        self._send_html(200, _admin_broadcast_page_html(len(users)))
+        """GET /admin/broadcast: halaman admin terpadu dengan tab #broadcast aktif."""
+        self._render_admin_spa("broadcast")
 
     def _handle_admin_stats_get(self) -> None:
-        """GET /admin/stats: ranking repo (wajib sesi email admin)."""
-        if not _is_admin_request(self.headers):
-            self._send_redirect("/admin/login")
-            return
-        try:
-            stats = _run(_fetch_admin_stats())
-            top_repos = {"all": stats["top"], "week": stats["top_week"],
-                         "total_clicks": stats["total_clicks"],
-                         "clicks_7d": stats["clicks_7d"],
-                         "source_split": stats["source_split"]}
-        except Exception:  # noqa: BLE001 - ranking gagal != halaman admin mati
-            bot_module.logger.exception("Gagal memuat ranking repo admin")
-            top_repos = None
-        self._send_html(200, _admin_stats_page_html(top_repos))
+        """GET /admin/stats: halaman admin terpadu dengan tab #stats aktif."""
+        self._render_admin_spa("stats")
 
     def _handle_admin_broadcast(self, raw: bytes) -> None:
         """POST /admin/<token>/broadcast: kirim satu pesan ke semua user.
@@ -2932,6 +3326,61 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _handle_marketplace_go(self, query: str, path: str = "") -> None:
+        """Redirect /m/<id> (analitik klik Marketplace AI)."""
+        params = parse_qs(query, keep_blank_values=True)
+        mp_id = (params.get("m") or [None])[0]
+        if mp_id is None and path.startswith("/m/"):
+            parts = path.strip("/").split("/")
+            if len(parts) == 2:
+                mp_id = unquote(parts[1])
+        if not mp_id:
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        item = bot_module.find_marketplace_by_id(mp_id)
+        if item is None:
+            self._send_html(404, "not found", {"Cache-Control": "no-store"})
+            return
+        user_agent = self.headers.get("User-Agent") or ""
+        if not _REPO_AUTOMATED_UA.search(user_agent):
+            try:
+                _run(bot_module.record_content_event(
+                    "marketplace", item["id"], method="v2",
+                    fingerprint=_repo_click_fingerprint(self._client_ip(), user_agent),
+                    source=(params.get("src") or [None])[0],
+                ))
+            except Exception:  # noqa: BLE001 - gagal mencatat != link mati
+                bot_module.logger.exception("Gagal mencatat klik marketplace %s", item["id"])
+        self.send_response(302)
+        self.send_header("Location", item["url"])
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _handle_tutorial_track(self, query: str, path: str = "") -> None:
+        """POST /t/<id>: catat 1 klik baca tutorial dari Web atau Mini App."""
+        params = parse_qs(query, keep_blank_values=True)
+        tut_id = (params.get("t") or [None])[0]
+        if tut_id is None and path.startswith("/t/"):
+            parts = path.strip("/").split("/")
+            if len(parts) == 2:
+                tut_id = unquote(parts[1])
+        if not tut_id or tut_id not in bot_module.TUTORIALS_BY_ID:
+            self._send_json(404, {"ok": False, "error": "not found"})
+            return
+        user_agent = self.headers.get("User-Agent") or ""
+        if not _REPO_AUTOMATED_UA.search(user_agent):
+            try:
+                _run(bot_module.record_content_event(
+                    "tutorial", tut_id, method="v2",
+                    fingerprint=_repo_click_fingerprint(self._client_ip(), user_agent),
+                    source=(params.get("src") or [None])[0],
+                ))
+            except Exception:  # noqa: BLE001
+                bot_module.logger.exception("Gagal mencatat klik tutorial %s", tut_id)
+        self._send_json(200, {"ok": True})
+
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
@@ -2960,6 +3409,12 @@ class handler(BaseHTTPRequestHandler):
             path == "/api/index.py" and "r" in parse_qs(split.query, keep_blank_values=True)
         ):
             self._handle_repo_go(split.query, path)
+            return
+        # Redirect analitik Marketplace AI: /m/<id>
+        if path.startswith("/m/") or path == "/m" or (
+            path == "/api/index.py" and "m" in parse_qs(split.query, keep_blank_values=True)
+        ):
+            self._handle_marketplace_go(split.query, path)
             return
         # Broadcast hanya lewat POST; GET ke rute broadcast -> 404.
         if _admin_broadcast_token(path, split.query) is not None:
@@ -3002,6 +3457,11 @@ class handler(BaseHTTPRequestHandler):
         split = urlsplit(self.path)
         path = self._route_path(self.path)
         post_params = parse_qs(split.query, keep_blank_values=True)
+        if path.startswith("/t/") or (
+            path == "/api/index.py" and "t" in post_params
+        ):
+            self._handle_tutorial_track(split.query, path)
+            return
         if path.startswith("/miniapp/") or (
             path == "/api/index.py" and "miniapp" in post_params
         ):

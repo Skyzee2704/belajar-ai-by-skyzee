@@ -1028,6 +1028,14 @@ export default function Page() {
     setMenu('tutorial');
     setTutId(id);
     go('tutorial');
+    if (typeof window !== 'undefined' && id) {
+      const src = mode === 'telegram' ? 'miniapp' : 'web';
+      fetch(`/t/${encodeURIComponent(id)}?src=${src}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+      }).catch(() => {});
+    }
   }
 
   const searchHits = useMemo(() => {
@@ -1799,7 +1807,7 @@ export default function Page() {
                     <Reveal key={mp.id} delay={(i % 4) * 70}>
                       <a
                         className={`repo-card sell-card${mp.bonus ? ' bonus' : ''}`}
-                        href={mp.url}
+                        href={`/m/${encodeURIComponent(mp.id)}?src=${mode === 'telegram' ? 'miniapp' : 'web'}`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >

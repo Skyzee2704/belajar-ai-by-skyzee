@@ -859,6 +859,79 @@ def find_repo_by_name(name: str) -> dict[str, Any] | None:
     return None
 
 
+def marketplace_redirect_url(mp_id: str) -> str:
+    """URL redirect bot untuk sebuah platform Marketplace AI."""
+    return f"{APP_BASE_URL}/m/{quote(mp_id, safe='')}?src=bot"
+
+
+def find_marketplace_by_id(mp_id: str) -> dict[str, str] | None:
+    """Cari platform Marketplace AI berdasarkan id atau nama (case-insensitive)."""
+    needle = (mp_id or "").strip().lower()
+    if not needle:
+        return None
+    for item in SKILL_MARKETPLACES:
+        if item.get("id", "").lower() == needle or item.get("name", "").lower() == needle:
+            return item
+    return None
+
+
+async def record_content_event(
+    kind: str,
+    item_id: str,
+    user_id: int | None = None,
+    *,
+    method: str = "v2",
+    fingerprint: str | None = None,
+    source: str | None = None,
+) -> bool:
+    """Catat 1 event klik/baca untuk Tutorial atau Marketplace AI di repo_events."""
+    if kind not in ("tutorial", "marketplace"):
+        raise ValueError("kind harus tutorial atau marketplace.")
+    clean_id = (item_id or "").strip()
+    if not clean_id:
+        return False
+    dedup_key = f"{kind}:{clean_id}"
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            if fingerprint is not None:
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                    dedup_key + ":" + fingerprint,
+                )
+                claimed_at = await conn.fetchval("SELECT clock_timestamp()")
+                await conn.execute(
+                    "DELETE FROM repo_click_dedup "
+                    "WHERE claimed_at < $1::timestamptz - interval '60 seconds'",
+                    claimed_at,
+                )
+                if await conn.fetchval(
+                    "SELECT EXISTS (SELECT 1 FROM repo_click_dedup "
+                    "WHERE repo_name = $1 AND fingerprint = $2 "
+                    "AND claimed_at > $3::timestamptz - interval '1 second')",
+                    dedup_key, fingerprint, claimed_at,
+                ):
+                    return False
+                claimed = await conn.fetchval(
+                    "INSERT INTO repo_click_dedup "
+                    "(repo_name, fingerprint, second_bucket, claimed_at) "
+                    "VALUES ($1, $2, floor(extract(epoch FROM $3::timestamptz))::bigint, $3) "
+                    "ON CONFLICT (repo_name, fingerprint, second_bucket) DO NOTHING "
+                    "RETURNING 1",
+                    dedup_key, fingerprint, claimed_at,
+                )
+                if claimed is None:
+                    return False
+            await conn.execute(
+                "INSERT INTO repo_events (repo_name, event_type, user_id, method, source) "
+                "VALUES ($1, $2, $3, $4, $5)",
+                clean_id, kind, user_id, method,
+                source if source in ("bot", "miniapp", "web") else None,
+            )
+    return True
+
+
 async def record_repo_event(
     repo_name: str, event_type: str, user_id: int | None = None,
     *, method: str = "v1", fingerprint: str | None = None,
@@ -1703,6 +1776,7 @@ def _load_marketplaces() -> tuple[list[dict[str, str]], list[str]]:
         payout_detail = _pick_lang(m.get("payout"))
         badge_parts = [p for p in (_pick_lang(m.get("share")), _pick_lang(m.get("focus"))) if p]
         items.append({
+            "id": str(m.get("id") or _category_slug(str(m.get("name") or ""))).strip(),
             "name": str(m.get("name") or "").strip(),
             "url": str(m.get("url") or "").strip(),
             "badge": " · ".join(badge_parts[:2]),
@@ -1782,15 +1856,16 @@ def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
         blocks = [header]
         for i, m in enumerate(SKILL_MARKETPLACES, start=1):
             fee_part = f" | {m['fee']}" if m.get("fee") else ""
+            tracked_url = marketplace_redirect_url(m["id"]) if m.get("id") else m["url"]
             if compact:
                 blocks.append(
-                    f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
+                    f"{i}. <b><a href=\"{html.escape(tracked_url, quote=True)}\">{html.escape(m['name'])}</a></b> "
                     f"(<i>{html.escape(m['badge'])}</i>)\n"
                     f"💳 <b>Payout:</b> {html.escape(m['payout'])}{html.escape(fee_part)}"
                 )
             else:
                 blocks.append(
-                    f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
+                    f"{i}. <b><a href=\"{html.escape(tracked_url, quote=True)}\">{html.escape(m['name'])}</a></b> "
                     f"(<i>{html.escape(m['badge'])}</i>)\n"
                     f"{html.escape(m['desc'])}\n"
                     f"💳 <b>Payout:</b> {html.escape(m['payout'])}{html.escape(fee_part)}"
@@ -2475,6 +2550,15 @@ async def cb_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     tut_id = query.data.split(":", 1)[1].strip()
+    if tut_id in TUTORIALS_BY_ID:
+        try:
+            fp = hashlib.sha256(f"tg:{user.id}:{tut_id}".encode("utf-8")).hexdigest()
+            await record_content_event(
+                "tutorial", tut_id, user_id=user.id, method="v2",
+                fingerprint=fp, source="bot",
+            )
+        except Exception:  # noqa: BLE001 - analitik tidak boleh menghalangi tutorial
+            logger.exception("Gagal mencatat klik tutorial %s", tut_id)
     text, keyboard = build_tutorial_detail(tut_id)
     await _safe_edit_message_text(
         query,

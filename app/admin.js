@@ -76,7 +76,12 @@ const ACOPY = {
     totalClicks: 'Total Klik Repo',
     clicks7: 'Klik 7 Hari Terakhir',
     uniqueClickers: 'User Unik',
-    topRepos: 'Repo Terpopuler',
+    topRepos: 'Repo Terpopuler (Top 10)',
+    topTutorials: 'Tutorial Terpopuler',
+    topMarketplaces: 'Marketplace AI Terpopuler',
+    tutorialClicks: 'Klik Tutorial',
+    marketplaceClicks: 'Klik Marketplace',
+    noStatsData: 'Belum ada data klik tercatat.',
     clicks: '{n} klik',
     sourceSplit: 'Distribusi Sumber Klik',
     viaBot: 'Bot Telegram',
@@ -156,7 +161,12 @@ const ACOPY = {
     totalClicks: 'Total Repo Clicks',
     clicks7: 'Clicks (Last 7 Days)',
     uniqueClickers: 'Unique Users',
-    topRepos: 'Most Popular Repos',
+    topRepos: 'Most Popular Repos (Top 10)',
+    topTutorials: 'Most Popular Tutorials',
+    topMarketplaces: 'Most Popular AI Marketplaces',
+    tutorialClicks: 'Tutorial Clicks',
+    marketplaceClicks: 'Marketplace Clicks',
+    noStatsData: 'No click data recorded yet.',
     clicks: '{n} clicks',
     sourceSplit: 'Clicks by Source',
     viaBot: 'Telegram Bot',
@@ -235,6 +245,8 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
           ['viaMini', statsPayload.source_split.miniapp || 0],
           ['viaWeb', statsPayload.source_split.web || 0],
         ].map(([key, n]) => ({ key, pct: Math.round((n / splitTotal) * 100) })),
+        tutorials: statsPayload.tutorials || { total_clicks: 0, clicks_7d: 0, all: [] },
+        marketplaces: statsPayload.marketplaces || { total_clicks: 0, clicks_7d: 0, all: [] },
       });
       setLoadState('ready');
       return true;
@@ -707,9 +719,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
           <div className="admin-summary">
             {stats && [
               [stats.total, a.totalClicks, true],
-              [stats.last7, a.clicks7, false],
-              [stats.unique, a.uniqueClickers, false],
-              [summary.active, a.activeNow, false],
+              [stats.tutorials.total_clicks || 0, a.tutorialClicks, false],
+              [stats.marketplaces.total_clicks || 0, a.marketplaceClicks, false],
+              [stats.last7 + (stats.tutorials.clicks_7d || 0) + (stats.marketplaces.clicks_7d || 0), a.clicks7, false],
             ].map(([n, label, hot], i) => (
               <Reveal key={label} delay={i * 80}>
                 <div className={`admin-stat${hot ? ' hot' : ''}`}>
@@ -758,6 +770,49 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                   ))}
                 </div>
                 <p className="note" style={{ marginTop: 26 }}>{a.statsNote}</p>
+              </div>
+            </Reveal>
+          </div>
+          )}
+
+          {stats && (
+          <div className="stats-layout" style={{ marginTop: 22 }}>
+            <Reveal>
+              <div className="card stats-box">
+                <h2 className="stats-title">{a.topTutorials}</h2>
+                <div className="top-rows">
+                  {(stats.tutorials.all || []).length ? (stats.tutorials.all || []).map((item, i) => (
+                    <div className="top-row" key={item.id}>
+                      <span className="index-num">{String(i + 1).padStart(2, '0')}</span>
+                      <div className="top-main">
+                        <div className="top-line">
+                          <b>{item.label}</b>
+                          <span className="mono">{tr('clicks', { n: num(item.clicks) })}</span>
+                        </div>
+                        <div className="bar"><span style={{ width: `${Math.max(6, (item.clicks / Math.max(1, stats.tutorials.all[0] ? stats.tutorials.all[0].clicks : 1)) * 100)}%` }} /></div>
+                      </div>
+                    </div>
+                  )) : <p className="note">{a.noStatsData}</p>}
+                </div>
+              </div>
+            </Reveal>
+            <Reveal delay={120}>
+              <div className="card stats-box">
+                <h2 className="stats-title">{a.topMarketplaces}</h2>
+                <div className="top-rows">
+                  {(stats.marketplaces.all || []).length ? (stats.marketplaces.all || []).map((item, i) => (
+                    <div className="top-row" key={item.id}>
+                      <span className="index-num">{String(i + 1).padStart(2, '0')}</span>
+                      <div className="top-main">
+                        <div className="top-line">
+                          <b>{item.label}</b>
+                          <span className="mono">{tr('clicks', { n: num(item.clicks) })}</span>
+                        </div>
+                        <div className="bar"><span style={{ width: `${Math.max(6, (item.clicks / Math.max(1, stats.marketplaces.all[0] ? stats.marketplaces.all[0].clicks : 1)) * 100)}%` }} /></div>
+                      </div>
+                    </div>
+                  )) : <p className="note">{a.noStatsData}</p>}
+                </div>
               </div>
             </Reveal>
           </div>

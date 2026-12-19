@@ -23,6 +23,14 @@
       "destination": "/api/index.py?admin_api=:action"
     },
     {
+      "source": "/api/public/stats",
+      "destination": "/api/index.py?public_api=stats"
+    },
+    {
+      "source": "/api/stats",
+      "destination": "/api/index.py?public_api=stats"
+    },
+    {
       "source": "/health",
       "destination": "/api/index.py"
     },

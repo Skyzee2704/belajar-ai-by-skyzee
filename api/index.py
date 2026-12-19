@@ -2568,6 +2568,68 @@ def _members_summary(members: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
+_PUBLIC_STATS_CACHE_TTL = 60.0
+_public_users_cache: tuple[int, float] | None = None
+_public_users_lock = threading.Lock()
+_PUBLIC_CORS_HEADERS: dict[str, str] = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+}
+
+
+def _is_public_stats_request(path: str, params: dict[str, list[str]]) -> bool:
+    if path in ("/api/public/stats", "/api/stats"):
+        return True
+    if path == "/api/index.py":
+        vals = params.get("public_api") or []
+        if vals and vals[0] == "stats":
+            return True
+    return False
+
+
+def _catalog_public_stats() -> dict[str, int]:
+    """Ringkasan katalog publik langsung dari app/lib/data.json (identik dengan app/page.js)."""
+    categories = bot_module.APP_DATA.get("categories") or []
+    total_repos = 0
+    attributed_skills = 0
+    for cat in categories:
+        raw_repos = cat.get("repos") if "repos" in cat else cat.get("repositories", [])
+        repos = raw_repos or []
+        total_repos += len(repos)
+        for r in repos:
+            skills_from = r.get("skills_from_this_repo") or {}
+            raw_skills = r.get("skills") if "skills" in r else skills_from.get("count")
+            try:
+                attributed_skills += int(raw_skills or 0)
+            except (TypeError, ValueError):
+                pass
+    tutorials = bot_module.APP_DATA.get("tutorials") or []
+    marketplaces = bot_module.APP_DATA.get("marketplaces") or []
+    return {
+        "repos": total_repos,
+        "skills_and_tools": attributed_skills + total_repos,
+        "attributed_skills": attributed_skills,
+        "categories": len(categories),
+        "tutorials": len(tutorials),
+        "marketplaces": len(marketplaces),
+    }
+
+
+async def _fetch_public_total_users() -> int:
+    """Hitung total user gabungan (Telegram + Web yang pernah unlock) tanpa mengambil PII."""
+    await bot_module.init_db_pg()
+    pool = await bot_module.get_pool()
+    async with pool.acquire() as conn:
+        tg_count = await conn.fetchval(
+            "SELECT COUNT(*) FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
+        )
+        web_count = await conn.fetchval(
+            "SELECT COUNT(*) FROM web_users w WHERE " + _EVER_UNLOCKED_WEB_WHERE
+        )
+    return int(tg_count or 0) + int(web_count or 0)
+
+
 async def _fetch_admin_stats() -> dict[str, Any]:
     """Statistik klik asli dari repo_events untuk Repo, Tutorial, dan Marketplace AI."""
     top = await _fetch_top_repos()
@@ -3381,10 +3443,73 @@ class handler(BaseHTTPRequestHandler):
                 bot_module.logger.exception("Gagal mencatat klik tutorial %s", tut_id)
         self._send_json(200, {"ok": True})
 
+    def _handle_public_stats(self) -> None:
+        """GET /api/public/stats (dan alias /api/stats): statistik publik agregat tanpa PII."""
+        global _public_users_cache
+        catalog = _catalog_public_stats()
+        now = time.monotonic()
+        total_users: int | None = None
+        stale_users: int | None = None
+        fresh = False
+        with _public_users_lock:
+            if _public_users_cache is not None:
+                cached_val, cached_exp = _public_users_cache
+                if cached_exp > now:
+                    total_users = cached_val
+                    fresh = True
+                else:
+                    stale_users = cached_val
+        if not fresh:
+            try:
+                total_users = _run(_fetch_public_total_users())
+                with _public_users_lock:
+                    _public_users_cache = (
+                        total_users,
+                        time.monotonic() + _PUBLIC_STATS_CACHE_TTL,
+                    )
+                fresh = True
+            except Exception:  # noqa: BLE001
+                bot_module.logger.exception("Gagal mengambil total user untuk /api/public/stats")
+                total_users = stale_users
+        headers = dict(_PUBLIC_CORS_HEADERS)
+        headers["Cache-Control"] = (
+            "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+            if fresh
+            else "no-store"
+        )
+        self._send_json(
+            200,
+            {
+                "ok": True,
+                "service": "belajar-ai",
+                **catalog,
+                "total_users": total_users,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+            headers,
+        )
+
+    def do_OPTIONS(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
+        split = urlsplit(self.path)
+        path = self._route_path(self.path)
+        params = parse_qs(split.query, keep_blank_values=True)
+        if _is_public_stats_request(path, params):
+            self.send_response(204)
+            for key, value in _PUBLIC_CORS_HEADERS.items():
+                self.send_header(key, value)
+            self.send_header("Access-Control-Max-Age", "86400")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send_json(405, {"ok": False, "error": "method not allowed"})
+
     def do_GET(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
         get_params = parse_qs(split.query, keep_blank_values=True)
+        if _is_public_stats_request(path, get_params):
+            self._handle_public_stats()
+            return
         if path.startswith("/admin/api/") or (
             path == "/api/index.py" and "admin_api" in get_params
         ):

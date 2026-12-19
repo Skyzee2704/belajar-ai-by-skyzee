@@ -255,13 +255,16 @@ if not SHOPEE_LINKS:
 # ---------------------------------------------------------------------------
 CATEGORY_DESCRIPTIONS: dict[str, str] = {
     "bug-bounty": "Repo original skill bug bounty & security: hunting, audit, triage, dan report.",
-    "animation": "Repo original skill animasi: Shorts cerita kartun 3D dan video Minecraft.",
-    "design": "Skill desain visual & tema: UI, seni generatif, dan styling artefak.",
+    "animation": "Motion graphics, animasi 2D/3D web, dan cerita animasi pendek.",
+    "video-audio": "Produksi video AI, rendering, klip otomatis, musik, dan analisis audio.",
+    "design": "Skill desain visual & tema: UI, seni generatif, media terbuka, dan styling antarmuka.",
     "dokumen": "Skill olah dokumen: Word, PowerPoint, spreadsheet, PDF, dan penulisan dokumen.",
     "marketing": "Skill marketing: copywriting, SEO, CRO, email, dan konten sosial.",
-    "development": "Skill pengembangan software: rencana, TDD, debugging, review, dan MCP.",
-    "tool": "Tool bermanfaat: security agent offline, auto-clipping video, dan humanizer teks.",
-    "games-building": "Repo original skill bikin game & aset 3D: game-dev dan image-to-3D.",
+    "development": "Skill pengembangan software: rencana, TDD, debugging, dan code review.",
+    "ai-agent-mcp": "Server MCP, sinkronisasi skill, pembuatan skill, dan pola pikir AI agent.",
+    "riset-data": "Riset tren sosial, web scraping modern, dan analisa data pasar prediksi.",
+    "tool": "Utilitas keamanan offline, humanizer teks, dan otomatisasi harian.",
+    "games-building": "Pengembangan game, Three.js, React 3D, dan aset Blender.",
     "make-fun": "Repo make.fun milik Sky yang masih ada.",
 }
 
@@ -1846,16 +1849,16 @@ def build_main_menu_text(
     else:
         remaining_line = ""
     return (
-        f"📚 <b>Menu Utama — {html.escape(CATALOG_TITLE)}</b>\n"
+        f"📚 <b>Menu Utama | {html.escape(CATALOG_TITLE)}</b>\n"
         f"{remaining_line}"
         "Pilih menu atau perintah yang ingin kamu gunakan:\n"
-        "• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>) — Lihat 9 kategori repo\n"
-        "• 🔎 <b>Cari Repo</b> (tombol di bawah) — Cari repo berdasarkan kata kunci\n"
-        "• 📚 <b>Tutorial</b> — Tutorial langkah demi langkah langsung di bot\n"
-        "• 💸 <b>Marketplace AI</b> — 7+ tempat jualan skill, prompt, workflow &amp; produk AI\n"
-        "• 📱 <b>Buka Mini App</b> — Katalog versi web, langsung di Telegram\n"
-        "• /skill &lt;kata kunci&gt; — Cari repo (contoh: <code>/skill penthera</code>)\n"
-        "• /status — Cek status unlock &amp; sisa waktu"
+        f"• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>): Lihat {len(REPO_CATEGORIES)} kategori repo\n"
+        "• 🔎 <b>Cari Repo</b> (tombol di bawah): Cari repo berdasarkan kata kunci\n"
+        "• 📚 <b>Tutorial</b>: Tutorial langkah demi langkah langsung di bot\n"
+        "• 💸 <b>Marketplace AI</b>: 7+ tempat jualan skill, prompt, workflow &amp; produk AI\n"
+        "• 📱 <b>Buka Mini App</b>: Katalog versi web, langsung di Telegram\n"
+        "• /skill &lt;kata kunci&gt;: Cari repo (contoh: <code>/skill penthera</code>)\n"
+        "• /status: Cek status unlock &amp; sisa waktu"
     )
 
 

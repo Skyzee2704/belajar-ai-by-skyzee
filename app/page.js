@@ -254,13 +254,16 @@ const COPY = {
 // Hanya deskripsinya yang mengikuti bahasa tampilan.
 const CATEGORY = {
   'Bug Bounty': { icon: 'bug', id: 'Riset keamanan, audit kode, dan penulisan laporan.', en: 'Security research, code audits, and report writing.' },
-  Animation: { icon: 'film', id: 'Animasi 3D, video pendek, dan produksi video.', en: '3D animation, short videos, and video production.' },
-  Design: { icon: 'palette', id: 'Antarmuka, tema visual, dan seni generatif.', en: 'Interfaces, visual themes, and generative art.' },
+  Animation: { icon: 'film', id: 'Motion graphics, animasi 2D/3D web, dan cerita animasi pendek.', en: 'Motion graphics, 2D/3D web animation, and animated shorts.' },
+  'Video & Audio': { icon: 'video', id: 'Produksi video AI, rendering, klip otomatis, musik, dan analisis audio.', en: 'AI video production, rendering, auto-clipping, music, and audio analysis.' },
+  Design: { icon: 'palette', id: 'Antarmuka, tema visual, aset media terbuka, dan seni generatif.', en: 'Interfaces, visual themes, open media assets, and generative art.' },
   Dokumen: { icon: 'file', id: 'Word, presentasi, spreadsheet, dan PDF.', en: 'Word documents, presentations, spreadsheets, and PDFs.' },
-  Marketing: { icon: 'megaphone', id: 'Copywriting, SEO, email, dan konten sosial.', en: 'Copywriting, SEO, email, and social content.' },
-  Development: { icon: 'code', id: 'Coding, pengujian, debugging, dan MCP.', en: 'Coding, testing, debugging, and MCP.' },
-  Tool: { icon: 'wrench', id: 'Aplikasi untuk video, teks, dan kerja agent.', en: 'Apps for video, text, and agent workflows.' },
-  'Games Building': { icon: 'gamepad', id: 'Pengembangan game dan pembuatan aset 3D.', en: 'Game development and 3D assets.' },
+  Marketing: { icon: 'megaphone', id: 'Copywriting, SEO, CRO, email, dan konten sosial.', en: 'Copywriting, SEO, CRO, email, and social content.' },
+  Development: { icon: 'code', id: 'Coding, perencanaan, pengujian, debugging, dan code review.', en: 'Coding, planning, testing, debugging, and code review.' },
+  'AI Agent & MCP': { icon: 'cpu', id: 'Server MCP, sinkronisasi skill, pembuatan skill, dan pola pikir agent.', en: 'MCP servers, skill syncing, skill authoring, and agent workflows.' },
+  'Riset & Data': { icon: 'radar', id: 'Riset tren sosial, web scraping, dan analisa data pasar prediksi.', en: 'Social trend research, web scraping, and prediction market data analysis.' },
+  Tool: { icon: 'wrench', id: 'Utilitas keamanan offline, teks, dan otomatisasi harian.', en: 'Offline security utilities, text tools, and daily automation.' },
+  'Games Building': { icon: 'gamepad', id: 'Pengembangan game, Three.js, React 3D, dan aset Blender.', en: 'Game development, Three.js, React 3D, and Blender assets.' },
   'Make Fun': { icon: 'spark', id: 'Proyek make.fun dari Skyzee.', en: 'Projects from Skyzee on make.fun.' },
 };
 
@@ -297,6 +300,9 @@ const PATHS = {
   logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
   store: <><path d="M3 9 5 4h14l2 5" /><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 12v8h14v-8" /><path d="M10 20v-5h4v5" /></>,
+  video: <><rect x="2.5" y="5.5" width="13.5" height="13" rx="2.2" /><path d="m16 10 5.5-3v10L16 14" /></>,
+  cpu: <><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9.5" y="9.5" width="5" height="5" rx="0.8" /><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></>,
+  radar: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12 18.2 5.8" /><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" /></>,
 };
 
 function Icon({ name, className = '' }) {

@@ -193,28 +193,6 @@
      }
     },
     {
-     "name": "remotion-skills",
-     "author": "remotion-dev",
-     "url": "https://github.com/remotion-dev/skills",
-     "license": "NOASSERTION",
-     "stars": 8555,
-     "skills": 14,
-     "examples": [
-      "remotion-best-practices",
-      "remotion-captions",
-      "remotion-create",
-      "remotion-docs",
-      "remotion-elements",
-      "remotion-interactivity",
-      "remotion-license",
-      "remotion-maps"
-     ],
-     "desc": {
-      "id": "14 skill agent untuk membuat dan merender video Remotion, termasuk caption dan elemen interaktif.",
-      "en": "14 agent skills for creating and rendering Remotion videos, including captions and interactive elements."
-     }
-    },
-    {
      "name": "motion-canvas",
      "author": "motion-canvas",
      "url": "https://github.com/motion-canvas/motion-canvas",
@@ -384,21 +362,6 @@
      }
     },
     {
-     "name": "remotion-create",
-     "author": "remotion-dev",
-     "url": "https://github.com/remotion-dev/skills/tree/main/skills/remotion-create",
-     "license": "NOASSERTION",
-     "stars": 8555,
-     "skills": 1,
-     "examples": [
-      "remotion-create"
-     ],
-     "desc": {
-      "id": "Skill untuk membuat video Remotion baru.",
-      "en": "A skill for creating a new Remotion video."
-     }
-    },
-    {
      "name": "bang-motion",
      "author": "bangtutorial",
      "url": "https://github.com/bangtutorial/bang-motion",
@@ -463,6 +426,48 @@
      "desc": {
       "id": "Panduan motion design untuk agent, termasuk timing, easing, koreografi, dan prinsip animasi Disney untuk UI.",
       "en": "Motion-design guidance for agents, covering timing, easing, choreography, and Disney animation principles for UI."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Video & Audio",
+   "repos": [
+    {
+     "name": "remotion-skills",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/skills",
+     "license": "NOASSERTION",
+     "stars": 8555,
+     "skills": 14,
+     "examples": [
+      "remotion-best-practices",
+      "remotion-captions",
+      "remotion-create",
+      "remotion-docs",
+      "remotion-elements",
+      "remotion-interactivity",
+      "remotion-license",
+      "remotion-maps"
+     ],
+     "desc": {
+      "id": "14 skill agent untuk membuat dan merender video Remotion, termasuk caption dan elemen interaktif.",
+      "en": "14 agent skills for creating and rendering Remotion videos, including captions and interactive elements."
+     }
+    },
+    {
+     "name": "remotion-create",
+     "author": "remotion-dev",
+     "url": "https://github.com/remotion-dev/skills/tree/main/skills/remotion-create",
+     "license": "NOASSERTION",
+     "stars": 8555,
+     "skills": 1,
+     "examples": [
+      "remotion-create"
+     ],
+     "desc": {
+      "id": "Skill untuk membuat video Remotion baru.",
+      "en": "A skill for creating a new Remotion video."
      }
     },
     {
@@ -541,6 +546,19 @@
      "desc": {
       "id": "Library Python untuk analisis audio, deteksi beat, tempo, dan sinkronisasi musik pada produksi video.",
       "en": "Python library for audio analysis, beat tracking, tempo detection, and music sync in video pipelines."
+     }
+    },
+    {
+     "name": "autoclip",
+     "author": "zhouxiaoka",
+     "url": "https://github.com/zhouxiaoka/autoclip",
+     "license": "MIT",
+     "stars": 20030,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Alternatif open-source OpusClip untuk mengubah video panjang menjadi klip pendek secara lokal, dengan server MCP.",
+      "en": "An open-source OpusClip alternative for turning long videos into short clips locally, with an MCP server."
      }
     }
    ]
@@ -918,53 +936,12 @@
       "id": "Menyusun post, thread, carousel, skrip video pendek, dan kalender konten sosial organik.",
       "en": "Creates organic social posts, threads, carousels, short-video scripts, and content calendars."
      }
-    },
-    {
-     "name": "last30days-skill",
-     "author": "mvanhorn",
-     "url": "https://github.com/mvanhorn/last30days-skill",
-     "license": "MIT",
-     "stars": 85654,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Skill riset tren 30 hari terakhir lintas Reddit, X, YouTube, TikTok, HN, Polymarket, dan 15+ sumber sosial lainnya.",
-      "en": "Agentic social research skill covering trends across Reddit, X, YouTube, TikTok, HN, Polymarket, and 15+ sources."
-     }
     }
    ]
   },
   {
    "name": "Development",
    "repos": [
-    {
-     "name": "agent-sync",
-     "author": "Kasakir-AI",
-     "url": "https://github.com/Kasakir-AI/agent-sync",
-     "license": "MIT",
-     "stars": 28,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Menyelaraskan skill, peran model, server MCP, plugin, dan update CLI antar-coding agent setiap hari.",
-      "en": "Keeps skills, model roles, MCP servers, plugins, and CLI updates aligned across coding agents each day."
-     }
-    },
-    {
-     "name": "mcp-builder",
-     "author": "anthropics",
-     "url": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder",
-     "license": "NOASSERTION",
-     "stars": 203218,
-     "skills": 1,
-     "examples": [
-      "mcp-builder"
-     ],
-     "desc": {
-      "id": "Panduan membangun server MCP untuk menghubungkan LLM ke API dan layanan eksternal lewat tool.",
-      "en": "A guide to building MCP servers that connect LLMs to APIs and external services through tools."
-     }
-    },
     {
      "name": "requesting-code-review",
      "author": "obra",
@@ -978,21 +955,6 @@
      "desc": {
       "id": "Panduan meminta code review setelah mengerjakan fitur atau sebelum merge.",
       "en": "Guidance on requesting code review after feature work or before merging."
-     }
-    },
-    {
-     "name": "skill-creator",
-     "author": "anthropics",
-     "url": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
-     "license": "NOASSERTION",
-     "stars": 203218,
-     "skills": 1,
-     "examples": [
-      "skill-creator"
-     ],
-     "desc": {
-      "id": "Membuat dan memperbaiki skill, lalu mengukur hasilnya lewat evaluasi.",
-      "en": "Creates and improves skills, then measures the results with evaluations."
      }
     },
     {
@@ -1103,6 +1065,159 @@
    ]
   },
   {
+   "name": "AI Agent & MCP",
+   "repos": [
+    {
+     "name": "agent-sync",
+     "author": "Kasakir-AI",
+     "url": "https://github.com/Kasakir-AI/agent-sync",
+     "license": "MIT",
+     "stars": 28,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Menyelaraskan skill, peran model, server MCP, plugin, dan update CLI antar-coding agent setiap hari.",
+      "en": "Keeps skills, model roles, MCP servers, plugins, and CLI updates aligned across coding agents each day."
+     }
+    },
+    {
+     "name": "mcp-builder",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills": 1,
+     "examples": [
+      "mcp-builder"
+     ],
+     "desc": {
+      "id": "Panduan membangun server MCP untuk menghubungkan LLM ke API dan layanan eksternal lewat tool.",
+      "en": "A guide to building MCP servers that connect LLMs to APIs and external services through tools."
+     }
+    },
+    {
+     "name": "skill-creator",
+     "author": "anthropics",
+     "url": "https://github.com/anthropics/skills/tree/main/skills/skill-creator",
+     "license": "NOASSERTION",
+     "stars": 203218,
+     "skills": 1,
+     "examples": [
+      "skill-creator"
+     ],
+     "desc": {
+      "id": "Membuat dan memperbaiki skill, lalu mengukur hasilnya lewat evaluasi.",
+      "en": "Creates and improves skills, then measures the results with evaluations."
+     }
+    },
+    {
+     "name": "chrome-devtools-mcp",
+     "author": "ChromeDevTools",
+     "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+     "license": "Apache-2.0",
+     "stars": 61736,
+     "skills": 8,
+     "examples": [
+      "a11y-debugging",
+      "chrome-devtools",
+      "chrome-devtools-cli",
+      "cookie-debugging",
+      "debug-optimize-lcp",
+      "inspect-in-devtools",
+      "memory-leak-debugging",
+      "troubleshooting"
+     ],
+     "desc": {
+      "id": "Server MCP agar coding agent bisa memakai Chrome DevTools untuk navigasi, JavaScript, console, network, dan screenshot.",
+      "en": "An MCP server for coding agents to use Chrome DevTools for navigation, JavaScript, console, network, and screenshots."
+     }
+    },
+    {
+     "name": "nuwa-skill",
+     "author": "alchaincyf",
+     "url": "https://github.com/alchaincyf/nuwa-skill",
+     "license": "MIT",
+     "stars": 40746,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill untuk mendistilasi cara berpikir, mental model, heuristik keputusan, dan gaya ekspresi tokoh ke AI agent.",
+      "en": "Skill to distill any thinker's mental models, decision heuristics, and expression style into an AI agent."
+     }
+    },
+    {
+     "name": "mcp-for-blender",
+     "author": "ahujasid",
+     "url": "https://github.com/ahujasid/mcp-for-blender",
+     "license": "GPL-3.0",
+     "stars": 39917,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Plugin Blender MCP untuk mengendalikan pemodelan, material, dan animasi 3D Blender langsung dari AI agent.",
+      "en": "Blender MCP plugin that lets LLMs and AI agents control 3D modeling, materials, and scenes in Blender."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Riset & Data",
+   "repos": [
+    {
+     "name": "last30days-skill",
+     "author": "mvanhorn",
+     "url": "https://github.com/mvanhorn/last30days-skill",
+     "license": "MIT",
+     "stars": 85654,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill riset tren 30 hari terakhir lintas Reddit, X, YouTube, TikTok, HN, Polymarket, dan 15+ sumber sosial lainnya.",
+      "en": "Agentic social research skill covering trends across Reddit, X, YouTube, TikTok, HN, Polymarket, and 15+ sources."
+     }
+    },
+    {
+     "name": "Scrapling",
+     "author": "D4Vinci",
+     "url": "https://github.com/D4Vinci/Scrapling",
+     "license": "BSD-3-Clause",
+     "stars": 109864,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Framework web scraping Python adaptif yang menangani mulai dari satu request cepat hingga crawl skala besar.",
+      "en": "Adaptive Python web scraping framework handling everything from single requests to full-scale crawls."
+     }
+    },
+    {
+     "name": "polymarket-agent-skills",
+     "author": "bowen31337",
+     "url": "https://github.com/bowen31337/polymarket-agent-skills",
+     "license": "NOASSERTION",
+     "stars": 2,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Skill Polymarket untuk coding agent: riset event, scan prediction market, dan streaming data real-time.",
+      "en": "Polymarket agent skill for researching prediction market events and streaming real-time market data."
+     }
+    },
+    {
+     "name": "polymarket-skills",
+     "author": "mjunaidca",
+     "url": "https://github.com/mjunaidca/polymarket-skills",
+     "license": "NOASSERTION",
+     "stars": 103,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Kumpulan skill Polymarket yang dapat dikomposisi untuk analisa mispricing dengan pendekatan paper trading lebih dulu.",
+      "en": "Composable Polymarket agent skills for mispricing analysis with a paper-trading-first workflow."
+     }
+    }
+   ]
+  },
+  {
    "name": "Tool",
    "repos": [
     {
@@ -1116,19 +1231,6 @@
      "desc": {
       "id": "Agent keamanan offline untuk memeriksa secret bocor, paket berbahaya, injection, dan SBOM.",
       "en": "An offline security agent for checking leaked secrets, malicious packages, injection, and SBOMs."
-     }
-    },
-    {
-     "name": "autoclip",
-     "author": "zhouxiaoka",
-     "url": "https://github.com/zhouxiaoka/autoclip",
-     "license": "MIT",
-     "stars": 20030,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Alternatif open-source OpusClip untuk mengubah video panjang menjadi klip pendek secara lokal, dengan server MCP.",
-      "en": "An open-source OpusClip alternative for turning long videos into short clips locally, with an MCP server."
      }
     },
     {
@@ -1170,80 +1272,6 @@
      "desc": {
       "id": "Script untuk mendapatkan langganan Google AI Pro.",
       "en": "A script for obtaining a Google AI Pro subscription."
-     }
-    },
-    {
-     "name": "chrome-devtools-mcp",
-     "author": "ChromeDevTools",
-     "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
-     "license": "Apache-2.0",
-     "stars": 61736,
-     "skills": 8,
-     "examples": [
-      "a11y-debugging",
-      "chrome-devtools",
-      "chrome-devtools-cli",
-      "cookie-debugging",
-      "debug-optimize-lcp",
-      "inspect-in-devtools",
-      "memory-leak-debugging",
-      "troubleshooting"
-     ],
-     "desc": {
-      "id": "Server MCP agar coding agent bisa memakai Chrome DevTools untuk navigasi, JavaScript, console, network, dan screenshot.",
-      "en": "An MCP server for coding agents to use Chrome DevTools for navigation, JavaScript, console, network, and screenshots."
-     }
-    },
-    {
-     "name": "nuwa-skill",
-     "author": "alchaincyf",
-     "url": "https://github.com/alchaincyf/nuwa-skill",
-     "license": "MIT",
-     "stars": 40746,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Skill untuk mendistilasi cara berpikir, mental model, heuristik keputusan, dan gaya ekspresi tokoh ke AI agent.",
-      "en": "Skill to distill any thinker's mental models, decision heuristics, and expression style into an AI agent."
-     }
-    },
-    {
-     "name": "Scrapling",
-     "author": "D4Vinci",
-     "url": "https://github.com/D4Vinci/Scrapling",
-     "license": "BSD-3-Clause",
-     "stars": 109864,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Framework web scraping Python adaptif yang menangani mulai dari satu request cepat hingga crawl skala besar.",
-      "en": "Adaptive Python web scraping framework handling everything from single requests to full-scale crawls."
-     }
-    },
-    {
-     "name": "polymarket-agent-skills",
-     "author": "bowen31337",
-     "url": "https://github.com/bowen31337/polymarket-agent-skills",
-     "license": "NOASSERTION",
-     "stars": 2,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Skill Polymarket untuk coding agent: riset event, scan prediction market, dan streaming data real-time.",
-      "en": "Polymarket agent skill for researching prediction market events and streaming real-time market data."
-     }
-    },
-    {
-     "name": "polymarket-skills",
-     "author": "mjunaidca",
-     "url": "https://github.com/mjunaidca/polymarket-skills",
-     "license": "NOASSERTION",
-     "stars": 103,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Kumpulan skill Polymarket yang dapat dikomposisi untuk analisa mispricing dengan pendekatan paper trading lebih dulu.",
-      "en": "Composable Polymarket agent skills for mispricing analysis with a paper-trading-first workflow."
      }
     }
    ]
@@ -1373,19 +1401,6 @@
      "desc": {
       "id": "Renderer React deklaratif untuk membangun visual dan scene 3D interaktif berbasis Three.js.",
       "en": "Declarative React renderer for building interactive 3D visuals and scenes with Three.js."
-     }
-    },
-    {
-     "name": "mcp-for-blender",
-     "author": "ahujasid",
-     "url": "https://github.com/ahujasid/mcp-for-blender",
-     "license": "GPL-3.0",
-     "stars": 39917,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Plugin Blender MCP untuk mengendalikan pemodelan, material, dan animasi 3D Blender langsung dari AI agent.",
-      "en": "Blender MCP plugin that lets LLMs and AI agents control 3D modeling, materials, and scenes in Blender."
      }
     }
    ]

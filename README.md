@@ -44,7 +44,7 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis yang t
 
 ## Ringkasan
 
-**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **9 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
+**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **12 kategori**, **4 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
 
 > [!NOTE]
 > **Source-Available (Audit & Bug Report Only):** Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
@@ -65,7 +65,7 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 
 ## Fitur Utama
 
-- **Katalog Link-Only Terkurasi:** Menghimpun 91 repositori dalam 9 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
+- **Katalog Link-Only Terkurasi:** Menghimpun 91 repositori dalam 12 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
 - **Tutorial Langkah demi Langkah:** Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
 - **Marketplace Karya AI:** Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) untuk menjual agent skill, prompt, workflow, template, hingga produk digital AI lengkap dengan info fee/share serta tips mulai.
 - **Akses Gratis Berbasis Kuis Singkat:** Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
@@ -79,13 +79,16 @@ Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehin
 | Kategori | Repo | Ringkasan Cakupan |
 | :--- | :---: | :--- |
 | **Bug Bounty** | 9 | Skill hunting, audit keamanan, triage, dan pelaporan |
-| **Animation** | 26 | Animasi 2D/3D, Remotion, HyperFrames, ComfyUI, FFmpeg, audio & workflow video |
-| **Design** | 13 | UI/UX, desain visual, motion, open media, dan styling antarmuka |
+| **Animation** | 18 | Motion graphics, animasi 2D/3D web, GSAP, dan animasi pendek |
+| **Video & Audio** | 9 | Remotion, HyperFrames, ComfyUI, FFmpeg, AutoClip, AudioCraft, dan Librosa |
+| **Design** | 13 | UI/UX, desain visual, media terbuka, dan styling antarmuka |
 | **Dokumen** | 5 | Pengolahan Word, PowerPoint, spreadsheet, dan PDF |
-| **Marketing** | 6 | Copywriting, SEO, CRO, email, riset tren 30 hari, dan konten sosial |
-| **Development** | 11 | Perencanaan, TDD, debugging, code review, dan MCP |
-| **Tool** | 10 | Utilitas produktivitas, web scraping, mental model skill, dan agent workflow |
-| **Games Building** | 9 | Pengembangan game, React Three Fiber, Blender MCP, dan aset 3D |
+| **Marketing** | 5 | Copywriting, SEO, CRO, email, dan konten sosial |
+| **Development** | 8 | Perencanaan, TDD, debugging, testing, dan code review |
+| **AI Agent & MCP** | 6 | Server MCP (Chrome DevTools, Blender), sinkronisasi & pembuatan skill, Nuwa |
+| **Riset & Data** | 4 | Riset tren 30 hari, web scraping (Scrapling), dan data pasar prediksi |
+| **Tool** | 4 | Utilitas keamanan offline, humanizer teks, dan otomatisasi harian |
+| **Games Building** | 8 | Pengembangan game, Three.js, React Three Fiber, Godot, dan Blender |
 | **Make Fun** | 2 | Repositori eksperimen dan utilitas dari Skyzee |
 
 Lihat daftar lengkap seluruh repositori beserta kredit dan lisensi pembuat aslinya di [ORIGINAL-REPOS-CATALOG.md](./ORIGINAL-REPOS-CATALOG.md).

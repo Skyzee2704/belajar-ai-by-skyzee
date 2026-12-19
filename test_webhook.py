@@ -439,9 +439,9 @@ class WebhookTest(unittest.TestCase):
         status, data = self._req("GET", "/")
         self.assertEqual(status, 200)
         self.assertTrue(data.get("ok"))
-        # Katalog terbaru: 91 repo dalam 9 kategori.
+        # Katalog terbaru: 91 repo dalam 12 kategori.
         self.assertEqual(data.get("catalog_repositories"), len(bot.REPO_INDEX))
-        self.assertEqual(data.get("catalog_categories"), 9)
+        self.assertEqual(data.get("catalog_categories"), len(bot.REPO_CATEGORIES))
         self.assertEqual(data.get("catalog_title"), bot.CATALOG_TITLE)
 
     def test_telegram_html_sanitizer_allows_supported_tags(self):

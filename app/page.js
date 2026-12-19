@@ -158,6 +158,8 @@ const COPY = {
     sellBadge: 'Monetisasi Karya AI',
     sellLead: 'Sudah bikin agent skill, prompt, workflow automation, template, atau produk AI lainnya? Ini kumpulan marketplace aktif yang bisa langsung kamu pakai buat jualan.',
     sellOpen: 'Kunjungi Platform',
+    sellPayoutLabel: 'Payout ke',
+    sellFeeLabel: 'Fee',
     sellTipsTitle: 'Tips Sebelum Mulai Jualan',
     sellTipsNote: 'Market produk, skill, dan workflow AI masih baru, jadi enak buat mulai tes produk kecil dulu.',
     backTutorials: 'Kembali ke tutorial',
@@ -252,6 +254,8 @@ const COPY = {
     sellBadge: 'Monetize AI Creations',
     sellLead: 'Built an agent skill, prompt pack, automation workflow, template, or AI digital product? Here are active marketplaces where you can start selling right away.',
     sellOpen: 'Visit Platform',
+    sellPayoutLabel: 'Payout to',
+    sellFeeLabel: 'Fees',
     sellTipsTitle: 'Tips Before You Launch',
     sellTipsNote: 'The AI product, skill, and workflow market is still early, making it a great time to test small products first.',
     backTutorials: 'Back to tutorials',
@@ -1800,8 +1804,26 @@ export default function Page() {
                         </div>
                         <div className="author">{mp.focus[lang]}</div>
                         <p>{mp.desc[lang]}</p>
+                        <div className="sell-meta">
+                          {mp.payout_methods && mp.payout_methods.length > 0 && (
+                            <div className="sell-payout-row">
+                              <span className="sell-meta-label mono">{t.sellPayoutLabel}:</span>
+                              <div className="sell-payout-tags">
+                                {mp.payout_methods.map((pm, idx) => (
+                                  <span key={idx} className="sell-payout-tag">{pm[lang]}</span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {mp.fee && (
+                            <div className="sell-meta-line">
+                              <span className="sell-meta-label mono">{t.sellFeeLabel}:</span>{' '}
+                              <span>{mp.fee[lang]}</span>
+                            </div>
+                          )}
+                          <div className="sell-payout-note">{mp.payout[lang]}</div>
+                        </div>
                         <div className="sell-foot">
-                          <span className="chip mono">{mp.payout[lang]}</span>
                           <span className="sell-cta">
                             {t.sellOpen} <Icon name="external" className="sm" />
                           </span>

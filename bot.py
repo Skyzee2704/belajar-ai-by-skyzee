@@ -1781,57 +1781,66 @@ async def build_quiz_prompt(
 SKILL_MARKETPLACES: list[dict[str, str]] = [
     {
         "name": "Agensi",
-        "url": "https://agensi.io/sell",
+        "url": "https://www.agensi.io/sell",
         "badge": "70% share · SKILL.md",
-        "desc": "Jual agent skill (SKILL.md) yang nyambung ke tools bawaan (video, gambar, voiceover, SEO, leads). Buyer tanpa API key, payout bank via Stripe atau USDC (Zoneless).",
+        "payout": "USDC Solana (Zoneless, cair 14 hari, ramah ID) / Bank via Stripe",
+        "desc": "Jual SKILL.md yang langsung nyambung ke tools bawaan (gambar, video, suara, SEO, leads) tanpa API key buyer. Fee flat 30%, review 24-48 jam.",
     },
     {
         "name": "Skillsync",
         "url": "https://skillsync.com",
-        "badge": "90% share · Claude Code & Cursor",
-        "desc": "Marketplace khusus agent skills untuk Claude Code, Cursor, dan sejenisnya. Bebas tentukan harga, fee 10% saat laku tanpa biaya bulanan (seller via invite).",
+        "badge": "90% share · YC Backed",
+        "payout": "Bank via Stripe (seller berbayar bertahap / invite)",
+        "desc": "Publikasi skill lintas ChatGPT, Claude, Cursor, Codex & MCP. Fee cuma 10% saat laku, tanpa biaya bulanan.",
     },
     {
         "name": "Sigrix",
         "url": "https://sigrix.io/sell",
-        "badge": "80–85% share · Skill & MCP",
-        "desc": "Jual prompt, persona, SKILL.md, playbook, bundle, sampai MCP server. Creator dapat 80% (85% founding seller), tanpa biaya bulanan, review manual 1–2 hari.",
+        "badge": "80% share · Prompt, Skill & MCP",
+        "payout": "Bank via Stripe Connect (tanpa PayPal)",
+        "desc": "Jual prompt, persona, SKILL.md, workflow n8n, bundle, sampai MCP server. Fee 20%, tanpa lock-in, review manusia 1-2 hari.",
     },
     {
         "name": "n8n Creator Hub",
         "url": "https://n8n.io/creators",
-        "badge": "Workflow JSON · n8n",
-        "desc": "Jual workflow automation n8n (lead routing, content factory, dll.) dalam format JSON. Kirim 3 template gratis dulu untuk jadi verified creator.",
+        "badge": "Workflow Automation JSON",
+        "payout": "PayPal (program creator & afiliasi 30%)",
+        "desc": "Direktori resmi template n8n. Kirim 3 template gratis dulu untuk jadi Verified Creator sebelum buka template berbayar.",
     },
     {
         "name": "Gumroad",
         "url": "https://gumroad.com",
-        "badge": "Paling fleksibel · Direct link",
-        "desc": "Jual produk AI dalam format apa pun (ebook, template Notion, workflow JSON, aset desain, prompt pack). Fee 10% + $0.50 (link sendiri) / 30% Discover.",
+        "badge": "Paling fleksibel",
+        "payout": "Bank Lokal Indonesia (IDR) / PayPal (min $100, hold 7 hari; tanpa Payoneer/Wise)",
+        "desc": "Jual format apa pun (ebook, Notion, workflow JSON, SKILL.md, prompt pack). Fee 10% + $0.50 link sendiri / 30% Discover.",
     },
     {
         "name": "Whop",
         "url": "https://whop.com",
         "badge": "Komunitas & Membership",
-        "desc": "Cocok untuk jual akses komunitas, prompt library, AI tools, atau langganan micro-product. Fee mulai 2.7% + $0.30 (kartu domestik) + storefront bawaan.",
+        "payout": "Bank Lokal Indonesia (170+ negara) / Crypto (fee 5%+$1) / ACH AS",
+        "desc": "Cocok untuk jual komunitas, prompt library, AI tools, atau langganan micro-product. Fee mulai 2.7% + $0.30 kartu domestik.",
     },
     {
         "name": "Lemon Squeezy",
         "url": "https://lemonsqueezy.com",
-        "badge": "Global Tax MoR · Plugin & SaaS",
-        "desc": "Alternatif Gumroad untuk produk digital, plugin, atau AI wrapper ke pasar global. Pajak otomatis di-handle (Merchant of Record), fee 5% + $0.50.",
+        "badge": "Pajak global otomatis (MoR)",
+        "payout": "Bank Internasional/ID (fee 1%) / PayPal (fee 3%, maks $30) · min $50, tgl 14 & 28",
+        "desc": "Alternatif Gumroad untuk produk digital, plugin, atau AI wrapper ke pasar global. Fee 5% + $0.50 per transaksi.",
     },
     {
         "name": "PromptBase (Bonus)",
         "url": "https://promptbase.com",
-        "badge": "Khusus Prompt",
-        "desc": "Kalau fokus murni jualan prompt teks atau gambar. Fee 20% di marketplace, 0% lewat link referral sendiri.",
+        "badge": "80-100% share · Khusus Prompt",
+        "payout": "USDC Solana (Zoneless, cair harian tanpa min, ramah ID) / Bank via Stripe (min $30)",
+        "desc": "Khusus prompt teks, gambar & video AI. Fee 20% lewat marketplace, 0% lewat link referral sendiri.",
     },
 ]
 
 SKILL_MARKETPLACE_TIPS: list[str] = [
     "Jangan cuma jual 1 prompt mentah. Bungkus jadi skill siap jalan, workflow, atau produk yang langsung beresin masalah spesifik.",
     "Untuk workflow n8n/Make, bersihkan semua API key dan data pribadi lalu sertakan README singkat cara pakainya.",
+    "Kreator Indonesia tanpa Stripe luar negeri bisa langsung mulai di Gumroad, Whop, Lemon Squeezy (Bank Lokal/PayPal), atau Agensi & PromptBase (USDC Solana).",
     "Pakai marketplace baru (Agensi/Sigrix) buat early traffic, tapi tetap pajang juga di Gumroad atau Whop biar punya link jualan sendiri.",
 ]
 
@@ -1891,7 +1900,9 @@ def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
     for i, m in enumerate(SKILL_MARKETPLACES, start=1):
         blocks.append(
             f"{i}. <b><a href=\"{html.escape(m['url'], quote=True)}\">{html.escape(m['name'])}</a></b> "
-            f"(<i>{html.escape(m['badge'])}</i>)\n{html.escape(m['desc'])}"
+            f"(<i>{html.escape(m['badge'])}</i>)\n"
+            f"{html.escape(m['desc'])}\n"
+            f"💳 <b>Payout:</b> {html.escape(m['payout'])}"
         )
     tips_block = "💡 <b>Tips Sebelum Mulai:</b>\n" + "\n".join(
         f"• {html.escape(tip)}" for tip in SKILL_MARKETPLACE_TIPS

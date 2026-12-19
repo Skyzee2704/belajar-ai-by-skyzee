@@ -1503,7 +1503,7 @@
   {
    "id": "agensi",
    "name": "Agensi",
-   "url": "https://agensi.io/sell",
+   "url": "https://www.agensi.io/sell",
    "share": {
     "id": "70% Creator Share",
     "en": "70% Creator Share"
@@ -1513,12 +1513,26 @@
     "en": "SKILL.md & Built-in Tools"
    },
    "desc": {
-    "id": "Jualan agent skill (SKILL.md) yang langsung terhubung ke tools bawaan seperti video, gambar, voiceover, SEO, sampai cari leads. Pembeli tidak perlu API key; payout ke bank via Stripe atau USDC via Zoneless.",
-    "en": "Sell agent skills (SKILL.md) pre-wired to built-in video, image, voiceover, SEO, and lead tools. Buyers need no API keys; 70% creator share with payouts via Stripe or USDC (Zoneless)."
+    "id": "Marketplace agent skill (SKILL.md) yang langsung terhubung ke Agensi MCP tools (gambar, video, suara, musik, SEO, leads). Pembeli tidak perlu API key dan gratis biaya listing. Review keamanan 24-48 jam.",
+    "en": "Agent skill marketplace (SKILL.md) connected to Agensi MCP tools for images, video, voice, music, SEO, and leads. No buyer API keys needed, free to list, reviewed in 24-48 hours."
    },
+   "fee": {
+    "id": "Fee flat 30% per sale, tanpa biaya bulanan",
+    "en": "Flat 30% fee per sale, no monthly fee"
+   },
+   "payout_methods": [
+    {
+     "id": "USDC Solana (Zoneless)",
+     "en": "USDC Solana (Zoneless)"
+    },
+    {
+     "id": "Bank via Stripe",
+     "en": "Bank via Stripe"
+    }
+   ],
    "payout": {
-    "id": "Fee flat 30% · Payout Stripe / USDC",
-    "en": "30% flat fee · Stripe / USDC payout"
+    "id": "Zoneless cair dalam USDC (Solana) 14 hari setelah transaksi (ramah Indonesia), atau ke bank lewat Stripe.",
+    "en": "Zoneless pays USDC on Solana 14 days after each sale (global/Indonesia friendly), or to your bank via Stripe."
    }
   },
   {
@@ -1530,16 +1544,26 @@
     "en": "90% Creator Share"
    },
    "focus": {
-    "id": "Claude Code & Cursor",
-    "en": "Claude Code & Cursor"
+    "id": "ChatGPT, Claude, Cursor & MCP",
+    "en": "ChatGPT, Claude, Cursor & MCP"
    },
    "desc": {
-    "id": "Marketplace khusus agent skills untuk Claude Code, Cursor, dan agent sejenis. Bebas tentukan harga sendiri tanpa biaya bulanan; fee hanya 10% saat terjual (seller saat ini masih sistem invite).",
-    "en": "Dedicated marketplace for Claude Code, Cursor, and similar agent skills. Set your own prices with zero monthly fees and only 10% per sale via Stripe (currently invite-based for sellers)."
+    "id": "Platform publikasi skill portabel (backed by Y Combinator) lintas ChatGPT, Claude, Claude Code, Cursor, Codex, dan MCP. Bebas tentukan harga sendiri dan bisa di-embed di profil atau link-in-bio.",
+    "en": "YC-backed platform to publish portable skills across ChatGPT, Claude, Claude Code, Cursor, Codex, and MCP clients. Set your own prices and embed skills anywhere."
    },
+   "fee": {
+    "id": "Fee 10% saat laku, tanpa biaya bulanan",
+    "en": "10% fee only when you make a sale, no monthly fee"
+   },
+   "payout_methods": [
+    {
+     "id": "Bank via Stripe",
+     "en": "Bank via Stripe"
+    }
+   ],
    "payout": {
-    "id": "Fee 10% saat laku · Payout Stripe",
-    "en": "10% per sale · Stripe payout"
+    "id": "Payout via Stripe (fitur seller berbayar bertahap / sistem invite; cek dukungan negara Stripe).",
+    "en": "Payouts via Stripe (paid seller access rolls out progressively / invite-based; subject to Stripe country support)."
    }
   },
   {
@@ -1547,20 +1571,30 @@
    "name": "Sigrix",
    "url": "https://sigrix.io/sell",
    "share": {
-    "id": "80–85% Creator Share",
-    "en": "80–85% Creator Share"
+    "id": "80% Creator Share",
+    "en": "80% Creator Share"
    },
    "focus": {
-    "id": "Skill, Playbook & MCP",
-    "en": "Skills, Playbooks & MCP"
+    "id": "Prompt, Skill, n8n & MCP",
+    "en": "Prompts, Skills, n8n & MCP"
    },
    "desc": {
-    "id": "Cakupan lebih luas: bisa jual prompt, persona, SKILL.md, playbook, bundle, sampai MCP server. Creator dapat 80% per penjualan (85% untuk founding seller) tanpa biaya bulanan, review manual 1–2 hari.",
-    "en": "Sell prompts, personas, SKILL.md, playbooks, bundles, and MCP servers. Creators keep 80% per sale (85% for founding sellers) with no monthly fees; manual review takes 1–2 days."
+    "id": "Marketplace terkurasi untuk prompt, persona, SKILL.md, AI assistant, workflow n8n, bundle, hingga MCP server. Tanpa lock-in (boleh jual di tempat lain juga) dan semua listing direview kurator manusia 1-2 hari.",
+    "en": "Human-reviewed marketplace for prompts, personas, SKILL.md, AI assistants, n8n workflows, bundles, and MCP servers. No lock-in, curated within 1-2 days."
    },
+   "fee": {
+    "id": "Fee standar 20%, tanpa biaya bulanan (Founding 15% waitlist)",
+    "en": "Standard 20% fee, no monthly fee (15% Founding cohort on waitlist)"
+   },
+   "payout_methods": [
+    {
+     "id": "Bank via Stripe Connect",
+     "en": "Bank via Stripe Connect"
+    }
+   ],
    "payout": {
-    "id": "Tanpa biaya bulanan · Review 1–2 hari",
-    "en": "No monthly fee · 1–2 day review"
+    "id": "Wajib hubungkan Stripe Connect sebelum submit produk berbayar (PayPal belum didukung; sesuai cakupan negara Stripe).",
+    "en": "Requires Stripe Connect before submitting paid listings (PayPal not supported; subject to Stripe country coverage)."
    }
   },
   {
@@ -1568,20 +1602,30 @@
    "name": "n8n Creator Hub",
    "url": "https://n8n.io/creators",
    "share": {
-    "id": "Paid Templates",
-    "en": "Paid Templates"
+    "id": "Verified Creator",
+    "en": "Verified Creator"
    },
    "focus": {
     "id": "Workflow Automation JSON",
     "en": "Workflow Automation JSON"
    },
    "desc": {
-    "id": "Cocok untuk kreator workflow automation n8n (lead routing, content factory, dll.). Export JSON-nya lalu jual di sini. Kirim 3 template gratis dulu untuk jadi verified creator sebelum membuka template berbayar.",
-    "en": "Ideal for n8n automation builders (lead routing, content factories, etc.). Submit 3 free templates to become a verified creator, then monetize your exported JSON workflows."
+    "id": "Direktori resmi kreator workflow automation n8n (lead routing, content factory, dll.). Kirim minimal 3 template gratis yang lolos review untuk jadi Verified Creator, buka template berbayar, dan dapat komisi afiliasi cloud 30%.",
+    "en": "Official n8n workflow creator hub. Submit 3 approved free templates to become a Verified Creator, unlock paid templates, and earn 30% cloud affiliate commission."
    },
+   "fee": {
+    "id": "Syarat 3 template gratis dulu + komisi afiliasi 30%",
+    "en": "Requires 3 free templates first + 30% cloud affiliate share"
+   },
+   "payout_methods": [
+    {
+     "id": "PayPal",
+     "en": "PayPal"
+    }
+   ],
    "payout": {
-    "id": "Syarat 3 template gratis dulu",
-    "en": "Requires 3 free templates first"
+    "id": "Payout program creator & afiliasi resmi via PayPal. Banyak kreator juga memajang paket JSON-nya di Gumroad/Whop agar bisa cair ke bank lokal.",
+    "en": "Official creator & affiliate payouts go through PayPal. Many creators also mirror paid JSON packs on Gumroad or Whop for local bank payouts."
    }
   },
   {
@@ -1593,16 +1637,30 @@
     "en": "Most Flexible"
    },
    "focus": {
-    "id": "Produk Digital & Direct Link",
-    "en": "Digital Products & Direct Links"
+    "id": "Semua Format Produk AI",
+    "en": "Any AI Digital Format"
    },
    "desc": {
-    "id": "Platform paling fleksibel untuk menjual produk AI dalam format apa pun: ebook, template Notion, workflow JSON, aset desain, hingga prompt pack dengan link jualan milik sendiri.",
-    "en": "The most flexible storefront for any AI product format, including ebooks, Notion templates, workflow JSON, design assets, and prompt packs under your own direct link."
+    "id": "Platform serbaguna untuk jual ebook, template Notion, workflow JSON, SKILL.md, aset desain, hingga prompt pack lewat link toko milik sendiri.",
+    "en": "All-purpose storefront for ebooks, Notion templates, workflow JSON, SKILL.md, design assets, and prompt packs under your own direct link."
    },
+   "fee": {
+    "id": "Fee 10% + $0.50 (link sendiri) / 30% Gumroad Discover",
+    "en": "10% + $0.50 direct link / 30% Gumroad Discover"
+   },
+   "payout_methods": [
+    {
+     "id": "Bank Lokal Indonesia",
+     "en": "Direct Local Bank (ID)"
+    },
+    {
+     "id": "PayPal",
+     "en": "PayPal"
+    }
+   ],
    "payout": {
-    "id": "Fee 10% + $0.50 (link sendiri) / 30% Discover",
-    "en": "10% + $0.50 direct / 30% Discover"
+    "id": "Cair langsung ke rekening bank lokal Indonesia (IDR) atau PayPal. Hold 7 hari, minimum $100, jadwal tiap Jumat. Payoneer & Wise tidak didukung.",
+    "en": "Direct deposit to local banks (including Indonesia in IDR) or PayPal. 7-day hold, $100 minimum, paid weekly on Fridays. Payoneer & Wise are not supported."
    }
   },
   {
@@ -1610,20 +1668,38 @@
    "name": "Whop",
    "url": "https://whop.com",
    "share": {
-    "id": "Membership & Storefront",
-    "en": "Memberships & Storefront"
+    "id": "Storefront & Membership",
+    "en": "Storefront & Membership"
    },
    "focus": {
-    "id": "Komunitas & Micro-Product",
-    "en": "Communities & Micro-Products"
+    "id": "Komunitas, Tool & Langganan",
+    "en": "Communities, Tools & Subscriptions"
    },
    "desc": {
-    "id": "Pas untuk menjual akses komunitas, prompt library, AI tools, atau paket langganan micro-product. Sudah dilengkapi storefront dan sistem membership bawaan.",
-    "en": "Great for selling community access, prompt libraries, AI tools, or micro-product subscriptions with built-in storefront and membership management."
+    "id": "Cocok untuk jual akses komunitas, prompt library, AI tools, atau paket langganan micro-product dengan storefront dan sistem membership bawaan di 170+ negara.",
+    "en": "Built for selling community access, prompt libraries, AI tools, or micro-product subscriptions with native storefront and memberships across 170+ countries."
    },
+   "fee": {
+    "id": "Fee mulai 2.7% + $0.30 kartu domestik (+1% konversi)",
+    "en": "From 2.7% + $0.30 domestic card (+1% FX conversion)"
+   },
+   "payout_methods": [
+    {
+     "id": "Bank Lokal Indonesia",
+     "en": "Local Bank (170+ Countries)"
+    },
+    {
+     "id": "Crypto",
+     "en": "Crypto"
+    },
+    {
+     "id": "ACH / Wire (AS)",
+     "en": "ACH / Wire (US)"
+    }
+   ],
    "payout": {
-    "id": "Fee mulai 2.7% + $0.30 kartu domestik",
-    "en": "Starts at 2.7% + $0.30 domestic card"
+    "id": "Mendukung transfer bank lokal (termasuk Indonesia, cek di Dashboard > Balances) atau Crypto (fee 5% + $1). Proses standar hingga 5 hari kerja.",
+    "en": "Supports local bank transfers (including Indonesia via Dashboard > Balances) or Crypto (5% + $1 payout fee). Standard processing up to 5 business days."
    }
   },
   {
@@ -1631,20 +1707,34 @@
    "name": "Lemon Squeezy",
    "url": "https://lemonsqueezy.com",
    "share": {
-    "id": "Global Merchant of Record",
-    "en": "Global Merchant of Record"
+    "id": "Pajak Global Otomatis",
+    "en": "Global Tax MoR"
    },
    "focus": {
-    "id": "Plugin, Digital & AI Wrapper",
-    "en": "Plugins, Digital & AI Wrappers"
+    "id": "Plugin, SaaS & AI Wrapper",
+    "en": "Plugins, SaaS & AI Wrappers"
    },
    "desc": {
-    "id": "Alternatif Gumroad untuk menjual produk digital, plugin, atau AI wrapper ke pasar global. Pajak internasional otomatis ditangani sebagai Merchant of Record.",
-    "en": "Global alternative to Gumroad for digital products, plugins, and AI wrappers. International sales tax is handled automatically as Merchant of Record."
+    "id": "Alternatif Gumroad untuk jual produk digital, plugin, atau AI wrapper ke pasar global. Pajak internasional otomatis ditangani sebagai Merchant of Record.",
+    "en": "Global Merchant of Record alternative to Gumroad for digital products, plugins, and AI wrappers, handling international sales tax automatically."
    },
+   "fee": {
+    "id": "Fee 5% + $0.50 per transaksi, pajak global otomatis",
+    "en": "5% + $0.50 per transaction, automatic global tax"
+   },
+   "payout_methods": [
+    {
+     "id": "Bank Internasional (ID)",
+     "en": "International Bank (ID)"
+    },
+    {
+     "id": "PayPal",
+     "en": "PayPal"
+    }
+   ],
    "payout": {
-    "id": "Fee 5% + $0.50 · Pajak otomatis",
-    "en": "5% + $0.50 fee · Automatic tax"
+    "id": "Transfer bank internasional (fee 1%) atau PayPal (fee 3%, maks $30). Minimum $50, hold 13 hari, cair 2x sebulan (tgl 14 & 28). Payoneer tidak didukung native.",
+    "en": "International bank transfer (1% fee) or PayPal (3% fee, capped at $30). $50 minimum, 13-day hold, paid twice monthly (14th & 28th). No native Payoneer."
    }
   },
   {
@@ -1653,20 +1743,34 @@
    "url": "https://promptbase.com",
    "bonus": true,
    "share": {
-    "id": "Bonus · Khusus Prompt",
-    "en": "Bonus · Prompt Marketplace"
+    "id": "Bonus · 80–100% Share",
+    "en": "Bonus · 80–100% Share"
    },
    "focus": {
-    "id": "Prompt Teks & Gambar",
-    "en": "Text & Image Prompts"
+    "id": "Prompt Teks, Gambar & Video",
+    "en": "Text, Image & Video Prompts"
    },
    "desc": {
-    "id": "Kalau fokusmu murni menjual prompt teks atau gambar, PromptBase masih aktif dan ramai dipakai pembeli global.",
-    "en": "If you focus purely on text or image prompts, PromptBase remains an active global prompt marketplace."
+    "id": "Kalau fokusmu murni jualan prompt teks, gambar, atau video AI, PromptBase masih aktif dan ramai dipakai pembeli global.",
+    "en": "If you focus purely on text, image, or video prompts, PromptBase remains an active global marketplace."
    },
+   "fee": {
+    "id": "Fee 20% marketplace / 0% lewat link referral sendiri",
+    "en": "20% marketplace fee / 0% via your own referral link"
+   },
+   "payout_methods": [
+    {
+     "id": "USDC Solana (Zoneless)",
+     "en": "USDC Solana (Zoneless)"
+    },
+    {
+     "id": "Bank via Stripe",
+     "en": "Bank via Stripe"
+    }
+   ],
    "payout": {
-    "id": "Fee 20% marketplace / 0% link referral sendiri",
-    "en": "20% marketplace / 0% own referral link"
+    "id": "Zoneless cair harian dalam USDC (Solana) tanpa saldo minimum (ramah Indonesia setelah KYC), atau Stripe (min $30, akun min 30 hari). Tanpa PayPal.",
+    "en": "Zoneless pays daily in USDC (Solana) with no minimum balance (Indonesia friendly after KYC), or Stripe ($30 min, 30-day account age). No PayPal."
    }
   }
  ],
@@ -1674,11 +1778,13 @@
   "id": [
    "Jangan cuma jual 1 prompt mentah. Bungkus jadi skill siap pakai, workflow jalan, atau produk yang langsung beresin masalah spesifik.",
    "Untuk workflow n8n/Make, pastikan seluruh API key dan data pribadi sudah dibersihkan lalu sertakan README singkat cara pakainya.",
+   "Untuk kreator Indonesia tanpa akun Stripe luar negeri, pilih platform yang dukung Bank Lokal (Gumroad, Whop, Lemon Squeezy), PayPal, atau USDC Solana via Zoneless (Agensi, PromptBase).",
    "Manfaatkan marketplace baru seperti Agensi atau Sigrix untuk early traffic, tapi tetap pajang juga di Gumroad atau Whop supaya punya link jualan sendiri."
   ],
   "en": [
    "Don't just sell a single raw prompt. Package it as a ready-to-run skill, working workflow, or solution to a specific problem.",
    "For n8n/Make workflows, strip all API keys and personal data first and include a clear, concise README.",
+   "If Stripe isn't natively available in your country, start with platforms supporting local bank payouts (Gumroad, Whop, Lemon Squeezy), PayPal, or global USDC via Zoneless (Agensi, PromptBase).",
    "Use newer marketplaces like Agensi or Sigrix for early traffic, while keeping listings on Gumroad or Whop so you own your direct sales link."
   ]
  }

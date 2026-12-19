@@ -911,9 +911,34 @@ input:focus, textarea:focus {
   color: var(--orange-soft); background: var(--orange-dim);
   border: 1px solid rgba(255, 140, 62, 0.34); white-space: nowrap;
 }
+.sell-meta {
+  margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sell-payout-row {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.sell-meta-label {
+  font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted);
+}
+.sell-payout-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sell-payout-tag {
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 560;
+  color: #cfe3b8; background: rgba(168, 212, 126, 0.1);
+  border: 1px solid rgba(168, 212, 126, 0.3);
+}
+.sell-meta-line {
+  font-size: 0.82rem; color: var(--secondary); line-height: 1.45;
+}
+.sell-payout-note {
+  font-size: 0.8rem; color: var(--muted); line-height: 1.48;
+}
 .sell-foot {
-  margin-top: auto; padding-top: 16px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-top: auto; padding-top: 14px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
 }
 .sell-cta {
   display: inline-flex; align-items: center; gap: 6px;

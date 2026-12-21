@@ -59,7 +59,7 @@ from email.policy import default as _email_policy_default
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit
 from zoneinfo import ZoneInfo
 
 # bot.py ada di root project; api/ bukan package.
@@ -2616,6 +2616,66 @@ def _catalog_public_stats() -> dict[str, int]:
     }
 
 
+_STARS_CACHE_TTL = 300.0
+_stars_cache: tuple[dict[str, int], float] | None = None
+_stars_lock = threading.Lock()
+
+
+def _catalog_github_repos() -> list[str]:
+    """Daftar unik "owner/repo" GitHub dari katalog (app/lib/data.json)."""
+    seen: dict[str, None] = {}
+    for cat in bot_module.APP_DATA.get("categories") or []:
+        for r in cat.get("repos") or []:
+            m = re.match(
+                r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)",
+                str(r.get("url") or ""),
+            )
+            if m:
+                seen[f"{m.group(1)}/{m.group(2)}"] = None
+    return list(seen)
+
+
+def _fetch_github_stars() -> dict[str, int]:
+    """Ambil stargazers_count live dari GitHub Search API.
+
+    Satu query search bisa memuat banyak qualifier repo:, jadi seluruh
+    katalog cukup beberapa request (bukan satu request per repo) dan
+    aman dari rate limit unauthenticated. Kunci hasil huruf kecil
+    "owner/repo" supaya frontend gampang mencocokkan.
+    """
+    repos = _catalog_github_repos()
+    stars: dict[str, int] = {}
+    for i in range(0, len(repos), 20):
+        chunk = repos[i:i + 20]
+        q = "+".join(f"repo:{name}" for name in chunk)
+        url = (
+            "https://api.github.com/search/repositories?q="
+            + quote(q, safe=":+/")
+            + "&per_page=100"
+        )
+        req = urllib.request.Request(url, headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "BelajarAI-Server/1.0",
+        })
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.load(resp)
+        for item in data.get("items") or []:
+            full = str(item.get("full_name") or "").lower()
+            if full:
+                stars[full] = int(item.get("stargazers_count") or 0)
+    return stars
+
+
+def _is_stars_request(path: str, params: dict[str, list[str]]) -> bool:
+    if path == "/api/stars":
+        return True
+    if path == "/api/index.py":
+        vals = params.get("public_api") or []
+        if vals and vals[0] == "stars":
+            return True
+    return False
+
+
 async def _fetch_public_total_users() -> int:
     """Hitung total user gabungan (Telegram + Web yang pernah unlock) tanpa mengambil PII."""
     await bot_module.init_db_pg()
@@ -3530,11 +3590,55 @@ class handler(BaseHTTPRequestHandler):
             headers,
         )
 
+    def _handle_stars(self) -> None:
+        """GET /api/stars: jumlah star GitHub live per repo katalog.
+
+        Di-cache 5 menit di server (plus CDN) supaya tidak menabrak rate
+        limit GitHub; kalau fetch gagal, kirim cache lama atau kosong dan
+        frontend memakai angka statis dari data.json.
+        """
+        global _stars_cache
+        now = time.monotonic()
+        stars: dict[str, int] | None = None
+        fresh = False
+        with _stars_lock:
+            if _stars_cache is not None:
+                cached_val, cached_exp = _stars_cache
+                if cached_exp > now:
+                    stars = cached_val
+                    fresh = True
+                else:
+                    stars = cached_val
+        if not fresh:
+            try:
+                fetched = _fetch_github_stars()
+                if fetched:
+                    stars = fetched
+                    with _stars_lock:
+                        _stars_cache = (fetched, time.monotonic() + _STARS_CACHE_TTL)
+                    fresh = True
+            except Exception:  # noqa: BLE001
+                bot_module.logger.exception("Gagal mengambil star GitHub")
+        headers = dict(_PUBLIC_CORS_HEADERS)
+        headers["Cache-Control"] = (
+            "public, max-age=300, s-maxage=300, stale-while-revalidate=600"
+            if fresh else "no-store"
+        )
+        self._send_json(
+            200,
+            {
+                "ok": True,
+                "stars": stars or {},
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+            headers,
+        )
+
     def do_OPTIONS(self) -> None:  # noqa: N802 - nama wajib BaseHTTPRequestHandler
         split = urlsplit(self.path)
         path = self._route_path(self.path)
         params = parse_qs(split.query, keep_blank_values=True)
-        if _is_public_stats_request(path, params):
+        if _is_public_stats_request(path, params) or _is_stars_request(path, params):
             self.send_response(204)
             for key, value in _PUBLIC_CORS_HEADERS.items():
                 self.send_header(key, value)
@@ -3550,6 +3654,9 @@ class handler(BaseHTTPRequestHandler):
         get_params = parse_qs(split.query, keep_blank_values=True)
         if _is_public_stats_request(path, get_params):
             self._handle_public_stats()
+            return
+        if _is_stars_request(path, get_params):
+            self._handle_stars()
             return
         if path.startswith("/admin/api/") or (
             path == "/api/index.py" and "admin_api" in get_params

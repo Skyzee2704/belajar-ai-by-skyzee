@@ -424,6 +424,26 @@ export default function Page() {
   const [backTo, setBackTo] = useState('catalog');
   const [scrolled, setScrolled] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [liveStars, setLiveStars] = useState({});
+  // Star real-time dari API GitHub lewat /api/stars (di-cache server).
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/stars')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (alive && data && data.stars) setLiveStars(data.stars);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const repoStars = (repo) => {
+    const m = String(repo.url || '').match(/github\.com\/([\w.-]+)\/([\w.-]+)/);
+    if (m) {
+      const live = liveStars[`${m[1]}/${m[2]}`.toLowerCase()];
+      if (typeof live === 'number') return live;
+    }
+    return repo.stars;
+  };
   useEffect(() => {
     if (!supportOpen) return;
     const onKey = (e) => { if (e.key === 'Escape') setSupportOpen(false); };
@@ -1232,9 +1252,9 @@ export default function Page() {
         <div className="author">{tr('by', { author: repo.author })}</div>
         <p>{repo.desc[lang]}</p>
         <div className="chips">
-          {repo.stars > 0 && (
+          {repoStars(repo) > 0 && (
             <span className="chip">
-              <Icon name="star" /> {fmtStars(repo.stars)}
+              <Icon name="star" /> {fmtStars(repoStars(repo))}
             </span>
           )}
           {repo.license && <span className="chip">{repo.license}</span>}
@@ -2052,8 +2072,8 @@ export default function Page() {
                 <p className="author">{tr('by', { author: repoSel.repo.author })}</p>
                 <p className="desc">{repoSel.repo.desc[lang]}</p>
                 <div className="chips">
-                  {repoSel.repo.stars > 0 && (
-                    <span className="chip"><Icon name="star" /> {tr('stars', { n: num(repoSel.repo.stars) })}</span>
+                  {repoStars(repoSel.repo) > 0 && (
+                    <span className="chip"><Icon name="star" /> {tr('stars', { n: num(repoStars(repoSel.repo)) })}</span>
                   )}
                   {repoSel.repo.license && <span className="chip">{tr('license', { name: repoSel.repo.license })}</span>}
                 </div>

@@ -560,23 +560,21 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
-        self.assertEqual(len(gated_buttons), 5)
+        self.assertEqual(len(gated_buttons), 4)
         # Tombol pertama = join channel, awalnya TANPA centang.
         self.assertEqual(gated_buttons[0].text, "📢 Join Channel @SkyzeeReal")
         self.assertEqual(gated_buttons[0].url, "https://t.me/SkyzeeReal")
-        # Tombol kedua = cek join (tombol URL tidak terdeteksi bot).
-        self.assertEqual(gated_buttons[1].text, "Sudah Join Channel")
-        self.assertEqual(gated_buttons[1].callback_data, "tg:check")
-        # Sudah terbukti join = tombol pertama jadi centang, tombol cek hilang.
+        # Tidak ada tombol cek join terpisah (Sky, 21 Des 2026): satu
+        # tombol konfirmasi gabungan di bawah yang mengecek keduanya.
+        self.assertNotIn(
+            "tg:check", [b.callback_data for b in gated_buttons])
+        # Sudah terbukti join = tombol pertama jadi centang.
         joined_kb = bot.build_quiz_keyboard({**q, "telegram_joined": True})
         self.assertEqual(
             joined_kb.inline_keyboard[0][0].text,
             "✅ Sudah Join Channel")
-        self.assertNotIn(
-            "tg:check",
-            [b.callback_data for row in joined_kb.inline_keyboard for b in row])
-        # Tombol ketiga = link redirect PENDEK /shopee-link<N>/<kode>.
-        redirect = urlsplit(gated_buttons[2].url)
+        # Tombol kedua = link redirect PENDEK /shopee-link<N>/<kode>.
+        redirect = urlsplit(gated_buttons[1].url)
         self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
         self.assertEqual(redirect.query, "")
         parts = redirect.path.strip("/").split("/")
@@ -584,19 +582,20 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parts[0], f"shopee-link{bot._shopee_link_index(q['brand'])}")
         self.assertRegex(parts[1], r"^[A-Za-z0-9]{8}$")
         self.assertEqual(parts[1], q["go_code"])
-        self.assertIsNone(gated_buttons[2].callback_data)
-        self.assertEqual(gated_buttons[2].text, "🛒 Buka Link")
-        # Tombol keempat = konfirmasi sudah buka, baru kuis terbuka.
-        self.assertEqual(gated_buttons[3].callback_data, "quiz:open")
-        self.assertEqual(gated_buttons[3].text, "✅ Sudah Buka Link")
-        self.assertIsNone(gated_buttons[3].url)
-        # Tombol kelima = pilihan Web App Mini App (Sky, 16 Des 2026),
-        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
-        self.assertEqual(gated_buttons[4].text, "📱 Buka Mini App")
-        self.assertIsNone(gated_buttons[4].callback_data)
-        self.assertIsNone(gated_buttons[4].url)
+        self.assertIsNone(gated_buttons[1].callback_data)
+        self.assertEqual(gated_buttons[1].text, "🛒 Buka Link")
+        # Tombol ketiga = konfirmasi gabungan join + buka link.
+        self.assertEqual(gated_buttons[2].callback_data, "quiz:open")
         self.assertEqual(
-            gated_buttons[4].web_app.url,
+            gated_buttons[2].text, "✅ Sudah Join Channel & Buka Link")
+        self.assertIsNone(gated_buttons[2].url)
+        # Tombol keempat = pilihan Web App Mini App (Sky, 16 Des 2026),
+        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
+        self.assertEqual(gated_buttons[3].text, "📱 Buka Mini App")
+        self.assertIsNone(gated_buttons[3].callback_data)
+        self.assertIsNone(gated_buttons[3].url)
+        self.assertEqual(
+            gated_buttons[3].web_app.url,
             "https://sky-belajar-ai-bot.vercel.app/?tg=1",
         )
 
@@ -609,9 +608,8 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         kb = bot.build_quiz_keyboard(opened)
         buttons = [b for row in kb.inline_keyboard for b in row]
         self.assertEqual(buttons[0].url, "https://t.me/SkyzeeReal")
-        self.assertEqual(buttons[1].callback_data, "tg:check")
-        self.assertEqual(buttons[2].url, q["link_url"])
-        self.assertEqual(buttons[2].text, "🛒 Buka Link")
+        self.assertEqual(buttons[1].url, q["link_url"])
+        self.assertEqual(buttons[1].text, "🛒 Buka Link")
         answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
         self.assertEqual(len(answer_buttons), 4)
         # Tombol terakhir tetap pilihan Mini App setelah soal terbuka.
@@ -714,6 +712,27 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(
             "Kamu sudah berhasil join ke channel",
             query.edit_message_text.call_args.args[0])
+
+    async def test_not_joined_confirmation_no_error_message(self):
+        """Belum join + ketuk konfirmasi: cukup alert join dulu, edit pesan
+        yang isinya sama persis ditolak Telegram dan TIDAK boleh jadi
+        pesan error global "Maaf, terjadi gangguan" (Sky, 21 Des 2026)."""
+        await bot.issue_quiz_question(USER, "tester")
+        query = SimpleNamespace(
+            data="quiz:open", message=SimpleNamespace(text=""),
+            answer=AsyncMock(),
+            edit_message_text=AsyncMock(side_effect=bot.BadRequest(
+                "Message is not modified")),
+        )
+        update = SimpleNamespace(
+            callback_query=query,
+            effective_user=SimpleNamespace(id=USER, username="tester"))
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=False)):
+            await bot.cb_quiz_open(update, SimpleNamespace())
+        query.answer.assert_awaited_once_with(
+            "Join Telegram @SkyzeeReal dulu ya 📢", show_alert=True)
+        self.assertFalse((await bot.get_quiz_state(USER))["link_opened"])
 
     async def test_confirmation_rejects_click_for_other_link(self):
         q = await bot.issue_quiz_question(USER, "tester")

@@ -1805,7 +1805,8 @@ def build_quiz_text(
             + telegram_line
             + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link</b> di bawah ini — "
             "link Shopee akan terbuka. Setelah itu kembali ke sini dan ketuk "
-            "tombol ✅ <b>Sudah Buka Link</b>, baru soal kuisnya bisa dijawab."
+            "tombol ✅ <b>Sudah Join Channel &amp; Buka Link</b>, baru soal "
+            "kuisnya bisa dijawab."
         )
 
     link_block = (
@@ -1850,24 +1851,18 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     """
     joined = bool(question.get("telegram_joined"))
     join_row = [build_telegram_join_button(joined)]
-    # Tombol URL join tidak mengirim sinyal ke bot saat diklik, jadi
-    # centang diperbarui lewat tombol callback ini: sekali ketuk setelah
-    # join, bot cek API dan pesan langsung berubah jadi ✅ (Sky, 21 Des 2026).
-    check_row = [] if joined else [[
-        InlineKeyboardButton("Sudah Join Channel", callback_data="tg:check")
-    ]]
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
             [
                 join_row,
-                *check_row,
                 [InlineKeyboardButton(
                     "🛒 Buka Link",
                     url=build_shopee_go_url(question),
                 )],
                 [
                     InlineKeyboardButton(
-                        "✅ Sudah Buka Link", callback_data="quiz:open"
+                        "✅ Sudah Join Channel & Buka Link",
+                        callback_data="quiz:open",
                     )
                 ],
                 [build_mini_app_button()],
@@ -1875,7 +1870,6 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
         )
     buttons: list[list[InlineKeyboardButton]] = [
         join_row,
-        *check_row,
         [InlineKeyboardButton("🛒 Buka Link", url=question["link_url"])],
     ]
     options = question.get("options") or _shuffled_brand_options(question.get("brand"))
@@ -2495,6 +2489,22 @@ async def mark_quiz_link_opened(
     return row is not None
 
 
+async def _edit_quiz_message(query: Any, state: dict[str, Any], *,
+                             wrong: bool = False) -> None:
+    """Edit pesan kuis; abaikan penolakan Telegram kalau isinya sama persis
+    (mis. user belum join lalu ketuk tombol konfirmasi lagi)."""
+    try:
+        await query.edit_message_text(
+            build_quiz_text(state, wrong=wrong),
+            parse_mode=ParseMode.HTML,
+            reply_markup=build_quiz_keyboard(state),
+            disable_web_page_preview=True,
+        )
+    except BadRequest as exc:
+        if "not modified" not in str(exc).lower():
+            raise
+
+
 async def cb_telegram_check(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
@@ -2530,12 +2540,7 @@ async def cb_telegram_check(
         await query.answer(
             "Cek join channel gagal, coba lagi sebentar ya.", show_alert=True,
         )
-    await query.edit_message_text(
-        build_quiz_text(state, wrong=wrong),
-        parse_mode=ParseMode.HTML,
-        reply_markup=build_quiz_keyboard(state),
-        disable_web_page_preview=True,
-    )
+    await _edit_quiz_message(query, state, wrong=wrong)
 
 
 async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2567,12 +2572,7 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             else "Cek join Telegram gagal, coba lagi sebentar ya.",
             show_alert=True,
         )
-        await query.edit_message_text(
-            build_quiz_text(state, wrong=wrong),
-            parse_mode=ParseMode.HTML,
-            reply_markup=build_quiz_keyboard(state),
-            disable_web_page_preview=True,
-        )
+        await _edit_quiz_message(query, state, wrong=wrong)
         return
     state["telegram_joined"] = True
 
@@ -2581,12 +2581,7 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "✅ Join Telegram terverifikasi. Buka link Shopee dulu ya 👆",
             show_alert=True,
         )
-        await query.edit_message_text(
-            build_quiz_text(state, wrong=wrong),
-            parse_mode=ParseMode.HTML,
-            reply_markup=build_quiz_keyboard(state),
-            disable_web_page_preview=True,
-        )
+        await _edit_quiz_message(query, state, wrong=wrong)
         return
 
     # /start atau jawaban salah bisa mengganti soal selama pemeriksaan klik.
@@ -2598,12 +2593,7 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
     state["link_opened"] = True
     await query.answer("Link dibuka! Sekarang jawab kuisnya ya.")
-    await query.edit_message_text(
-        build_quiz_text(state, wrong=wrong),
-        parse_mode=ParseMode.HTML,
-        reply_markup=build_quiz_keyboard(state),
-        disable_web_page_preview=True,
-    )
+    await _edit_quiz_message(query, state, wrong=wrong)
 
 
 async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2635,12 +2625,7 @@ async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         state = await get_quiz_state(user.id)
         if state is not None:
             state["telegram_joined"] = False
-            await query.edit_message_text(
-                build_quiz_text(state),
-                parse_mode=ParseMode.HTML,
-                reply_markup=build_quiz_keyboard(state),
-                disable_web_page_preview=True,
-            )
+            await _edit_quiz_message(query, state)
         return
 
     result = await answer_quiz(user.id, user.username, answer)

@@ -171,7 +171,7 @@
    ]
   },
   {
-   "name": "Animation",
+   "name": "Video & Animation",
    "repos": [
     {
      "name": "claude-shorts-skills",
@@ -434,12 +434,7 @@
       "id": "Paket aset motion design gratis berisi 182 SFX kurasi, 15 SFX Mixkit, suara keyboard, dan 40 UI card berlisensi CC0, MIT, dan Mixkit.",
       "en": "A free motion design asset pack with 182 curated SFX, 15 Mixkit SFX, keyboard sounds, and 40 UI cards under CC0, MIT, and Mixkit licenses."
      }
-    }
-   ]
-  },
-  {
-   "name": "Video & Audio",
-   "repos": [
+    },
     {
      "name": "remotion-skills",
      "author": "remotion-dev",

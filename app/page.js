@@ -288,8 +288,7 @@ const COPY = {
 // Hanya deskripsinya yang mengikuti bahasa tampilan.
 const CATEGORY = {
   'Bug Bounty': { icon: 'bug', id: 'Riset keamanan, audit kode, dan penulisan laporan.', en: 'Security research, code audits, and report writing.' },
-  Animation: { icon: 'film', id: 'Motion graphics, animasi 2D/3D web, dan cerita animasi pendek.', en: 'Motion graphics, 2D/3D web animation, and animated shorts.' },
-  'Video & Audio': { icon: 'video', id: 'Produksi video AI, rendering, klip otomatis, musik, dan analisis audio.', en: 'AI video production, rendering, auto-clipping, music, and audio analysis.' },
+  'Video & Animation': { icon: 'film', id: 'Motion graphics, animasi, produksi video AI, rendering, musik, dan analisis audio.', en: 'Motion graphics, animation, AI video production, rendering, music, and audio analysis.' },
   Design: { icon: 'palette', id: 'Antarmuka, tema visual, aset media terbuka, dan seni generatif.', en: 'Interfaces, visual themes, open media assets, and generative art.' },
   Dokumen: { icon: 'file', id: 'Word, presentasi, spreadsheet, dan PDF.', en: 'Word documents, presentations, spreadsheets, and PDFs.' },
   Marketing: { icon: 'megaphone', id: 'Copywriting, SEO, CRO, email, dan konten sosial.', en: 'Copywriting, SEO, CRO, email, and social content.' },
@@ -1175,7 +1174,7 @@ export default function Page() {
     .map((x) => String(x).padStart(2, '0'))
     .join(':');
 
-  const featured = ['Design', 'Animation', 'Development']
+  const featured = ['Design', 'Video & Animation', 'Development']
     .map((name) => {
       const c = data.categories.find((x) => x.name === name);
       return c && c.repos[0] ? { cat: name, repo: c.repos[0] } : null;

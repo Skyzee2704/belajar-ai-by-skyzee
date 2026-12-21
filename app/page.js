@@ -1720,7 +1720,13 @@ export default function Page() {
                       {telegramJoined ? `✅ ${t.checkTelegram}` : t.joinTelegram}
                       <Icon name="send" className="arr" />
                     </a>
-                    <button id="telegramCheckBtn" type="button" className="btn ghost" onClick={checkTelegram}>
+                    <button
+                      id="telegramCheckBtn"
+                      type="button"
+                      className="btn ghost"
+                      onClick={checkTelegram}
+                      disabled={!telegramJoined && !telegramJoinClicked}
+                    >
                       {t.checkTelegram}
                       <Icon name="check" className="arr" />
                     </button>

@@ -2182,7 +2182,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             upd.callback_query.message.reply_text.assert_not_awaited()
             upd.callback_query.edit_message_text.assert_awaited_once()
             sent = upd.callback_query.edit_message_text.call_args.args[0]
-            self.assertIn("Buka Link Shopee", sent)
+            self.assertIn("Buka Link", sent)
             self.assertNotIn("Nama brand di link Shopee ini apa?", sent)
             self.assertFalse(ctx.user_data.get("awaiting_search"))
 
@@ -2191,7 +2191,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         upd_cat.callback_query.message.reply_text.assert_not_awaited()
         upd_cat.callback_query.edit_message_text.assert_awaited_once()
         sent_cat = upd_cat.callback_query.edit_message_text.call_args.args[0]
-        self.assertIn("Buka Link Shopee", sent_cat)
+        self.assertIn("Buka Link", sent_cat)
         self.assertNotIn("Nama brand di link Shopee ini apa?", sent_cat)
 
     async def test_one_bubble_navigation_and_category_labels(self):
@@ -2881,7 +2881,8 @@ class MiniAppWebEndpointTest(unittest.TestCase):
                 for table in ("web_quiz_state", "web_quiz_answers",
                               "web_shopee_clicks", "web_users"):
                     await conn.execute(
-                        f"DELETE FROM {table} WHERE email = $1", cls.EMAIL)
+                        f"DELETE FROM {table} WHERE email = ANY($1)",
+                        [cls.EMAIL, "endpoint-gate-test@example.com"])
         webhook._run(cleanup_web())
 
     def _post(self, path, body):

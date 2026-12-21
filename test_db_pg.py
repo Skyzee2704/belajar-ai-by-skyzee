@@ -15,7 +15,7 @@ import unittest
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -398,7 +398,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("salah", gated_text.lower())
         self.assertIn("BARU", gated_text)
         self.assertIn("BERBEDA", gated_text)
-        self.assertIn("Buka Link Shopee", gated_text)
+        self.assertIn("Buka Link", gated_text)
         self.assertNotIn(q2["link_url"], gated_text, "link BARU belum boleh tampil")
         self.assertNotIn(q1["link_url"], gated_text, "link LAMA tidak boleh tampil lagi")
         self.assertNotIn("Yang dicek bot", gated_text)
@@ -508,7 +508,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         await _open_quiz(USER)
         text, _ = await bot.build_quiz_prompt(USER, "tester", force_new=True)
         self.assertNotIn(q1["link_url"], text)
-        self.assertIn("Buka Link Shopee", text)
+        self.assertIn("Buka Link", text)
         self.assertNotIn("Nama brand di link Shopee ini apa?", text)
         state = await bot.get_quiz_state(USER)
         self.assertNotEqual(state["link_url"], q1["link_url"])
@@ -556,21 +556,27 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(q["link_url"], gated_text)
         self.assertNotIn("Nama brand di link Shopee ini apa?", gated_text)
         self.assertNotIn("Yang dicek bot", gated_text)
-        self.assertIn("Buka Link Shopee", gated_text)
+        self.assertIn("Buka Link", gated_text)
 
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
-        self.assertEqual(len(gated_buttons), 4)
-        # Tombol pertama = join Telegram, awalnya TANPA centang.
-        self.assertEqual(gated_buttons[0].text, "📢 Join Telegram @SkyzeeReal")
+        self.assertEqual(len(gated_buttons), 5)
+        # Tombol pertama = join channel, awalnya TANPA centang.
+        self.assertEqual(gated_buttons[0].text, "📢 Join Channel @SkyzeeReal")
         self.assertEqual(gated_buttons[0].url, "https://t.me/SkyzeeReal")
-        # Sudah terbukti join = tombol yang sama dapat centang.
+        # Tombol kedua = cek join (tombol URL tidak terdeteksi bot).
+        self.assertEqual(gated_buttons[1].text, "Sudah Join Channel")
+        self.assertEqual(gated_buttons[1].callback_data, "tg:check")
+        # Sudah terbukti join = tombol pertama jadi centang, tombol cek hilang.
         joined_kb = bot.build_quiz_keyboard({**q, "telegram_joined": True})
         self.assertEqual(
             joined_kb.inline_keyboard[0][0].text,
-            "✅ Join Telegram @SkyzeeReal")
-        # Tombol kedua = link redirect PENDEK /shopee-link<N>/<kode>.
-        redirect = urlsplit(gated_buttons[1].url)
+            "✅ Sudah Join Channel")
+        self.assertNotIn(
+            "tg:check",
+            [b.callback_data for row in joined_kb.inline_keyboard for b in row])
+        # Tombol ketiga = link redirect PENDEK /shopee-link<N>/<kode>.
+        redirect = urlsplit(gated_buttons[2].url)
         self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
         self.assertEqual(redirect.query, "")
         parts = redirect.path.strip("/").split("/")
@@ -578,17 +584,19 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parts[0], f"shopee-link{bot._shopee_link_index(q['brand'])}")
         self.assertRegex(parts[1], r"^[A-Za-z0-9]{8}$")
         self.assertEqual(parts[1], q["go_code"])
-        self.assertIsNone(gated_buttons[1].callback_data)
-        # Tombol ketiga = konfirmasi sudah buka, baru kuis terbuka.
-        self.assertEqual(gated_buttons[2].callback_data, "quiz:open")
-        self.assertIsNone(gated_buttons[2].url)
-        # Tombol keempat = pilihan Web App Mini App (Sky, 16 Des 2026),
-        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
-        self.assertEqual(gated_buttons[3].text, "📱 Buka Mini App")
-        self.assertIsNone(gated_buttons[3].callback_data)
+        self.assertIsNone(gated_buttons[2].callback_data)
+        self.assertEqual(gated_buttons[2].text, "🛒 Buka Link")
+        # Tombol keempat = konfirmasi sudah buka, baru kuis terbuka.
+        self.assertEqual(gated_buttons[3].callback_data, "quiz:open")
+        self.assertEqual(gated_buttons[3].text, "✅ Sudah Buka Link")
         self.assertIsNone(gated_buttons[3].url)
+        # Tombol kelima = pilihan Web App Mini App (Sky, 16 Des 2026),
+        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
+        self.assertEqual(gated_buttons[4].text, "📱 Buka Mini App")
+        self.assertIsNone(gated_buttons[4].callback_data)
+        self.assertIsNone(gated_buttons[4].url)
         self.assertEqual(
-            gated_buttons[3].web_app.url,
+            gated_buttons[4].web_app.url,
             "https://sky-belajar-ai-bot.vercel.app/?tg=1",
         )
 
@@ -601,7 +609,9 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         kb = bot.build_quiz_keyboard(opened)
         buttons = [b for row in kb.inline_keyboard for b in row]
         self.assertEqual(buttons[0].url, "https://t.me/SkyzeeReal")
-        self.assertEqual(buttons[1].url, q["link_url"])
+        self.assertEqual(buttons[1].callback_data, "tg:check")
+        self.assertEqual(buttons[2].url, q["link_url"])
+        self.assertEqual(buttons[2].text, "🛒 Buka Link")
         answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
         self.assertEqual(len(answer_buttons), 4)
         # Tombol terakhir tetap pilihan Mini App setelah soal terbuka.
@@ -634,7 +644,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         query.edit_message_text.assert_awaited_once()
         kb = query.edit_message_text.call_args.kwargs["reply_markup"]
         self.assertEqual(
-            kb.inline_keyboard[0][0].text, "✅ Join Telegram @SkyzeeReal")
+            kb.inline_keyboard[0][0].text, "✅ Sudah Join Channel")
         after = await bot.get_quiz_state(USER)
         self.assertFalse(after["link_opened"])
         self.assertEqual(after["shown_at"], before["shown_at"])
@@ -667,13 +677,43 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await bot.get_quiz_state(USER))["link_opened"])
         kb = query.edit_message_text.call_args.kwargs["reply_markup"]
         self.assertEqual(
-            kb.inline_keyboard[0][0].text, "📢 Join Telegram @SkyzeeReal")
+            kb.inline_keyboard[0][0].text, "📢 Join Channel @SkyzeeReal")
         # Setelah join, konfirmasi yang sama membuka kuis + centang.
         query = await self._confirm_quiz()
         self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
         kb = query.edit_message_text.call_args.kwargs["reply_markup"]
         self.assertEqual(
-            kb.inline_keyboard[0][0].text, "✅ Join Telegram @SkyzeeReal")
+            kb.inline_keyboard[0][0].text, "✅ Sudah Join Channel")
+
+    async def test_telegram_check_button_updates_checkmark_immediately(self):
+        """Tombol Sudah Join Channel: sekali ketuk setelah join, pesan
+        langsung jadi centang tanpa menunggu tombol Shopee."""
+        await bot.issue_quiz_question(USER, "tester")
+        query = MagicMock()
+        query.data = "tg:check"
+        query.message.text = ""
+        query.answer = AsyncMock()
+        query.edit_message_text = AsyncMock()
+        update = MagicMock()
+        update.callback_query = query
+        update.effective_user.id = USER
+        update.effective_user.username = "tester"
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=False)):
+            await bot.cb_telegram_check(update, MagicMock())
+        kb = query.edit_message_text.call_args.kwargs["reply_markup"]
+        self.assertEqual(
+            kb.inline_keyboard[0][0].text, "📢 Join Channel @SkyzeeReal")
+        query.answer.reset_mock(); query.edit_message_text.reset_mock()
+        await bot.cb_telegram_check(update, MagicMock())
+        query.answer.assert_awaited_once_with(
+            "✅ Kamu sudah berhasil join ke channel @SkyzeeReal.")
+        kb = query.edit_message_text.call_args.kwargs["reply_markup"]
+        self.assertEqual(
+            kb.inline_keyboard[0][0].text, "✅ Sudah Join Channel")
+        self.assertIn(
+            "Kamu sudah berhasil join ke channel",
+            query.edit_message_text.call_args.args[0])
 
     async def test_confirmation_rejects_click_for_other_link(self):
         q = await bot.issue_quiz_question(USER, "tester")
@@ -756,7 +796,8 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         q = await bot.issue_quiz_question(USER, "tester")
         self.assertEqual(len(q["options"]), 4)
         self.assertEqual(sorted(q["options"]), sorted(BRANDS))
-        kb = bot.build_quiz_keyboard({**q, "link_opened": True})
+        kb = bot.build_quiz_keyboard(
+            {**q, "link_opened": True, "telegram_joined": True})
         callbacks = [
             b.callback_data
             for row in kb.inline_keyboard[1:]
@@ -802,7 +843,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         # Soal baru TERKUNCI: prompt belum menampilkan link barunya.
         text2, _ = await bot.build_quiz_prompt(USER, "tester")
         self.assertNotIn(q2["link_url"], text2)
-        self.assertIn("Buka Link Shopee", text2)
+        self.assertIn("Buka Link", text2)
 
         # Setelah dibuka, prompt menampilkan soal baru.
         await _open_quiz(USER)
@@ -818,7 +859,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Tutorial", text)
         # Soal masih TERKUNCI: pertanyaan & link belum tampil.
         self.assertNotIn("Nama brand di link Shopee ini apa?", text)
-        self.assertIn("Buka Link Shopee", text)
+        self.assertIn("Buka Link", text)
         state = await bot.get_quiz_state(USER)
         self.assertIsNotNone(state)
         await _open_quiz(USER)

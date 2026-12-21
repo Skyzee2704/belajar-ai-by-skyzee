@@ -1775,7 +1775,7 @@ def build_quiz_text(
         header = (
             "❌ <b>Jawaban kamu salah!</b>\n\n"
             "🔄 Ini adalah <b>soal BARU</b> dengan <b>link Shopee yang BERBEDA</b>.\n"
-            "👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah, lalu <b>BACA nama brandnya</b> "
+            "👉 Klik dulu tombol 🛒 <b>Buka Link</b> di bawah, lalu <b>BACA nama brandnya</b> "
             "baik-baik di halaman Shopee itu, baru pilih jawabannya:"
         )
     elif expired:
@@ -1793,7 +1793,7 @@ def build_quiz_text(
     if not question.get("link_opened"):
         if question.get("telegram_joined"):
             telegram_line = (
-                "\n\n✅ Telegram <b>@SkyzeeReal</b> sudah kamu join."
+                "\n\n✅ Kamu sudah berhasil join ke channel <b>@SkyzeeReal</b>."
             )
         else:
             telegram_line = (
@@ -1803,9 +1803,9 @@ def build_quiz_text(
         return (
             header
             + telegram_line
-            + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah ini — "
+            + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link</b> di bawah ini — "
             "link Shopee akan terbuka. Setelah itu kembali ke sini dan ketuk "
-            "tombol ✅ <b>Saya Sudah Buka Linknya</b>, baru soal kuisnya bisa dijawab."
+            "tombol ✅ <b>Sudah Buka Link</b>, baru soal kuisnya bisa dijawab."
         )
 
     link_block = (
@@ -1823,11 +1823,11 @@ def build_telegram_join_button(joined: bool) -> InlineKeyboardButton:
     Awalnya tanpa centang; ✅ hanya muncul setelah getChatMember
     membuktikan user sudah join @SkyzeeReal.
     """
-    prefix = "✅ " if joined else "📢 "
-    return InlineKeyboardButton(
-        f"{prefix}Join Telegram @{TELEGRAM_CHANNEL_USERNAME}",
-        url=TELEGRAM_CHANNEL_URL,
+    label = (
+        "✅ Sudah Join Channel" if joined
+        else f"📢 Join Channel @{TELEGRAM_CHANNEL_USERNAME}"
     )
+    return InlineKeyboardButton(label, url=TELEGRAM_CHANNEL_URL)
 
 
 def build_mini_app_button() -> InlineKeyboardButton:
@@ -1848,18 +1848,26 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     Keduanya ditutup tombol Web App "📱 Buka Mini App" sebagai pilihan
     tambahan (Sky, 16 Des 2026) tanpa mengubah alur kuis.
     """
-    join_row = [build_telegram_join_button(bool(question.get("telegram_joined")))]
+    joined = bool(question.get("telegram_joined"))
+    join_row = [build_telegram_join_button(joined)]
+    # Tombol URL join tidak mengirim sinyal ke bot saat diklik, jadi
+    # centang diperbarui lewat tombol callback ini: sekali ketuk setelah
+    # join, bot cek API dan pesan langsung berubah jadi ✅ (Sky, 21 Des 2026).
+    check_row = [] if joined else [[
+        InlineKeyboardButton("Sudah Join Channel", callback_data="tg:check")
+    ]]
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
             [
                 join_row,
+                *check_row,
                 [InlineKeyboardButton(
-                    "🛒 Buka Link Shopee",
+                    "🛒 Buka Link",
                     url=build_shopee_go_url(question),
                 )],
                 [
                     InlineKeyboardButton(
-                        "✅ Saya Sudah Buka Linknya", callback_data="quiz:open"
+                        "✅ Sudah Buka Link", callback_data="quiz:open"
                     )
                 ],
                 [build_mini_app_button()],
@@ -1867,7 +1875,8 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
         )
     buttons: list[list[InlineKeyboardButton]] = [
         join_row,
-        [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])],
+        *check_row,
+        [InlineKeyboardButton("🛒 Buka Link", url=question["link_url"])],
     ]
     options = question.get("options") or _shuffled_brand_options(question.get("brand"))
     for i in range(0, len(options), 2):
@@ -2484,6 +2493,49 @@ async def mark_quiz_link_opened(
             _parse_iso_utc(shown_at) if shown_at is not None else None,
         )
     return row is not None
+
+
+async def cb_telegram_check(
+    update: Update, context: ContextTypes.DEFAULT_TYPE
+) -> None:
+    """Handler tombol "Sudah Join Channel" (callback_data='tg:check').
+
+    Tombol URL join tidak bisa dideteksi bot, jadi tombol inilah pemicu
+    cek API: sudah join -> pesan langsung diperbarui jadi ✅ Sudah Join
+    Channel tanpa menunggu tombol Shopee diketuk (Sky, 21 Des 2026).
+    """
+    query = update.callback_query
+    user = update.effective_user
+    if not query or not user or not query.data:
+        return
+    state = await get_quiz_state(user.id)
+    if state is None:
+        await query.answer("Soalnya sudah tidak aktif.")
+        await query.edit_message_text(
+            "Soal kuisnya sudah tidak aktif. Kirim /start untuk dapat soal baru ya.",
+        )
+        return
+    joined = await check_telegram_membership(user.id)
+    state["telegram_joined"] = joined is True
+    current_text = (query.message.text or "") if query.message else ""
+    wrong = "Jawaban kamu salah" in current_text
+    if joined is True:
+        await query.answer("✅ Kamu sudah berhasil join ke channel @SkyzeeReal.")
+    elif joined is False:
+        await query.answer(
+            "Kamu belum join channel @SkyzeeReal. Join dulu ya 📢",
+            show_alert=True,
+        )
+    else:
+        await query.answer(
+            "Cek join channel gagal, coba lagi sebentar ya.", show_alert=True,
+        )
+    await query.edit_message_text(
+        build_quiz_text(state, wrong=wrong),
+        parse_mode=ParseMode.HTML,
+        reply_markup=build_quiz_keyboard(state),
+        disable_web_page_preview=True,
+    )
 
 
 async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -3162,6 +3214,7 @@ def build_application() -> Application:
     application.add_handler(CommandHandler("skill", cmd_skill))
     application.add_handler(CommandHandler("status", cmd_status))
 
+    application.add_handler(CallbackQueryHandler(cb_telegram_check, pattern=r"^tg:check$"))
     application.add_handler(CallbackQueryHandler(cb_quiz_open, pattern=r"^quiz:open$"))
     application.add_handler(CallbackQueryHandler(cb_quiz_answer, pattern=r"^quiz:"))
     application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^menu:"))

@@ -135,9 +135,9 @@ const COPY = {
     joinTelegramTitle: 'Join Telegram @SkyzeeReal',
     joinTelegramBody: 'Join channel Telegram @SkyzeeReal, lalu ketuk tombol ceknya. Belum join, kuisnya belum bisa lanjut.',
     joinTelegram: 'Join Telegram @SkyzeeReal',
-    checkTelegram: 'Saya Sudah Join, Cek',
+    checkTelegram: 'Sudah Join Channel',
     joinFirst: 'Join Telegram @SkyzeeReal dulu, lalu ketuk tombol ceknya ya.',
-    telegramJoined: 'Telegram @SkyzeeReal sudah kamu join.',
+    telegramJoined: 'Kamu sudah berhasil join ke channel @SkyzeeReal.',
     newQuestion: 'Tautan dan soal baru sudah disiapkan. Buka tautan baru untuk mencoba lagi.',
     quizStep: '02 / Kuis Singkat', quizTitle: 'Brand Apa yang Tampil?', quizLead: 'Pilih nama brand yang kamu lihat di tautan tadi.',
     quizMeta: 'Jawaban tepat langsung membuka akses 12 jam', quizBadge: 'Kuis Akses · 1 Pertanyaan',
@@ -237,9 +237,9 @@ const COPY = {
     joinTelegramTitle: 'Join Telegram @SkyzeeReal',
     joinTelegramBody: 'Join the @SkyzeeReal Telegram channel, then tap the check button. The quiz cannot continue until you join.',
     joinTelegram: 'Join Telegram @SkyzeeReal',
-    checkTelegram: 'I Have Joined, Check',
+    checkTelegram: 'I Have Joined the Channel',
     joinFirst: 'Join Telegram @SkyzeeReal first, then tap the check button.',
-    telegramJoined: 'You have joined Telegram @SkyzeeReal.',
+    telegramJoined: 'You have successfully joined the @SkyzeeReal channel.',
     newQuestion: 'A fresh link and question are ready. Open the new link to try again.',
     quizStep: '02 / Quick Quiz', quizTitle: 'Which Brand Appeared?', quizLead: 'Select the brand name you saw in the link.',
     quizMeta: 'A right answer unlocks 12 hours immediately', quizBadge: 'Access Quiz · 1 Question',
@@ -950,7 +950,7 @@ export default function Page() {
     }
   }
 
-  async function checkTelegram() {
+  async function checkTelegram(auto = false) {
     if (serverMode === 'web' && !telegramJoined && !telegramJoinClicked) {
       setGateAlert({ kind: 'bad', key: 'joinFirst' });
       return;
@@ -961,9 +961,11 @@ export default function Page() {
           ? await apiPost('/miniapp/telegram-check', { init_data: initDataRef.current })
           : await webApiPost('/web/telegram-check', { email });
         applyTelegram(payload.telegram);
-        setGateAlert(payload.joined
-          ? { kind: 'ok', key: 'telegramJoined' }
-          : { kind: 'bad', key: 'joinFirst' });
+        if (payload.joined || !auto) {
+          setGateAlert(payload.joined
+            ? { kind: 'ok', key: 'telegramJoined' }
+            : { kind: 'bad', key: 'joinFirst' });
+        }
       } catch {
         setGateAlert({ kind: 'bad', key: 'serverError' });
       }
@@ -976,6 +978,22 @@ export default function Page() {
     setTelegramJoined(true);
     setGateAlert({ kind: 'ok', key: 'telegramJoined' });
   }
+
+  // Mini App: setelah klik join dan kembali ke app, cek API otomatis
+  // supaya centangnya muncul sendiri tanpa ketuk tombol cek.
+  useEffect(() => {
+    if (serverMode !== 'miniapp' || telegramJoined || !telegramJoinClicked) return undefined;
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') checkTelegram(true);
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverMode, telegramJoined, telegramJoinClicked]);
 
   async function confirmGate() {
     if (serverMode) {
@@ -1699,7 +1717,7 @@ export default function Page() {
                       rel="noopener noreferrer"
                       onClick={() => setTelegramJoinClicked(true)}
                     >
-                      {telegramJoined ? '✅ ' : ''}{t.joinTelegram}
+                      {telegramJoined ? `✅ ${t.checkTelegram}` : t.joinTelegram}
                       <Icon name="send" className="arr" />
                     </a>
                     <button id="telegramCheckBtn" type="button" className="btn ghost" onClick={checkTelegram}>

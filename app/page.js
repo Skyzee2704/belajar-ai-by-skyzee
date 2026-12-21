@@ -1,13 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import data from './lib/data.json';
-import AdminView from './admin';
+import dynamic from 'next/dynamic';
 import { LOGO_SRC } from './lib/logo.js';
-import { pageWindow } from './lib/pager.js';
+import Catalog from './Catalog';
+import Landing from './Landing';
+import './access.css';
+import { localPreview } from './lib/preview';
 import { QRIS_SRC } from './lib/qris.js';
 import { useWebAuth } from './providers';
 
+const AdminView = dynamic(() => import('./admin'));
 const PRIVY_CONFIGURED = Boolean((process.env.NEXT_PUBLIC_PRIVY_APP_ID || '').trim());
 const STORAGE_EMAIL = 'belajarai.web.email';
 const STORAGE_UNLOCK = 'belajarai.web.unlockUntil';
@@ -86,65 +90,63 @@ const COPY = {
     accessLocked: 'Akses terkunci', accessOpen: 'Akses aktif',
     heroEyebrow: 'Belajar AI oleh Skyzee',
     heroLead: 'Mau bikin web, animasi, game, atau riset keamanan? Jelajahi kumpulan skill, repo, tutorial praktis, dan direktori Marketplace AI untuk langsung dipakai di agent AI kamu.',
-    repos: 'Repo', categories: 'Kategori', tutorials: 'Tutorial', skillsTools: 'Skill & Tool',
+    repos: 'Resource', categories: 'Kategori', tutorials: 'Tutorial', skillsTools: 'Marketplace',
     accountStep: 'Akses Katalog', loginTitle: 'Masuk dengan Email',
-    loginLead: 'Verifikasi email lalu jawab satu kuis singkat Shopee untuk membuka seluruh katalog selama 12 jam.',
-    email: 'Alamat email', emailInvalid: 'Masukkan alamat email yang valid terlebih dahulu.',
+    loginLead: 'Verifikasi email, buka tautan afiliasi Shopee, gabung Telegram, lalu jawab satu pertanyaan. Gratis tanpa pembelian.',
+    email: 'Alamat email', emailInvalid: 'Cek lagi alamat emailmu. Contohnya nama@email.com.',
     emailPlaceholder: 'nama@email.com', sendCode: 'Lanjutkan',
-    accessNote: 'Akses katalog berlaku 12 jam setelah kuis selesai. Setelah habis, cukup jawab kuis lagi.',
-    previewIndex: 'Sorotan Katalog', previewSource: 'Tersedia di katalog',
-    previewCount: 'skill & tool siap dipakai di agent AI kamu',
+    accessNote: 'Akses berlaku 12 jam. Setelah habis, ulangi verifikasi untuk melanjutkan.',
     howEyebrow: 'Alur Akses', howTitle: 'Cara akses katalog', howSide: 'Tiga langkah singkat',
     step1Title: 'Masuk dengan Email', step1Body: 'Masukkan alamat email kamu, lalu konfirmasi kode verifikasi 6 digit.',
-    step2Title: 'Cek Brand di Shopee', step2Body: 'Buka tautan Shopee yang tersedia, perhatikan nama brand-nya, lalu jawab 1 pertanyaan.',
+    step2Title: 'Shopee & Telegram', step2Body: 'Buka tautan Shopee yang tersedia, perhatikan nama brand, gabung Telegram, lalu jawab 1 pertanyaan.',
     step3Title: 'Akses Penuh 12 Jam', step3Body: 'Seluruh katalog, tutorial, dan direktori Marketplace AI terbuka penuh selama 12 jam, gratis tanpa perlu membeli apa pun.',
-    moreEyebrow: 'Ada di Dalam', moreSide: 'Gratis setelah login',
+    moreEyebrow: 'Ada di Dalam', moreSide: 'Gratis setelah verifikasi',
     moreTutTitle: 'Tutorial Praktis',
     moreTutBadge: '{n} panduan',
     moreTutBody: 'Panduan langkah demi langkah yang ringkas dan siap langsung dipraktikkan, mulai dari setup akun, trik CDP, sampai workflow AI.',
     moreTutCta: 'Masuk untuk baca tutorial',
     moreMarketTitle: 'Marketplace AI',
-    moreMarketBadge: '{n} platform aktif',
+    moreMarketBadge: '{n} platform',
     moreMarketBody: 'Sudah bikin skill AI, prompt, workflow n8n, atau template dan mau mulai jualan? Ada daftar marketplace aktif lengkap dengan info fee, payout, dan tips mulai.',
     moreMarketCta: 'Masuk untuk lihat marketplace',
     indexTitle: 'Indeks Kategori', indexSide: 'Semua bidang dalam satu katalog',
-    otpStep: '01 / Verifikasi Email', otpTitle: 'Masukkan Kode Verifikasi', otpLead: 'Isi 6 digit kode untuk melanjutkan ke verifikasi kuis.',
+    otpStep: '01 / Verifikasi Email', otpTitle: 'Cek emailmu dulu', otpLead: 'Masukkan 6 angka yang kami kirim ke emailmu.',
     otpMeta: 'Verifikasi email', codeFor: 'Kode untuk',
     otpLabel: 'Kode verifikasi 6 digit', demoCode: 'Kode akses sementara:',
-    otpInboxNote: 'Cek inbox atau folder spam email kamu untuk kode 6 digit dari Belajar AI.',
-    sendingCode: 'Mengirim kode...', verifyingCode: 'Memverifikasi...',
+    otpInboxNote: 'Belum ketemu? Coba cek folder spam dan cari email dari Belajar AI.',
+    sendingCode: 'Mengirim kode...', verifyingCode: 'Mengecek kode...',
     otpSendFailed: 'Gagal mengirim kode ke email. Coba lagi sebentar.',
-    otpWrong: 'Kode verifikasi salah (percobaan {n} dari 5). Periksa lagi kode 6 digit di email kamu.',
-    otpExpiredMax: 'Kode OTP hangus karena sudah 5 kali salah. Silakan tunggu cooldown selesai lalu kirim ulang dan masukkan kode baru.',
+    otpWrong: 'Kodenya belum cocok. Cek lagi 6 angka di emailmu. Ini percobaan ke-{n} dari 5.',
+    otpExpiredMax: 'Kamu sudah mencoba 5 kali. Tunggu sampai tombol kirim ulang aktif, lalu minta kode baru.',
     fillCode: 'Isi otomatis',
-    verifyCode: 'Verifikasi & Lanjut', resend: 'Kirim ulang kode', changeEmail: 'Ganti email',
-    otpMissing: 'Lengkapi keenam digit kodenya terlebih dahulu.',
-    otpResent: 'Kode baru sudah dikirim. Cek inbox atau folder spam email kamu.',
-    otpAlreadySent: 'Kode untuk email ini sudah dikirim sebelumnya. Gunakan kode di inbox atau tunggu cooldown habis untuk kirim ulang.',
-    gateStep: '02 / Buka Akses', gateTitle: 'Buka Shopee, Cek Nama Brand',
-    gateLead: 'Jawab satu pertanyaan singkat tentang brand untuk membuka katalog selama 12 jam.',
-    gateMeta: 'Akses tersinkron dengan bot Telegram',
+    verifyCode: 'Cek kode dan lanjut', resend: 'Kirim ulang kode', changeEmail: 'Ganti email',
+    otpMissing: 'Isi semua 6 angka dari emailmu dulu, ya.',
+    otpResent: 'Kode baru sudah dikirim. Coba cek kotak masuk atau folder spam.',
+    otpAlreadySent: 'Kodenya sudah kami kirim. Cek emailmu atau tunggu sampai tombol kirim ulang aktif.',
+    gateStep: '02 / Buka Akses', gateTitle: 'Cek nama brand di Shopee',
+    gateLead: 'Nanti ada satu pertanyaan tentang brand yang kamu lihat. Kalau benar, katalog bisa kamu buka selama 12 jam.',
+    gateMeta: 'Aksesmu juga berlaku di bot Telegram',
     signedIn: 'Email: {email}', telegramAccount: 'Telegram: {user}',
-    openShopee: 'Buka Link Shopee',
-    openShopeeBody: 'Tautan terbuka di tab baru. Perhatikan nama brand atau tokonya.',
-    confirmTitle: 'Sudah lihat nama brand-nya?', confirmBody: 'Lanjut ke satu pertanyaan singkat untuk membuka akses.',
+    openShopee: 'Buka Shopee',
+    openShopeeBody: 'Shopee akan terbuka di tab baru. Ingat nama brand produknya, ya.',
+    confirmTitle: 'Sudah lihat nama brand-nya?', confirmBody: 'Kalau sudah, kamu siap jawab satu pertanyaan singkat.',
     confirm: 'Lanjut ke Kuis',
-    gateNote: 'Gratis, kamu tidak perlu membeli apa pun untuk menjawab kuis ini.',
-    openFirst: 'Buka tautan Shopee di langkah 1 terlebih dahulu sebelum lanjut ke kuis.',
-    linkOpened: 'Tautan sudah dibuka. Setelah melihat nama brand-nya, lanjut ke kuis.',
-    joinTelegramTitle: 'Join Telegram @SkyzeeReal',
-    joinTelegramBody: 'Join channel Telegram @SkyzeeReal, lalu ketuk tombol ceknya. Belum join, kuisnya belum bisa lanjut.',
-    joinTelegram: 'Join Telegram @SkyzeeReal',
-    checkTelegram: 'Sudah Join Channel',
-    joinFirst: 'Join Telegram @SkyzeeReal dulu, lalu ketuk tombol ceknya ya.',
-    telegramJoined: 'Kamu sudah berhasil join ke channel @SkyzeeReal.',
-    newQuestion: 'Tautan dan soal baru sudah disiapkan. Buka tautan baru untuk mencoba lagi.',
-    quizStep: '02 / Kuis Singkat', quizTitle: 'Brand Apa yang Tampil?', quizLead: 'Pilih nama brand yang kamu lihat di tautan tadi.',
+    gateNote: 'Tenang, kamu nggak perlu beli apa pun.',
+    openFirst: 'Buka link Shopee di langkah pertama dulu, ya.',
+    linkOpened: 'Sudah ingat nama brand produknya? Yuk, lanjut ke kuis.',
+    joinTelegramTitle: 'Gabung ke @SkyzeeReal',
+    joinTelegramBody: 'Gabung ke @SkyzeeReal di Telegram. Setelah itu, balik ke sini dan ketuk “Sudah gabung”.',
+    joinTelegram: 'Gabung ke @SkyzeeReal',
+    checkTelegram: 'Sudah gabung',
+    joinFirst: 'Gabung dulu ke @SkyzeeReal di Telegram, lalu ketuk “Sudah gabung”.',
+    telegramJoined: 'Kamu sudah gabung ke @SkyzeeReal.',
+    newQuestion: 'Ada pertanyaan baru. Buka link Shopee yang baru dulu, ya.',
+    quizStep: '03 / Kuis Singkat', quizTitle: 'Tadi lihat brand apa?', quizLead: 'Pilih nama brand produk yang tadi kamu lihat di Shopee.',
     quizMeta: 'Jawaban tepat langsung membuka akses 12 jam', quizBadge: 'Kuis Akses · 1 Pertanyaan',
-    question: 'Apa nama brand di tautan tadi?',
-    quizNote: 'Jika belum tepat, tautan dan pertanyaan baru akan otomatis disiapkan.',
+    question: 'Apa nama brand produk yang kamu lihat di Shopee?',
+    quizNote: 'Kalau belum tepat, kamu bisa coba lagi dengan link dan pertanyaan baru.',
     wrong: 'Belum tepat. Menyiapkan tautan dan soal baru...',
-    correct: 'Tepat! Akses katalog aktif selama 12 jam.',
+    correct: 'Betul! Kamu bisa buka katalog selama 12 jam.',
     catalogEyebrow: 'Katalog Belajar AI', catalogTitle: 'Katalog Skill AI',
     catalogLead: 'Kumpulan skill AI, repo pilihan, dan tool lengkap dari Skyzee. Cari langsung atau jelajahi per kategori.',
     timeLeft: 'Sisa',
@@ -152,7 +154,7 @@ const COPY = {
     searchLabel: 'Cari repo di katalog', searchPlaceholder: 'Cari repo, author, atau topik...',
     clearSearch: 'Hapus pencarian',
     searchTitle: 'Hasil pencarian', noResults: 'Tidak ada repo yang cocok untuk "{query}". Coba kata kunci lain.',
-    categoryCount: '{n} kategori', tutorialCount: '{n} tutorial', repoCount: '{n} repo',
+    categoryCount: '{n} kategori', tutorialCount: '{n} tutorial', repoCount: '{n} resource',
     backCatalog: 'Kembali ke katalog', back: 'Kembali', categoryEyebrow: 'Kategori',
     prevPage: 'Sebelumnya', nextPage: 'Berikutnya', pageOf: 'Hal. {page} / {pages}',
     by: 'oleh {author}', license: 'Lisensi {name}', examples: 'Contoh skill',
@@ -177,7 +179,7 @@ const COPY = {
     footerTagline: 'Katalog skill AI, repo pilihan, dan tutorial praktis dari Skyzee. Seluruh tautan mengarah ke sumber asli milik masing-masing author.',
     footerRights: 'Belajar AI oleh Skyzee. Belajar AI lebih terarah, tanpa muter-muter.',
     checking: 'Memeriksa status akses kamu...',
-    serverError: 'Server belum dapat dihubungi. Silakan coba lagi sebentar.',
+    serverError: 'Koneksi belum tersambung. Coba lagi sebentar, ya.',
     logout: 'Keluar',
   },
   en: {
@@ -188,25 +190,23 @@ const COPY = {
     accessLocked: 'Access locked', accessOpen: 'Access active',
     heroEyebrow: 'Belajar AI by Skyzee',
     heroLead: 'Building a website, animation, game, or security workflow? Explore curated skills, repos, practical tutorials, and an AI Marketplace directory ready for your AI agent.',
-    repos: 'Repos', categories: 'Categories', tutorials: 'Tutorials', skillsTools: 'Skills & Tools',
+    repos: 'Resources', categories: 'Categories', tutorials: 'Tutorials', skillsTools: 'Marketplaces',
     accountStep: 'Catalog Access', loginTitle: 'Sign in with Email',
-    loginLead: 'Verify your email, then answer one quick Shopee quiz to unlock the full catalog for 12 hours.',
+    loginLead: 'Verify your email, open the Shopee affiliate link, join Telegram, and answer a quick question. No purchase needed.',
     email: 'Email address', emailInvalid: 'Please enter a valid email address first.',
     emailPlaceholder: 'you@email.com', sendCode: 'Continue',
-    accessNote: 'Catalog access stays active for 12 hours after the quiz. Take it again anytime it expires.',
-    previewIndex: 'Catalog Highlights', previewSource: 'Available in catalog',
-    previewCount: 'skills & tools ready for your AI agent',
+    accessNote: 'Access lasts 12 hours. Verify again when it expires to pick up where you left off.',
     howEyebrow: 'How It Works', howTitle: 'How Access Works', howSide: 'Three quick steps',
     step1Title: 'Sign in with Email', step1Body: 'Enter your email address and confirm the 6-digit verification code.',
-    step2Title: 'Check the Brand on Shopee', step2Body: 'Open the Shopee link, note the brand or store name, and answer 1 quick question.',
+    step2Title: 'Shopee & Telegram', step2Body: 'Open the Shopee link, note the product’s brand name, join Telegram, and answer 1 quick question.',
     step3Title: 'Full Access for 12 Hours', step3Body: 'Browse the full catalog, tutorials, and AI Marketplace directory freely for 12 hours, no purchase needed.',
-    moreEyebrow: 'Included Inside', moreSide: 'Free after sign-in',
+    moreEyebrow: 'Included Inside', moreSide: 'Free after verification',
     moreTutTitle: 'Practical Tutorials',
     moreTutBadge: '{n} guides',
     moreTutBody: 'Step-by-step guides ready to put into practice, from account setup and direct CDP tricks to practical AI workflows.',
     moreTutCta: 'Sign in to read tutorials',
     moreMarketTitle: 'AI Marketplaces',
-    moreMarketBadge: '{n} active platforms',
+    moreMarketBadge: '{n} platforms',
     moreMarketBody: 'Built an AI skill, prompt pack, n8n workflow, or template and want to sell it? Browse active marketplaces with fee, payout, and launch tips.',
     moreMarketCta: 'Sign in to view marketplaces',
     indexTitle: 'Category Index', indexSide: 'Every domain in one catalog',
@@ -228,22 +228,22 @@ const COPY = {
     gateMeta: 'Synced with the Telegram bot',
     signedIn: 'Email: {email}', telegramAccount: 'Telegram: {user}',
     openShopee: 'Open Shopee Link',
-    openShopeeBody: 'Opens in a new tab. Take note of the brand or store name.',
+    openShopeeBody: 'Opens in a new tab. Take note of the product’s brand name.',
     confirmTitle: 'Got the brand name?', confirmBody: 'Continue to a quick 1-question check to unlock access.',
     confirm: 'Continue to Quiz',
     gateNote: 'Free, no purchase is required to complete this check.',
     openFirst: 'Open the Shopee link in step 1 first before continuing to the quiz.',
     linkOpened: 'Link opened. Once you see the brand name, continue to the quiz.',
-    joinTelegramTitle: 'Join Telegram @SkyzeeReal',
+    joinTelegramTitle: 'Gabung ke @SkyzeeReal',
     joinTelegramBody: 'Join the @SkyzeeReal Telegram channel, then tap the check button. The quiz cannot continue until you join.',
-    joinTelegram: 'Join Telegram @SkyzeeReal',
+    joinTelegram: 'Gabung ke @SkyzeeReal',
     checkTelegram: 'I Have Joined the Channel',
-    joinFirst: 'Join Telegram @SkyzeeReal first, then tap the check button.',
+    joinFirst: 'Gabung ke @SkyzeeReal first, then tap the check button.',
     telegramJoined: 'You have successfully joined the @SkyzeeReal channel.',
     newQuestion: 'A fresh link and question are ready. Open the new link to try again.',
-    quizStep: '02 / Quick Quiz', quizTitle: 'Which Brand Appeared?', quizLead: 'Select the brand name you saw in the link.',
+    quizStep: '03 / Quick Quiz', quizTitle: 'Which Brand Appeared?', quizLead: 'Select the brand name you saw in the link.',
     quizMeta: 'A right answer unlocks 12 hours immediately', quizBadge: 'Access Quiz · 1 Question',
-    question: 'Which brand appeared in the link?',
+    question: 'Which brand did you see on Shopee?',
     quizNote: 'If you miss it, a new link and question will be prepared automatically.',
     wrong: 'Not quite. Preparing a new link and question...',
     correct: 'Correct! Catalog access is active for 12 hours.',
@@ -254,7 +254,7 @@ const COPY = {
     searchLabel: 'Search catalog repos', searchPlaceholder: 'Search repos, authors, or topics...',
     clearSearch: 'Clear search',
     searchTitle: 'Search results', noResults: 'No repos match "{query}". Try a different keyword.',
-    categoryCount: '{n} categories', tutorialCount: '{n} tutorials', repoCount: '{n} repos',
+    categoryCount: '{n} categories', tutorialCount: '{n} tutorials', repoCount: '{n} resources',
     backCatalog: 'Back to catalog', back: 'Back', categoryEyebrow: 'Category',
     prevPage: 'Previous', nextPage: 'Next', pageOf: 'Page {page} / {pages}',
     by: 'by {author}', license: 'License: {name}', examples: 'Skill examples',
@@ -282,22 +282,6 @@ const COPY = {
     serverError: 'Unable to reach the server. Please try again shortly.',
     logout: 'Log out',
   },
-};
-
-// Nama kategori persis seperti bot Belajar AI, tidak diterjemahkan di ID maupun EN.
-// Hanya deskripsinya yang mengikuti bahasa tampilan.
-const CATEGORY = {
-  'Bug Bounty': { icon: 'bug', id: 'Riset keamanan, audit kode, dan penulisan laporan.', en: 'Security research, code audits, and report writing.' },
-  'Video & Animation': { icon: 'film', id: 'Motion graphics, animasi, produksi video AI, rendering, musik, dan analisis audio.', en: 'Motion graphics, animation, AI video production, rendering, music, and audio analysis.' },
-  Design: { icon: 'palette', id: 'Antarmuka, tema visual, aset media terbuka, dan seni generatif.', en: 'Interfaces, visual themes, open media assets, and generative art.' },
-  Dokumen: { icon: 'file', id: 'Word, presentasi, spreadsheet, dan PDF.', en: 'Word documents, presentations, spreadsheets, and PDFs.' },
-  Marketing: { icon: 'megaphone', id: 'Copywriting, SEO, CRO, email, dan konten sosial.', en: 'Copywriting, SEO, CRO, email, and social content.' },
-  Development: { icon: 'code', id: 'Coding, perencanaan, pengujian, debugging, dan code review.', en: 'Coding, planning, testing, debugging, and code review.' },
-  'AI Agent & MCP': { icon: 'cpu', id: 'Server MCP, sinkronisasi skill, pembuatan skill, dan pola pikir agent.', en: 'MCP servers, skill syncing, skill authoring, and agent workflows.' },
-  'Riset & Data': { icon: 'radar', id: 'Riset tren sosial, web scraping, dan analisa data pasar prediksi.', en: 'Social trend research, web scraping, and prediction market data analysis.' },
-  Tool: { icon: 'wrench', id: 'Utilitas keamanan offline, teks, dan otomatisasi harian.', en: 'Offline security utilities, text tools, and daily automation.' },
-  'Games Building': { icon: 'gamepad', id: 'Pengembangan game, Three.js, React 3D, dan aset Blender.', en: 'Game development, Three.js, React 3D, and Blender assets.' },
-  'Make Fun': { icon: 'spark', id: 'Proyek make.fun dari Skyzee.', en: 'Projects from Skyzee on make.fun.' },
 };
 
 const PATHS = {
@@ -377,19 +361,11 @@ function Reveal({ children, delay = 0, className = '', as: Tag = 'div' }) {
   );
 }
 
-const totalRepos = data.categories.reduce((n, c) => n + c.repos.length, 0);
-const totalAttributedSkills = data.categories.reduce(
-  (n, c) => n + c.repos.reduce((m, r) => m + Number(r.skills || 0), 0),
-  0
-);
-const skillsTools = totalAttributedSkills + totalRepos;
-
 export default function Page() {
   const auth = useWebAuth();
   const [lang, setLang] = useState('id');
   const [mode, setMode] = useState('web');
   const [view, setView] = useState('landing');
-  const [menu, setMenu] = useState('kategori'); // 'kategori' | 'tutorial'
   const [email, setEmail] = useState('');
   const [emailAlert, setEmailAlert] = useState('');
   const [authBusy, setAuthBusy] = useState(''); // '' | 'sending' | 'verifying'
@@ -415,17 +391,13 @@ export default function Page() {
   const initDataRef = useRef('');
   const [now, setNow] = useState(0);
   const [demoFromUrl, setDemoFromUrl] = useState(false);
-  const [query, setQuery] = useState('');
-  const [catName, setCatName] = useState('');
-  const [catPage, setCatPage] = useState(1);
-  const [repoSel, setRepoSel] = useState(null);
-  const [tutId, setTutId] = useState('');
-  const [backTo, setBackTo] = useState('catalog');
+  const [telegramId, setTelegramId] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [liveStars, setLiveStars] = useState({});
   // Star real-time dari API GitHub lewat /api/stars (di-cache server).
   useEffect(() => {
+    if (localPreview || view !== 'catalog') return;
     let alive = true;
     fetch('/api/stars')
       .then((res) => (res.ok ? res.json() : null))
@@ -434,7 +406,7 @@ export default function Page() {
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, []);
+  }, [view]);
   const repoStars = (repo) => {
     const m = String(repo.url || '').match(/github\.com\/([\w.-]+)\/([\w.-]+)/);
     if (m) {
@@ -450,7 +422,6 @@ export default function Page() {
     return () => window.removeEventListener('keydown', onKey);
   }, [supportOpen]);
   const progressRef = useRef(null);
-  const heroRef = useRef(null);
   const otpRefs = useRef([]);
   const timers = useRef([]);
 
@@ -459,15 +430,7 @@ export default function Page() {
     (t[key] || key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
   const locale = lang === 'id' ? 'id-ID' : 'en-GB';
   const num = (n) => Number(n).toLocaleString(locale);
-  const fmtStars = (n) =>
-    new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-  const catLabel = (name) => name;
-  const catIcon = (name) => (CATEGORY[name] && CATEGORY[name].icon) || 'spark';
-  const catDesc = (name) => {
-    const cat = data.categories.find((c) => c.name === name);
-    if (cat && cat.desc && cat.desc[lang]) return cat.desc[lang];
-    return (CATEGORY[name] && CATEGORY[name][lang]) || '';
-  };
+  const catLabel = (name) => data.categories.find(c => c.name === name)?.label?.[lang] || name;
   const unlocked = lifetime || (unlockUntil > 0 && unlockUntil > now);
 
   useEffect(() => {
@@ -477,7 +440,27 @@ export default function Page() {
       if (saved === 'en' || saved === 'id') setLang(saved);
     } catch {}
     const params = new URLSearchParams(window.location.search);
-    if (params.get('unlocked') === '1') setDemoFromUrl(true);
+    if (localPreview) {
+      if (params.get('admin') === '1') {
+        window.location.replace('/admin');
+        return;
+      }
+      if (params.has('access')) {
+        setEmail('skyzee@example.com');
+        return;
+      }
+      if (params.get('tg') === '1') {
+        setMode('telegram');
+        setTelegramId('preview');
+        setTgUser('@Skyzee');
+      } else {
+        setEmail('skyzee@example.com');
+      }
+      setUnlockUntil(Date.now() + 12 * 3600 * 1000);
+      setView('catalog');
+      return;
+    }
+    if (process.env.NODE_ENV === 'development' && params.get('unlocked') === '1') setDemoFromUrl(true);
     const tg = window.Telegram && window.Telegram.WebApp;
     const initData = tg && tg.initData ? tg.initData : '';
     if (initData) {
@@ -485,6 +468,7 @@ export default function Page() {
       try { tg.ready(); tg.expand(); } catch {}
       initDataRef.current = initData;
       const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u?.id) setTelegramId(String(u.id));
       if (u) setTgUser(u.username ? '@' + u.username : (u.first_name || ''));
       setMode('telegram');
       setServerMode('miniapp');
@@ -497,7 +481,7 @@ export default function Page() {
       setView('admin-login');
     } else if (params.get('tg') === '1') {
       setMode('telegram');
-      if (params.get('unlocked') === '1') {
+      if (process.env.NODE_ENV === 'development' && params.get('unlocked') === '1') {
         setUnlockUntil(Date.now() + (7 * 3600 + 42 * 60) * 1000);
         setView('catalog');
       } else {
@@ -514,6 +498,7 @@ export default function Page() {
             try { tgNow.ready(); tgNow.expand(); } catch {}
             initDataRef.current = dataNow;
             const u = tgNow.initDataUnsafe && tgNow.initDataUnsafe.user;
+            if (u?.id) setTelegramId(String(u.id));
             if (u) setTgUser(u.username ? '@' + u.username : (u.first_name || ''));
             setServerMode('miniapp');
             setGateAlert({ kind: 'info', key: 'checking' });
@@ -641,7 +626,6 @@ export default function Page() {
 
   useEffect(() => {
     let raf = 0;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -649,9 +633,6 @@ export default function Page() {
         const p = max > 0 ? Math.min(1, window.scrollY / max) : 0;
         if (progressRef.current) progressRef.current.style.width = `${p * 100}%`;
         setScrolled(window.scrollY > 12);
-        if (!reduced && heroRef.current) {
-          heroRef.current.style.transform = `translateY(${Math.min(window.scrollY * 0.06, 42)}px)`;
-        }
       });
     };
     onScroll();
@@ -762,7 +743,7 @@ export default function Page() {
 
   async function logout() {
     privySyncedRef.current = '';
-    try {
+    if (!localPreview) try {
       await fetch('/web/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {}
     if (auth.enabled && typeof auth.logout === 'function') {
@@ -787,10 +768,9 @@ export default function Page() {
     setGateAlert(null);
     setQuizAlert(null);
     setPicked('');
-    setQuery('');
     setDemoFromUrl(false);
-    if (typeof window !== 'undefined' && window.location.search) {
-      window.history.replaceState({}, '', window.location.pathname);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', localPreview ? '/?access=1' : window.location.pathname);
     }
     go('landing');
   }
@@ -803,12 +783,16 @@ export default function Page() {
       setEmailAlert(tr('emailInvalid'));
       return;
     }
+    if (!localPreview && (!auth.enabled || !auth.ready || typeof auth.sendCode !== 'function')) {
+      setEmailAlert(tr('serverError'));
+      return;
+    }
     setEmail(value);
     setEmailAlert('');
     setOtp(['', '', '', '', '', '']);
 
     // Jika cooldown 1 menit untuk email ini masih aktif, JANGAN kirim kode baru.
-    const saved = getOtpState(value);
+    const saved = localPreview ? {until:0, fails:0} : getOtpState(value);
     if (saved.until > Date.now()) {
       setOtpCooldownUntil(saved.until);
       setOtpFails(saved.fails);
@@ -850,6 +834,10 @@ export default function Page() {
 
   async function resendOtp() {
     if (authBusy) return;
+    if (!localPreview && (!auth.enabled || !auth.ready || typeof auth.sendCode !== 'function')) {
+      setOtpAlert({ kind: 'bad', key: 'serverError' });
+      return;
+    }
     const saved = getOtpState(email);
     if (saved.until > Date.now()) {
       setOtpCooldownUntil(saved.until);
@@ -921,29 +909,40 @@ export default function Page() {
       return;
     }
     setOtpAlert(null);
-    setAuthBusy('verifying');
-    if (auth.enabled && typeof auth.loginWithCode === 'function') {
-      try {
-        await auth.loginWithCode({ code: otp.join('') });
-        privySyncedRef.current = email;
-      } catch (err) {
-        const msg = String((err && err.message) || err || '').toLowerCase();
-        const exhausted = msg.includes('too many') || msg.includes('max') || msg.includes('invalidated') || msg.includes('expired');
-        const nextFails = exhausted ? OTP_MAX_ATTEMPTS : otpFails + 1;
-        setOtpFails(nextFails);
-        if (otpCooldownUntil > Date.now()) {
-          saveOtpState(email, otpCooldownUntil, nextFails);
-        }
-        setAuthBusy('');
-        setOtp(['', '', '', '', '', '']);
-        if (nextFails >= OTP_MAX_ATTEMPTS) {
-          setOtpAlert({ kind: 'bad', key: 'otpExpiredMax' });
-        } else {
-          setOtpAlert({ kind: 'bad', key: 'otpWrong', values: { n: nextFails } });
-          otpRefs.current[0]?.focus();
-        }
+    if (localPreview) {
+      if (otp.join('') !== '123456') {
+        setOtpAlert({kind:'bad',key:'otpWrong',values:{n:1}});
         return;
       }
+      newQuestion(0);
+      go('gate');
+      return;
+    }
+    if (!auth.enabled || !auth.ready || typeof auth.loginWithCode !== 'function') {
+      setOtpAlert({ kind: 'bad', key: 'serverError' });
+      return;
+    }
+    setAuthBusy('verifying');
+    try {
+      await auth.loginWithCode({ code: otp.join('') });
+      privySyncedRef.current = email;
+    } catch (err) {
+      const msg = String((err && err.message) || err || '').toLowerCase();
+      const exhausted = msg.includes('too many') || msg.includes('max') || msg.includes('invalidated') || msg.includes('expired');
+      const nextFails = exhausted ? OTP_MAX_ATTEMPTS : otpFails + 1;
+      setOtpFails(nextFails);
+      if (otpCooldownUntil > Date.now()) {
+        saveOtpState(email, otpCooldownUntil, nextFails);
+      }
+      setAuthBusy('');
+      setOtp(['', '', '', '', '', '']);
+      if (nextFails >= OTP_MAX_ATTEMPTS) {
+        setOtpAlert({ kind: 'bad', key: 'otpExpiredMax' });
+      } else {
+        setOtpAlert({ kind: 'bad', key: 'otpWrong', values: { n: nextFails } });
+        otpRefs.current[0]?.focus();
+      }
+      return;
     }
     try {
       // State web di DB (web_users): sudah unlock langsung katalog.
@@ -970,6 +969,10 @@ export default function Page() {
   }
 
   async function checkTelegram(auto = false) {
+    if (!serverMode && process.env.NODE_ENV === 'production') {
+      setGateAlert({ kind: 'bad', key: 'serverError' });
+      return;
+    }
     if (serverMode === 'web' && !telegramJoined && !telegramJoinClicked) {
       setGateAlert({ kind: 'bad', key: 'joinFirst' });
       return;
@@ -1015,6 +1018,10 @@ export default function Page() {
   }, [serverMode, telegramJoined, telegramJoinClicked]);
 
   async function confirmGate() {
+    if (!serverMode && process.env.NODE_ENV === 'production') {
+      setGateAlert({ kind: 'bad', key: 'serverError' });
+      return;
+    }
     if (serverMode) {
       try {
         const payload = serverMode === 'miniapp'
@@ -1058,6 +1065,10 @@ export default function Page() {
   }
 
   async function answer(brand) {
+    if (!serverMode && process.env.NODE_ENV === 'production') {
+      setQuizAlert({ kind: 'bad', key: 'serverError' });
+      return;
+    }
     if (picked) return;
     setPicked(brand);
     if (serverMode) {
@@ -1092,9 +1103,10 @@ export default function Page() {
     if (brand === SHOPEE[linkIdx].brand) {
       const until = Date.now() + 12 * 3600 * 1000;
       setQuizAlert({ kind: 'ok', key: 'correct' });
+      if (localPreview) window.history.replaceState({}, '', '/' + window.location.hash);
       setUnlockUntil(until);
       setNow(Date.now());
-      if (mode === 'web') {
+      if (mode === 'web' && !localPreview) {
         try { localStorage.setItem(STORAGE_UNLOCK, String(until)); } catch {}
       }
       later(() => go('catalog'), 750);
@@ -1108,82 +1120,18 @@ export default function Page() {
     }
   }
 
-  function goMenu(next) {
-    setMenu(next);
-    go('catalog');
-  }
-
-  function openCategory(name, keepPage = false) {
-    setMenu('kategori');
-    setCatName(name);
-    if (!keepPage) setCatPage(1);
-    go('category');
-  }
-
-  function openRepo(cat, repo, from) {
-    setRepoSel({ cat, repo });
-    setBackTo(from);
-    go('repo');
-  }
-
-  function openTutorial(id) {
-    setMenu('tutorial');
-    setTutId(id);
-    go('tutorial');
-    if (typeof window !== 'undefined' && id) {
-      const src = mode === 'telegram' ? 'miniapp' : 'web';
-      fetch(`/t/${encodeURIComponent(id)}?src=${src}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        keepalive: true,
-      }).catch(() => {});
-    }
-  }
-
-  const searchHits = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return null;
-    const hits = [];
-    for (const c of data.categories) {
-      for (const r of c.repos) {
-        const hay = `${r.name} ${r.author} ${r.desc[lang]} ${catLabel(c.name)}`.toLowerCase();
-        if (hay.includes(q)) hits.push({ cat: c.name, repo: r });
-      }
-    }
-    return hits;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, lang]);
-
-  function fmtWITA(ts) {
-    return (
-      new Intl.DateTimeFormat(locale, {
-        timeZone: 'Asia/Makassar',
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(new Date(ts)) + ' WITA'
-    );
-  }
-
   const remain = Math.max(0, unlockUntil - now);
   const otpCooldownSec = otpCooldownUntil > now ? Math.ceil((otpCooldownUntil - now) / 1000) : 0;
   const countdown = [Math.floor(remain / 3600000), Math.floor((remain % 3600000) / 60000), Math.floor((remain % 60000) / 1000)]
     .map((x) => String(x).padStart(2, '0'))
     .join(':');
 
-  const featured = ['Design', 'Video & Animation', 'Development']
-    .map((name) => {
-      const c = data.categories.find((x) => x.name === name);
-      return c && c.repos[0] ? { cat: name, repo: c.repos[0] } : null;
-    })
-    .filter(Boolean);
-
-  const currentCat = data.categories.find((c) => c.name === catName);
-  const currentTut = data.tutorials.find((x) => x.id === tutId);
-  const demoActive = mode === 'web' ? 'web' : unlocked || view === 'catalog' || view === 'category' || view === 'repo' || view === 'tutorial' ? 'tg-unlocked' : 'tg-locked';
+  function selectPreview(route) {
+    window.location.hash = new URLSearchParams(route).toString();
+    const field = document.getElementById('emailInput');
+    field?.focus({preventScroll: true});
+    field?.scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
 
   function demoGo(kind) {
     const path = window.location.pathname;
@@ -1203,40 +1151,6 @@ export default function Page() {
     </div>
   );
 
-  const activeMenu = view === 'tutorial' ? 'tutorial' : view === 'category' || view === 'repo' ? 'kategori' : menu;
-  const showMenu = unlocked && ['catalog', 'category', 'repo', 'tutorial'].includes(view);
-  const menuButtons = (
-    <>
-      <button
-        type="button"
-        data-menu="kategori"
-        className={activeMenu === 'kategori' ? 'active' : ''}
-        aria-current={activeMenu === 'kategori' ? 'page' : undefined}
-        onClick={() => goMenu('kategori')}
-      >
-        <Icon name="grid" className="sm" /> {t.menuCategory}
-      </button>
-      <button
-        type="button"
-        data-menu="tutorial"
-        className={activeMenu === 'tutorial' ? 'active' : ''}
-        aria-current={activeMenu === 'tutorial' ? 'page' : undefined}
-        onClick={() => goMenu('tutorial')}
-      >
-        <Icon name="book" className="sm" /> {t.menuTutorial}
-      </button>
-      <button
-        type="button"
-        data-menu="jual"
-        className={activeMenu === 'jual' ? 'active' : ''}
-        aria-current={activeMenu === 'jual' ? 'page' : undefined}
-        onClick={() => goMenu('jual')}
-      >
-        <Icon name="store" className="sm" /> {t.menuSell}
-      </button>
-    </>
-  );
-
   const alertBox = (alert) =>
     alert ? (
       <div className={`alert ${alert.kind} show`} role="status">
@@ -1244,26 +1158,8 @@ export default function Page() {
       </div>
     ) : null;
 
-  const repoCard = (cat, repo, from, i) => (
-    <Reveal key={`${cat}-${repo.name}`} delay={(i % 4) * 70}>
-      <button type="button" className="repo-card" style={{ width: '100%', height: '100%' }} onClick={() => openRepo(cat, repo, from)}>
-        <h3>{repo.name}</h3>
-        <div className="author">{tr('by', { author: repo.author })}</div>
-        <p>{repo.desc[lang]}</p>
-        <div className="chips">
-          {repoStars(repo) > 0 && (
-            <span className="chip">
-              <Icon name="star" /> {fmtStars(repoStars(repo))}
-            </span>
-          )}
-          {repo.license && <span className="chip">{repo.license}</span>}
-        </div>
-      </button>
-    </Reveal>
-  );
-
   const supportButton = (
-    <button type="button" className="support-btn" onClick={() => setSupportOpen(true)}>
+    <button type="button" className="support-btn" aria-label={t.support} onClick={() => setSupportOpen(true)}>
       <Icon name="heart" className="sm" />
       <span>{t.support}</span>
     </button>
@@ -1300,18 +1196,19 @@ export default function Page() {
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go(unlocked ? 'catalog' : 'landing'); }}>
             <img src={LOGO_SRC} alt={t.logoAlt} width="40" height="40" />
             <span>
-              <span className="logo-title">Belajar AI</span>
-              <small>@BelajarAI_SkyBOT</small>
+              <span className="logo-title">Belajar <b>AI</b></span>
+              <small>{lang === 'id' ? 'oleh Skyzee' : 'by Skyzee'}</small>
             </span>
           </a>
           <p>{t.footerTagline}</p>
         </div>
         <nav className="footer-col" aria-label={t.footerNav}>
           <h3>{t.footerNav}</h3>
-          <button type="button" onClick={() => (unlocked ? goMenu('kategori') : go('landing'))}>{t.menuCategory}</button>
-          <button type="button" onClick={() => (unlocked ? goMenu('tutorial') : go('landing'))}>{t.menuTutorial}</button>
-          <button type="button" onClick={() => (unlocked ? goMenu('jual') : go('landing'))}>{t.menuSell}</button>
-          <a href="https://t.me/BelajarAI_SkyBOT" target="_blank" rel="noopener noreferrer">Telegram Bot</a>
+          <button type="button" onClick={()=>selectPreview({tab:'explore'})}>{t.menuCategory}</button>
+          <button type="button" onClick={()=>selectPreview({tab:'tutorial'})}>{t.menuTutorial}</button>
+          <button type="button" onClick={()=>selectPreview({tab:'prompts'})}>{lang === 'id' ? 'Prompt AI' : 'AI Prompts'}</button>
+          <button type="button" onClick={()=>selectPreview({tab:'market'})}>{t.menuSell}</button>
+          <a href={localPreview ? '/bot-preview' : 'https://t.me/BelajarAI_SkyBOT'} target="_blank" rel="noopener noreferrer">Telegram Bot</a>
         </nav>
         <div className="footer-col">
           <h3>{t.creator}</h3>
@@ -1332,9 +1229,31 @@ export default function Page() {
     </footer>
   );
 
+  if (localPreview && !now) return <div className="sky-loading" role="status">Memuat Belajar AI…</div>;
+
+  if (view === 'catalog' && unlocked) {
+    const identity = mode === 'telegram' ? tgUser : email;
+    const accountKey = mode === 'telegram' ? telegramId || tgUser : email.toLowerCase();
+    return <>
+      <Catalog lang={lang} changeLang={changeLang} mode={mode} identity={identity}
+        accountKey={mode + '.' + accountKey} logout={logout} stars={repoStars}
+        countdown={countdown} lifetime={lifetime} support={() => setSupportOpen(true)}
+        renderBody={body => renderBody(body,lang)} />
+      {supportModal}
+    </>;
+  }
+
+  const completed = Number(mode === 'web' && view !== 'otp') + Number(linkOpened) + Number(telegramJoined) + Number(quizAlert?.kind === 'ok');
+  const steps = mode === 'web' ? 4 : 3;
+  const progress = <div className="access-progress">
+    <span>{lang === 'id' ? 'Progres akses' : 'Access progress'} · {completed}/{steps}</span>
+    <progress value={completed} max={steps} />
+  </div>;
+
   return (
-    <div data-view={view} data-mode={mode}>
-      <div className="scroll-progress" ref={progressRef} aria-hidden="true" />
+    <div className="sky-access" data-view={view} data-mode={mode}>
+      {localPreview && <div className="preview-access">{lang === 'id' ? 'Demo lokal' : 'Local demo'} · <a href="/">{lang === 'id' ? 'Kembali ke katalog' : 'Back to catalog'}</a></div>}
+      <div className="scroll-progress"  ref={progressRef} aria-hidden="true" />
       {mode === 'telegram' ? (
         <div className="tg-bar">
           <img src={LOGO_SRC} alt={t.logoAlt} width="36" height="36" />
@@ -1351,8 +1270,8 @@ export default function Page() {
             <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go(unlocked ? 'catalog' : 'landing'); }}>
               <img src={LOGO_SRC} alt={t.logoAlt} width="40" height="40" />
               <span>
-                <span className="logo-title">Belajar AI</span>
-                <small>@BelajarAI_SkyBOT</small>
+                <span className="logo-title">Belajar <b>AI</b></span>
+                <small>{lang === 'id' ? 'oleh Skyzee' : 'by Skyzee'}</small>
               </span>
             </a>
             <div className="header-right">
@@ -1374,240 +1293,10 @@ export default function Page() {
       )}
 
       <main className="wrap">
-        <div key={view + lang + (view === 'catalog' ? menu : '')} className="view-anim">
+        <div key={view + lang} className="view-anim">
           {view === 'landing' && (
             <>
-              <section className="hero">
-                <div className="landing-layout">
-                  <div ref={heroRef}>
-                    <Reveal>
-                      <div className="hero-signature">
-                        <img src={LOGO_SRC} alt={t.logoAlt} width="76" height="76" />
-                        <span className="eyebrow">{t.heroEyebrow}</span>
-                      </div>
-                    </Reveal>
-                    <Reveal delay={90}>
-                      <h1>
-                        {lang === 'id' ? (
-                          <>Bangun lebih <span className="accent-word">cepat</span> dengan skill AI pilihan.</>
-                        ) : (
-                          <>Build <span className="accent-word">faster</span> with curated AI skills.</>
-                        )}
-                      </h1>
-                    </Reveal>
-                    <Reveal delay={180}>
-                      <p className="lead">{t.heroLead}</p>
-                    </Reveal>
-                    <Reveal delay={270}>
-                      <div className="stats">
-                        <div className="stat"><b>{num(totalRepos)}</b><span>{t.repos}</span></div>
-                        <div className="stat"><b>{num(data.categories.length)}</b><span>{t.categories}</span></div>
-                        <div className="stat"><b>{num(data.tutorials.length)}</b><span>{t.tutorials}</span></div>
-                        <div className="stat hot"><b>{num(skillsTools)}</b><span>{t.skillsTools}</span></div>
-                      </div>
-                    </Reveal>
-                  </div>
-                  <Reveal delay={200}>
-                    <div className="card auth-box">
-                      <span className="eyebrow">{t.accountStep}</span>
-                      <h2>{t.loginTitle}</h2>
-                      <p className="muted small">{t.loginLead}</p>
-                      <form onSubmit={submitLogin} noValidate>
-                        <div>
-                          <label htmlFor="emailInput">{t.email}</label>
-                          <input
-                            id="emailInput"
-                            type="email"
-                            autoComplete="email"
-                            placeholder={t.emailPlaceholder}
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            aria-invalid={emailAlert ? 'true' : 'false'}
-                          />
-                        </div>
-                        <button className="btn big" type="submit" disabled={authBusy === 'sending'}>
-                          <Icon name="mail" />
-                          {authBusy === 'sending' ? t.sendingCode : t.sendCode}
-                          <Icon name="arrowRight" className="arr" />
-                        </button>
-                      </form>
-                      {emailAlert && <div className="alert bad show" role="status">{emailAlert}</div>}
-                      <p className="access-note">
-                        <Icon name="clock" className="sm" />
-                        <span>{t.accessNote}</span>
-                      </p>
-                    </div>
-                  </Reveal>
-                </div>
-              </section>
-
-              <section className="section">
-                <Reveal>
-                  <div className="section-head">
-                    <div>
-                      <span className="eyebrow">{t.previewIndex}</span>
-                      <h2>{lang === 'id' ? <>Sekilas <span className="accent-word">isi katalog</span></> : <>Inside the <span className="accent-word">catalog</span></>}</h2>
-                    </div>
-                    <span className="side">{t.previewSource}</span>
-                  </div>
-                </Reveal>
-                <div className="index-rows">
-                  {featured.map((f, i) => (
-                    <Reveal key={f.repo.name} delay={i * 90}>
-                      <div className="index-row" style={{ cursor: 'default' }}>
-                        <span className="index-num">0{i + 1}</span>
-                        <div>
-                          <h3>{f.repo.name}</h3>
-                          <p>{f.repo.desc[lang]}</p>
-                        </div>
-                        <span className="index-tag">{catLabel(f.cat)}</span>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-                <Reveal delay={120}>
-                  <p className="note" style={{ marginTop: 20 }}>
-                    <b className="mono" style={{ color: 'var(--orange-soft)', fontSize: '1rem' }}>{num(skillsTools)}</b>{' '}
-                    {t.previewCount}
-                  </p>
-                </Reveal>
-              </section>
-
-              <section className="section">
-                <Reveal>
-                  <div className="section-head">
-                    <div>
-                      <span className="eyebrow">{t.moreEyebrow}</span>
-                      <h2>
-                        {lang === 'id' ? (
-                          <>Tutorial &amp; <span className="accent-word">Marketplace AI</span></>
-                        ) : (
-                          <>Tutorials &amp; <span className="accent-word">AI Marketplaces</span></>
-                        )}
-                      </h2>
-                    </div>
-                    <span className="side">{t.moreSide}</span>
-                  </div>
-                </Reveal>
-                <div className="highlight-grid">
-                  <Reveal delay={60}>
-                    <button
-                      type="button"
-                      className="card highlight-card"
-                      onClick={() => {
-                        const el = document.getElementById('emailInput');
-                        if (el) {
-                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          setTimeout(() => el.focus(), 320);
-                        }
-                      }}
-                    >
-                      <div className="highlight-top">
-                        <span className="highlight-ico"><Icon name="book" /></span>
-                        <span className="sell-badge">{tr('moreTutBadge', { n: num(data.tutorials.length) })}</span>
-                      </div>
-                      <h3>{t.moreTutTitle}</h3>
-                      <p className="highlight-body">{t.moreTutBody}</p>
-                      <ul className="highlight-list">
-                        {data.tutorials.map((tut) => (
-                          <li key={tut.id}>
-                            <Icon name="check" className="sm" />
-                            <span>{tut.title[lang]}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <span className="highlight-cta">
-                        {t.moreTutCta} <Icon name="arrowRight" className="sm" />
-                      </span>
-                    </button>
-                  </Reveal>
-
-                  <Reveal delay={140}>
-                    <button
-                      type="button"
-                      className="card highlight-card featured-market"
-                      onClick={() => {
-                        const el = document.getElementById('emailInput');
-                        if (el) {
-                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          setTimeout(() => el.focus(), 320);
-                        }
-                      }}
-                    >
-                      <div className="highlight-top">
-                        <span className="highlight-ico"><Icon name="store" /></span>
-                        <span className="sell-badge">{tr('moreMarketBadge', { n: num((data.marketplaces || []).length) })}</span>
-                      </div>
-                      <h3>{t.moreMarketTitle}</h3>
-                      <p className="highlight-body">{t.moreMarketBody}</p>
-                      <div className="highlight-chips">
-                        {(data.marketplaces || []).map((mp) => (
-                          <span key={mp.id} className="chip">{mp.name}</span>
-                        ))}
-                      </div>
-                      <span className="highlight-cta">
-                        {t.moreMarketCta} <Icon name="arrowRight" className="sm" />
-                      </span>
-                    </button>
-                  </Reveal>
-                </div>
-              </section>
-
-              <section className="section">
-                <Reveal>
-                  <div className="section-head">
-                    <div>
-                      <span className="eyebrow">{t.howEyebrow}</span>
-                      <h2>{lang === 'id' ? <>Cara <span className="accent-word">akses</span> katalog</> : <>How <span className="accent-word">access</span> works</>}</h2>
-                    </div>
-                    <span className="side">{t.howSide}</span>
-                  </div>
-                </Reveal>
-                <div className="steps">
-                  {[
-                    ['1', t.step1Title, t.step1Body],
-                    ['2', t.step2Title, t.step2Body],
-                    ['3', t.step3Title, t.step3Body],
-                  ].map(([n, title, body], i) => (
-                    <Reveal key={n} delay={i * 110}>
-                      <div className="card step-card" style={{ height: '100%' }}>
-                        <div className="step-num">{n}</div>
-                        <h3>{title}</h3>
-                        <p>{body}</p>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </section>
-
-              <section className="section">
-                <Reveal>
-                  <div className="section-head">
-                    <div>
-                      <span className="eyebrow">{t.categories}</span>
-                      <h2>{lang === 'id' ? <>Indeks <span className="accent-word">kategori</span></> : <>Category <span className="accent-word">index</span></>}</h2>
-                    </div>
-                    <span className="side">{t.indexSide}</span>
-                  </div>
-                </Reveal>
-                <div className="index-rows">
-                  {data.categories.map((c, i) => (
-                    <Reveal key={c.name} delay={(i % 3) * 70}>
-                      <div className="index-row" style={{ cursor: 'default' }}>
-                        <span className="index-num">{String(i + 1).padStart(2, '0')}</span>
-                        <div className="index-main">
-                          <span className="index-ico"><Icon name={catIcon(c.name)} className="sm" /></span>
-                          <div>
-                            <h3>{catLabel(c.name)}</h3>
-                            <p>{catDesc(c.name)}</p>
-                          </div>
-                        </div>
-                        <span className="index-tag mono">{tr('repoCount', { n: num(c.repos.length) })}</span>
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-              </section>
+              <Landing {...{lang, t, email, setEmail, emailAlert, authBusy, submitLogin, selectPreview}} />
               {footer}
             </>
           )}
@@ -1618,6 +1307,7 @@ export default function Page() {
                 <span className="eyebrow">{t.otpStep}</span>
                 <h1>{t.otpTitle}</h1>
                 <p className="lead">{t.otpLead}</p>
+                {progress}
                 <div className="flow-meta"><Icon name="mail" /><span>{t.otpMeta}</span></div>
               </div>
               <div className="card gate-box">
@@ -1645,7 +1335,7 @@ export default function Page() {
                       ))}
                     </div>
                   </fieldset>
-                  {auth.enabled ? (
+                  {!localPreview ? (
                     <p className="note" style={{ marginBottom: 18 }}>{t.otpInboxNote}</p>
                   ) : (
                     <div className="otp-note">
@@ -1690,7 +1380,8 @@ export default function Page() {
                 <span className="eyebrow">{t.gateStep}</span>
                 <h1>{t.gateTitle}</h1>
                 <p className="lead">{t.gateLead}</p>
-                <div className="flow-meta"><Icon name="lock" /><span>{t.gateMeta}</span></div>
+                {progress}
+                <div className="flow-meta"><Icon name="lock" /><span>{mode === 'telegram' ? t.gateMeta : t.accessNote}</span></div>
               </div>
               <div className="card gate-box">
                 <div className="badge-line">
@@ -1706,14 +1397,15 @@ export default function Page() {
                   <div className="num">1</div>
                   <div className="body">
                     <h3>{t.openShopee}</h3>
-                    <p>{t.openShopeeBody}</p>
+                    <p>{localPreview ? (lang === 'id' ? 'Simulasi lokal. Nama brand ' : 'Local demo. Brand name ') + SHOPEE[linkIdx].brand : t.openShopeeBody}</p>
                     <a
                       id="shopeeBtn"
                       className="btn"
-                      href={serverMode && goUrl ? goUrl : SHOPEE[linkIdx].url}
+                      href={localPreview ? '#demo' : serverMode && goUrl ? goUrl : SHOPEE[linkIdx].url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => {
+                      onClick={e => {
+                        if (localPreview) e.preventDefault();
                         setLinkOpened(true);
                         setGateAlert({ kind: 'ok', key: 'linkOpened' });
                       }}
@@ -1727,14 +1419,14 @@ export default function Page() {
                   <div className="num">2</div>
                   <div className="body">
                     <h3>{t.joinTelegramTitle}</h3>
-                    <p>{t.joinTelegramBody}</p>
+                    <p>{localPreview ? (lang === 'id' ? 'Simulasikan bergabung, lalu konfirmasi di bawah.' : 'Simulate joining, then confirm below.') : t.joinTelegramBody}</p>
                     <a
                       id="telegramBtn"
                       className="btn"
-                      href={telegramJoinUrl}
+                      href={localPreview ? '#demo' : telegramJoinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => setTelegramJoinClicked(true)}
+                      onClick={e => { if (localPreview) e.preventDefault(); setTelegramJoinClicked(true); }}
                     >
                       {telegramJoined ? `✅ ${t.checkTelegram}` : t.joinTelegram}
                       <Icon name="send" className="arr" />
@@ -1774,6 +1466,7 @@ export default function Page() {
                 <span className="eyebrow">{t.quizStep}</span>
                 <h1>{t.quizTitle}</h1>
                 <p className="lead">{t.quizLead}</p>
+                {progress}
                 <div className="flow-meta"><Icon name="help" /><span>{t.quizMeta}</span></div>
               </div>
               <div className="card gate-box">
@@ -1797,318 +1490,6 @@ export default function Page() {
                 <p className="note">{t.quizNote}</p>
               </div>
             </section>
-          )}
-
-          {view === 'catalog' && (
-            <>
-              <section className="cat-head">
-                <Reveal>
-                  {menu === 'tutorial' ? (
-                    <>
-                      <span className="eyebrow">{t.tutorialBadge}</span>
-                      <h1>{lang === 'id' ? <>Panduan & <span className="accent-word">Tutorial</span></> : <>Guides & <span className="accent-word">Tutorials</span></>}</h1>
-                      <p className="lead">{t.tutorialLead}</p>
-                    </>
-                  ) : menu === 'jual' ? (
-                    <>
-                      <span className="eyebrow">{t.sellBadge}</span>
-                      <h1>{lang === 'id' ? <>Marketplace <span className="accent-word">Karya AI</span></> : <>AI Creator <span className="accent-word">Marketplaces</span></>}</h1>
-                      <p className="lead">{t.sellLead}</p>
-                    </>
-                  ) : (
-                    <>
-                      <span className="eyebrow">{t.catalogEyebrow}</span>
-                      <h1>{lang === 'id' ? <>Katalog <span className="accent-word">Skill AI</span></> : <>AI Skill <span className="accent-word">Catalog</span></>}</h1>
-                      <p className="lead">{t.catalogLead}</p>
-                    </>
-                  )}
-                </Reveal>
-                <Reveal delay={120}>
-                  <div className="catalog-toolbar">
-                    <div className="status-line">
-                      <span className="status-pulse" aria-hidden="true" />
-                      <span className="status-line-text">
-                        <b>{t.accessOpen}</b>
-                        {lifetime ? (
-                          <>
-                            {' · '}<span className="status-timer mono">Lifetime</span>
-                            {' · '}
-                            {mode === 'telegram' ? (tgUser || t.telegramUser) : email}
-                          </>
-                        ) : (
-                          <>
-                            {' · '}{t.timeLeft}{' '}
-                            <span className="status-timer mono">{countdown}</span>
-                            {' · '}
-                            {mode === 'telegram'
-                              ? tr('statusTelegram', { user: tgUser || t.telegramUser, time: fmtWITA(unlockUntil) })
-                              : tr('statusWeb', { email, time: fmtWITA(unlockUntil) })}
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    <nav className="catalog-tabs" aria-label={t.mainMenu}>
-                      {menuButtons}
-                    </nav>
-                  </div>
-                </Reveal>
-                {menu === 'kategori' && (
-                <>
-                <Reveal delay={200}>
-                  <div className="searchbar">
-                    <label htmlFor="searchInput">{t.searchLabel}</label>
-                    <span className="ico"><Icon name="search" /></span>
-                    <input
-                      id="searchInput"
-                      type="search"
-                      placeholder={t.searchPlaceholder}
-                      aria-label={t.searchLabel}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="search-clear"
-                        aria-label={t.clearSearch}
-                        onClick={() => setQuery('')}
-                      >
-                        <Icon name="x" className="sm" />
-                      </button>
-                    )}
-                  </div>
-                </Reveal>
-                {searchHits && (
-                  <>
-                    <div className="section-title">
-                      <h2>{t.searchTitle}</h2>
-                      <span>{tr('repoCount', { n: num(searchHits.length) })}</span>
-                    </div>
-                    {searchHits.length ? (
-                      <div className="repo-list">{searchHits.map((h, i) => repoCard(h.cat, h.repo, 'catalog', i))}</div>
-                    ) : (
-                      <div className="empty">{tr('noResults', { query: query.trim() })}</div>
-                    )}
-                  </>
-                )}
-                </>
-                )}
-              </section>
-
-              {menu === 'kategori' && (
-              <>
-              <div className="cat-grid cat-grid-solo">
-                {data.categories.map((c, i) => (
-                  <Reveal key={c.name} delay={(i % 3) * 90}>
-                    <button type="button" className="cat-card" style={{ width: '100%', height: '100%' }} onClick={() => openCategory(c.name)}>
-                      <span className="ico"><Icon name={catIcon(c.name)} /></span>
-                      <h3>{catLabel(c.name)}</h3>
-                      <p>{catDesc(c.name)}</p>
-                      <span className="meta">
-                        {tr('repoCount', { n: num(c.repos.length) })}
-                        <Icon name="arrowRight" />
-                      </span>
-                    </button>
-                  </Reveal>
-                ))}
-              </div>
-
-              </>
-              )}
-
-              {menu === 'tutorial' && (
-              <div className="repo-list tut-list">
-                {data.tutorials.map((tut, i) => (
-                  <Reveal key={tut.id} delay={i * 90}>
-                    <button type="button" className="repo-card" style={{ width: '100%', height: '100%' }} onClick={() => openTutorial(tut.id)}>
-                      <h3>{tut.title[lang]}</h3>
-                      <p>{tut.summary[lang]}</p>
-                      <div className="chips"><span className="chip"><Icon name="book" /> {t.tutorialLabel}</span></div>
-                    </button>
-                  </Reveal>
-                ))}
-              </div>
-              )}
-
-              {menu === 'jual' && (
-              <div className="sell-wrap">
-                <div className="sell-grid">
-                  {(data.marketplaces || []).map((mp, i) => (
-                    <Reveal key={mp.id} delay={(i % 4) * 70}>
-                      <a
-                        className={`repo-card sell-card${mp.bonus ? ' bonus' : ''}`}
-                        href={`/m/${encodeURIComponent(mp.id)}?src=${mode === 'telegram' ? 'miniapp' : 'web'}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <div className="sell-top">
-                          <h3>{mp.name}</h3>
-                          <span className="sell-badge">{mp.share[lang]}</span>
-                        </div>
-                        <div className="author">{mp.focus[lang]}</div>
-                        <p>{mp.desc[lang]}</p>
-                        <div className="sell-meta">
-                          {mp.payout_methods && mp.payout_methods.length > 0 && (
-                            <div className="sell-payout-row">
-                              <span className="sell-meta-label mono">{t.sellPayoutLabel}:</span>
-                              <div className="sell-payout-tags">
-                                {mp.payout_methods.map((pm, idx) => (
-                                  <span key={idx} className="sell-payout-tag">{pm[lang]}</span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {mp.fee && (
-                            <div className="sell-meta-line">
-                              <span className="sell-meta-label mono">{t.sellFeeLabel}:</span>{' '}
-                              <span>{mp.fee[lang]}</span>
-                            </div>
-                          )}
-                          <div className="sell-payout-note">{mp.payout[lang]}</div>
-                        </div>
-                        <div className="sell-foot">
-                          <span className="sell-cta">
-                            {t.sellOpen} <Icon name="external" className="sm" />
-                          </span>
-                        </div>
-                      </a>
-                    </Reveal>
-                  ))}
-                </div>
-
-                <Reveal delay={140}>
-                  <div className="sell-tips">
-                    <div className="sell-tips-head">
-                      <span className="eyebrow">{t.sellTipsTitle}</span>
-                    </div>
-                    <ol className="sell-tips-list">
-                      {((data.marketplace_tips && data.marketplace_tips[lang]) || []).map((tip, idx) => (
-                        <li key={idx}>
-                          <span className="tip-num mono">0{idx + 1}</span>
-                          <span>{tip}</span>
-                        </li>
-                      ))}
-                    </ol>
-                    <p className="sell-tips-note">{t.sellTipsNote}</p>
-                  </div>
-                </Reveal>
-              </div>
-              )}
-              {footer}
-            </>
-          )}
-
-          {view === 'category' && currentCat && (
-            <>
-              <button type="button" className="back-btn" onClick={() => go('catalog')}>
-                <Icon name="arrowLeft" /> {t.backCatalog}
-              </button>
-              <section className="cat-head" style={{ paddingTop: 18 }}>
-                <div className="cat-head-meta">
-                  <span className="eyebrow">{t.categoryEyebrow}</span>
-                  <span className="index-tag mono">{tr('repoCount', { n: num(currentCat.repos.length) })}</span>
-                </div>
-                <h1>{catLabel(currentCat.name)}</h1>
-                <p className="lead">{catDesc(currentCat.name)}</p>
-              </section>
-              {(() => {
-                const perPage = 6;
-                const pages = Math.max(1, Math.ceil(currentCat.repos.length / perPage));
-                const safePage = Math.min(catPage, pages);
-                const pageRepos = currentCat.repos.slice((safePage - 1) * perPage, safePage * perPage);
-                return (
-                  <>
-                    <div className="repo-list" style={{ marginTop: 44 }}>
-                      {pageRepos.map((r, i) => repoCard(currentCat.name, r, 'category', i))}
-                    </div>
-                    {pages > 1 && (
-                      <nav className="cat-pager" aria-label={tr('pageOf', { page: num(safePage), pages: num(pages) })}>
-                        <span className="mono">{tr('pageOf', { page: num(safePage), pages: num(pages) })}</span>
-                        <span className="pager-btns">
-                          <button type="button" disabled={safePage <= 1} onClick={() => setCatPage(safePage - 1)}>
-                            <Icon name="arrowLeft" className="sm" /> {t.prevPage}
-                          </button>
-                          {pageWindow(safePage, pages).map((n, i) =>
-                            n === '…' ? (
-                              <span key={`gap-${i}`} className="pager-ellipsis" aria-hidden="true">…</span>
-                            ) : (
-                              <button
-                                key={n}
-                                type="button"
-                                data-cat-page={n}
-                                aria-current={n === safePage ? 'page' : undefined}
-                                className={n === safePage ? 'current' : ''}
-                                onClick={() => setCatPage(n)}
-                              >
-                                {num(n)}
-                              </button>
-                            )
-                          )}
-                          <button type="button" data-cat-next disabled={safePage >= pages} onClick={() => setCatPage(safePage + 1)}>
-                            {t.nextPage} <Icon name="arrowRight" className="sm" />
-                          </button>
-                        </span>
-                      </nav>
-                    )}
-                  </>
-                );
-              })()}
-              {footer}
-            </>
-          )}
-
-          {view === 'repo' && repoSel && (
-            <>
-              <button type="button" className="back-btn" onClick={() => (backTo === 'category' ? openCategory(repoSel.cat, true) : go('catalog'))}>
-                <Icon name="arrowLeft" /> {t.back}
-              </button>
-              <article className="card detail-box">
-                <div className="badge-line" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                  <Icon name={catIcon(repoSel.cat)} className="sm" />
-                  <span>{catLabel(repoSel.cat)}</span>
-                </div>
-                <h1>{repoSel.repo.name}</h1>
-                <p className="author">{tr('by', { author: repoSel.repo.author })}</p>
-                <p className="desc">{repoSel.repo.desc[lang]}</p>
-                <div className="chips">
-                  {repoStars(repoSel.repo) > 0 && (
-                    <span className="chip"><Icon name="star" /> {tr('stars', { n: num(repoStars(repoSel.repo)) })}</span>
-                  )}
-                  {repoSel.repo.license && <span className="chip">{tr('license', { name: repoSel.repo.license })}</span>}
-                </div>
-                {repoSel.repo.examples.length > 0 && (
-                  <>
-                    <p className="examples-label">{t.examples}</p>
-                    <div className="chips" style={{ marginTop: 12 }}>
-                      {repoSel.repo.examples.map((x) => (
-                        <span className="chip" key={x}>{x}</span>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <a className="btn" href={`/r/${encodeURIComponent(repoSel.repo.name)}?src=${mode === 'telegram' ? 'miniapp' : 'web'}`} target="_blank" rel="noopener noreferrer">
-                  {tr('openRepo', { host: repoSel.repo.url.includes('drive.google') ? 'Google Drive' : repoSel.repo.url.includes('github.com') ? 'GitHub' : lang === 'id' ? 'sumber asli' : 'original source' })}
-                  <Icon name="external" className="arr" />
-                </a>
-                <p className="note">{tr('repoCredit', { author: repoSel.repo.author })}</p>
-              </article>
-            </>
-          )}
-
-          {view === 'tutorial' && currentTut && (
-            <>
-              <button type="button" className="back-btn" onClick={() => goMenu('tutorial')}>
-                <Icon name="arrowLeft" /> {t.backTutorials}
-              </button>
-              <article className="card detail-box">
-                <div className="badge-line" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                  <Icon name="book" className="sm" />
-                  <span>{t.tutorialBadge}</span>
-                </div>
-                <h1>{currentTut.title[lang]}</h1>
-                <div className="tut-body">{renderBody(currentTut.body[lang])}</div>
-              </article>
-            </>
           )}
 
           {view.startsWith('admin') && (
@@ -2139,13 +1520,7 @@ export default function Page() {
 
       {supportModal}
 
-      {showMenu && (
-        <nav className="bottom-nav" aria-label={t.mainMenu}>
-          {menuButtons}
-        </nav>
-      )}
-
-      {process.env.NODE_ENV !== 'production' && (
+      {!localPreview && process.env.NODE_ENV !== 'production' && (
       <nav className="demo-switch" aria-label={t.previewModes}>
         <span className="demo-label">{t.previewModes}</span>
         <button type="button" data-demo="web" className={mode === 'web' && !demoFromUrl && !unlocked && !view.startsWith('admin') ? 'active' : ''} onClick={() => demoGo('web')}>
@@ -2219,13 +1594,14 @@ function renderInline(text, keyPrefix) {
   return out;
 }
 
-function renderBody(body) {
+function renderBody(body,lang) {
   const segments = String(body).split(/(<pre>[\s\S]*?<\/pre>)/gi);
   return segments.flatMap((seg, si) => {
     const preMatch = seg.match(/^<pre>([\s\S]*?)<\/pre>$/i);
     if (preMatch) {
       return (
         <pre key={`pre-${si}`} className="tut-pre">
+          <button type="button" data-copy>{lang === 'id' ? 'Salin kode' : 'Copy code'}</button>
           <code>{preMatch[1].trim()}</code>
         </pre>
       );

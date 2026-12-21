@@ -76,7 +76,7 @@ const ACOPY = {
     totalClicks: 'Total Klik Repo',
     clicks7: 'Klik 7 Hari Terakhir',
     uniqueClickers: 'User Unik',
-    topRepos: 'Repo Terpopuler (Top 10)',
+    topRepos: 'Terpopuler 7 Hari',
     topTutorials: 'Tutorial Terpopuler',
     topMarketplaces: 'Marketplace AI Terpopuler',
     tutorialClicks: 'Klik Tutorial',
@@ -161,7 +161,7 @@ const ACOPY = {
     totalClicks: 'Total Repo Clicks',
     clicks7: 'Clicks (Last 7 Days)',
     uniqueClickers: 'Unique Users',
-    topRepos: 'Most Popular Repos (Top 10)',
+    topRepos: 'Popular in the Last 7 Days',
     topTutorials: 'Most Popular Tutorials',
     topMarketplaces: 'Most Popular AI Marketplaces',
     tutorialClicks: 'Tutorial Clicks',
@@ -234,7 +234,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         total: statsPayload.total_clicks,
         last7: statsPayload.clicks_7d,
         unique: statsPayload.unique_clickers,
-        top: statsPayload.top.map((r) => ({
+        top: (statsPayload.top_week || []).map((r) => ({
           name: r.repo_name,
           clicks: r.clicks,
           cat: (repoMeta[r.repo_name] || {}).cat || '',
@@ -739,6 +739,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               <div className="card stats-box">
                 <h2 className="stats-title">{a.topRepos}</h2>
                 <div className="top-rows">
+                  {!stats.top.length && <p>{a.noStatsData}</p>}
                   {stats.top.map((r, i) => (
                     <div className="top-row" key={r.name}>
                       <span className="index-num">{String(i + 1).padStart(2, '0')}</span>

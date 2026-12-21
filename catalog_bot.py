@@ -1,0 +1,286 @@
+"""Katalog Telegram. Fungsi tampilan ini juga dipakai simulator lokal."""
+import hashlib
+import html
+import random
+import re
+
+from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keyboard
+
+PAGE = 6
+HOME = Button("🏠 Beranda", callback_data="menu:main")
+
+
+def button(text, route):
+    return Button(text, callback_data="v2:" + route)
+
+
+def norm(value):
+    return re.sub(r"[-_/.,\s]+", " ", value.lower()).strip()
+
+
+def label(item):
+    return item.get("name") or item["title"]["id"]
+
+
+def rank(item, query):
+    name = norm(label(item))
+    words = [word for word in query.split()
+             if word not in {"bikin", "buat", "membuat", "untuk", "cara", "mau", "cari", "jadi", "menjadi", "how", "to", "make", "a", "the"}]
+    tags = [norm(tag) for tag in item.get("tags", [])]
+    keys = norm(" ".join([item.get("author", ""), item.get("category", ""), *item.get("aliases", []), item["type"],
+                          *tags, *item.get("examples", [])]))
+    text = [value for key in ("desc", "details", "summary", "title", "focus", "whenToUse")
+            for value in item.get(key, {}).values()]
+    for examples in item.get("useCases", {}).values():
+        text.extend(examples)
+    body = norm(" ".join(text))
+    phrase = len(words) > 1 and " ".join(words) in body
+    score = 20 if name == query else (4 if phrase else 0)
+    for word in words or [query]:
+        if word in tags:
+            score += 7
+        elif word in name:
+            score += 5
+        elif word in keys:
+            score += 3
+        elif word in body:
+            score += 1
+        else:
+            return 0
+    return score
+
+
+def video_prompt(group, theme, frame, seconds):
+    """Build a single prompt for use with an attached product photo."""
+    intro = group["intro"]["id"].format(seconds=seconds)
+    framing = theme.get("framing", {}).get(frame["value"], frame["cue"])
+    start = intro + " " + framing["id"]
+    action = theme["short"]["id"] if seconds < 15 else " ".join(shot["id"] for shot in theme["shots"])
+    audio = group["sound"]["id"]
+    if "voice" in theme and seconds >= 8:
+        audio = group["speech"]["id"] + " " + theme["voice"]["id"]
+    return "\n\n".join([start, theme["setting"]["id"] + " " + action, audio, group["continuity"]["id"]])
+
+
+class Catalog:
+    def __init__(self, data, tutorial_html, repo_url, shop_url):
+        self.data = data
+        self.tutorial_html = tutorial_html
+        self.repo_url = repo_url
+        self.shop_url = shop_url
+        self.groups = {}
+        self.resources = []
+        self.items = {}
+        for cat in data["categories"]:
+            key = re.sub("[^a-z0-9]+", "-", cat["name"].lower()).strip("-")
+            self.groups[key] = dict(cat, name=cat["label"]["id"])
+            self.resources.extend(dict(r, id=r["name"], category=cat["label"]["id"], group_key=key,
+                                       aliases=[cat["name"], cat["label"]["en"]])
+                                  for r in cat["repos"])
+        for item in self.resources + data["tutorials"] + data["marketplaces"]:
+            # Identitas tombol stabil saat katalog diurutkan ulang.
+            token = hashlib.sha256(item["id"].encode()).hexdigest()[:12]
+            if token in self.items:
+                raise ValueError("ID katalog duplikat")
+            self.items[token] = dict(item, token=token)
+
+    def search(self, text):
+        query = norm(text[:120])
+        if not query:
+            return []
+        hits = [(rank(item, query), key) for key, item in self.items.items()]
+        return [key for score, key in sorted(hits, key=lambda h: -h[0]) if score]
+
+    def categories(self):
+        rows = []
+        for group in self.data["groups"]:
+            for key, cat in self.groups.items():
+                if cat["group"] == group:
+                    rows.append([button(f"{cat['name']} · {len(cat['repos'])}", key)])
+        rows.append([HOME])
+        return "🧭 <b>Jelajahi kategori</b>\n\nPilih bidang untuk melihat isinya.", Keyboard(rows)
+
+    def detail(self, item, state, origin):
+        token = item["token"]
+        title = html.escape(label(item))
+        text = f"<b>{title}</b>\n"
+        rows = []
+        if item["type"] == "Tutorial":
+            text += "\n" + self.tutorial_html(item["body"]["id"])
+        else:
+            if item["type"] == "Marketplace":
+                text += html.escape(item["focus"]["id"]) + "\n\n" + html.escape(item["desc"]["id"])
+                for key, name in (("fee", "Biaya"), ("payout", "Pencairan")):
+                    text += f"\n\n<b>{name}</b>\n" + html.escape(item[key]["id"])
+                url = self.shop_url(item["id"])
+            else:
+                text += html.escape(item["category"] + " · " + item["type"]) + "\n\n"
+                text += html.escape(item["desc"]["id"])
+                if item.get("details"):
+                    text += "\n\n" + html.escape(item["details"]["id"])
+                if item.get("documentation"):
+                    url = html.escape(item["documentation"], quote=True)
+                    doc_title = "SKILL.md" if url.endswith("/SKILL.md") else "README"
+                    text += f'\n<a href="{url}">Baca {doc_title}</a>'
+                if item.get("whenToUse"):
+                    text += "\n\n<b>Kapan dipakai?</b>\n" + html.escape(item["whenToUse"]["id"])
+                meta = []
+                if item.get("author"):
+                    meta.append("@" + item["author"])
+                if item.get("stars"):
+                    meta.append(f"⭐ {item['stars']:,}")
+                if item.get("license"):
+                    meta.append("Cek lisensi di sumber" if item["license"] == "NOASSERTION" else item["license"])
+                text += "\n\n" + html.escape(" · ".join(meta))
+                skills = [skill for skill in item.get("examples", []) if skill != item["name"]]
+                if skills:
+                    text += "\nSkill di dalamnya · " + html.escape(", ".join(skills[:5]))
+                url = self.repo_url(item["id"])
+            rows.append([Button("Buka sumber ↗", url=url)])
+        saved = token in state.get("saved", [])
+        rows.append([button("♥ Hapus dari favorit" if saved else "♡ Simpan ke favorit",
+                            f"{'remove' if saved else 'save'}:{token}:{origin}")])
+        if origin == "random":
+            rows.append([button("🎲 Acak lagi", "random")])
+            rows.append([HOME])
+        else:
+            rows.append([button("‹ Kembali", origin), HOME])
+        return text, Keyboard(rows)
+
+    def collection(self, name, state):
+        items = list(self.items.values())
+        if name in self.groups:
+            return self.groups[name]["name"], [x["token"] for x in items if x.get("group_key") == name]
+        if name in ("saved", "results"):
+            titles = {"saved": "Favorit", "results": "Hasil pencarian"}
+            return titles[name], [k for k in state.get(name, []) if k in self.items]
+        if name in ("tutorial", "market"):
+            kind = "Tutorial" if name == "tutorial" else "Marketplace"
+            return kind, [x["token"] for x in items if x["type"] == kind]
+        resources = [x for x in items if "category" in x]
+        if name == "popular":
+            tokens = {x["id"]: x["token"] for x in resources}
+            return "Terpopuler 7 Hari", [tokens[r["repo_name"]] for r in (state.get("weekly") or [])
+                                          if r["repo_name"] in tokens]
+        resources.sort(key=lambda x: x.get("added", ""), reverse=True)
+        return "Baru ditambahkan", [x["token"] for x in resources]
+
+    def prompts(self, route):
+        groups = self.data["promptGroups"]
+        if route == "prompts":
+            rows = [[button(group["title"]["id"], "ugc:" + group["slug"])] for group in groups]
+            return ("🎬 <b>Prompt AI</b>\n\nPilih kategori untuk melihat tema prompt yang tersedia.",
+                    Keyboard(rows + [[HOME]]))
+
+        _, slug, *options = route.split(":")
+        group = next((g for g in groups if g["slug"] == slug), None)
+        if not group:
+            return self.prompts("prompts")
+        root = "ugc:" + slug
+        themes = group["themes"]
+        theme = next((t for t in themes if options and t["slug"] == options[0]), None)
+        if not theme:
+            rows = [[button(t["title"]["id"], root + ":" + t["slug"])] for t in themes]
+            rows.append([button("‹ Kategori", "prompts"), HOME])
+            return (f'🎬 <b>{html.escape(group["title"]["id"])}</b> · {len(themes)} tema\n\n'
+                    "Pilih tema, lalu atur rasio dan durasi videomu.", Keyboard(rows))
+
+        path = root + ":" + theme["slug"]
+        ratio = 1 if options[1:2] == ["h"] else 0
+        fmt = "h" if ratio else "v"
+        digits = options[2] if len(options)>2 else str(group["duration"])
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", digits):
+            digits = str(group["duration"])
+        seconds = int(digits)
+        title = html.escape(theme["title"]["id"])
+        current = f"{path}:{fmt}:{seconds}"
+        if len(options)==4 and options[3].startswith("k"):
+            number = options[3][1:]
+            if not re.fullmatch(r"[1-9][0-9]{0,8}", number):
+                number = ""
+
+            def digit(n):
+                value = (number + str(n)).lstrip("0")[:9]
+                return button(str(n), current + ":k" + value)
+
+            rows = [[digit(n), digit(n+1), digit(n+2)] for n in (1,4,7)]
+            rows.append([button("Hapus", current + ":k"), digit(0), button("⌫", current + ":k" + number[:-1])])
+            if number:
+                rows.append([button(f"Pakai {number} detik", f"{path}:{fmt}:{number}")])
+            rows.append([button("‹ Batal", current)])
+            return (f"<b>{title}</b>\n\nPilih angka untuk memasukkan durasi.\n"
+                    f"Durasi video · <b>{number or '–'} detik</b>", Keyboard(rows))
+
+        frame = group["ratios"][ratio]
+        prompt = video_prompt(group, theme, frame, seconds)
+        text = (f'🎬 <b>{title}</b> · {frame["value"]} · {seconds} detik\n\n'
+                'Salin prompt ini ke AI pembuat video, lalu lampirkan foto produkmu.\n\n'
+                f'<pre>{html.escape(prompt)}</pre>')
+        rows = [[button(("✓ " if i==ratio else "") + r["label"]["id"] + " " + r["value"],
+                        f"{path}:{code}:{seconds}") for i,(code,r) in enumerate(zip(("v","h"),group["ratios"]))],
+                [button(("✓ " if n==seconds else "") + str(n) + " dtk", f"{path}:{fmt}:{n}")
+                 for n in group["presets"]],
+                [button("Atur durasi sendiri", current + ":k")],
+                [button("‹ Pilih tema", root), HOME]]
+        return text, Keyboard(rows)
+
+    def render(self, route, state, search=None):
+        """Kembalikan isi pesan dan keyboard, simpan hanya ID dalam status pengguna."""
+        if search is not None:
+            state["results"] = self.search(search)
+            route = "results"
+        if route == "categories":
+            return self.categories()
+        if route == "prompts" or route.startswith("ugc:"):
+            return self.prompts(route)
+        if route == "random":
+            route = f"open:{random.choice(list(self.items))}:random"
+        parts = route.split(":", 2)
+        name = parts[0]
+        if name in ("open", "save", "remove") and len(parts) == 3:
+            _, token, origin = parts
+            if token not in self.items:
+                return self.categories()
+            if name in ("save", "remove"):
+                saved = [k for k in state.get("saved", []) if k != token and k in self.items]
+                if name == "save":
+                    saved.insert(0, token)
+                state["saved"] = saved
+            return self.detail(self.items[token], state, origin)
+        if name not in self.groups and name not in {"saved", "results", "tutorial", "market", "popular", "new"}:
+            return self.categories()
+        title, keys = self.collection(name, state)
+        pages = max(1, (len(keys) + PAGE - 1) // PAGE)
+        page = min(pages, int(parts[1])) if len(parts) > 1 and parts[1].isdecimal() else 1
+        page = max(1, page)
+        text = f"<b>{html.escape(title)}</b> · {len(keys)}"
+        if pages > 1:
+            text += f"\nHalaman {page} dari {pages}"
+        rows = []
+        if name == "popular" and not keys:
+            text += ("\n\nPeringkat belum bisa dimuat." if state.get("weekly") is None
+                     else "\n\nBelum ada klik sumber dalam 7 hari terakhir.")
+        elif not keys:
+            text += ("\n\nKetuk ♡ pada detail untuk menyimpan favorit." if name == "saved"
+                     else "\n\nCoba kata lain, misalnya Excel atau Muse.")
+        for key in keys[(page-1)*PAGE:page*PAGE]:
+            item = self.items[key]
+            suffix = " · " + item["type"] if name in ("results", "saved") else ""
+            if name == "popular":
+                count = next(r["clicks"] for r in state["weekly"] if r["repo_name"] == item["id"])
+                suffix = f" · {count:,} klik".replace(",", ".")
+            rows.append([button(label(item) + suffix, f"open:{key}:{name}:{page}")])
+        nav = []
+        if page > 1:
+            nav.append(button("‹ Sebelumnya", f"{name}:{page-1}"))
+        if page < pages:
+            nav.append(button("Selanjutnya ›", f"{name}:{page+1}"))
+        if nav:
+            rows.append(nav)
+        if name == "results":
+            rows.append([Button("🔎 Cari lagi", callback_data="menu:cari"), HOME])
+        elif name in self.groups:
+            rows.append([button("‹ Kategori", "categories"), HOME])
+        else:
+            rows.append([HOME])
+        return text, Keyboard(rows)

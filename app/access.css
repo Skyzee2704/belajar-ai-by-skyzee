@@ -1,0 +1,135 @@
+.sky-access {
+  --bg:#0c0c0d; --surface:#161617; --raised:#202021; --ink:#f6f4ef;
+  --secondary:#c5c2be; --muted:#a6a39f; --line:#323233; --line-soft:#282829;
+  --orange:#ff8b39; --orange-soft:#ffa765; --card-bg:var(--surface); --card-shadow:none;
+  position:relative;background:var(--bg);color:var(--ink);min-height:100dvh;
+}
+.sky-access .preview-access {background:#211a15;padding:7px;font-size:13px}
+.sky-access .header-in,.sky-access .wrap {width:min(1160px,91%);padding-inline:0;margin-inline:auto}
+.sky-access header.site,.sky-access .tg-bar {background:#101011f5;box-shadow:none;border-bottom:1px solid #ffffff12}
+.sky-access header.site {top:0;width:100%;margin:0;border-radius:0;border-width:0 0 1px;border-color:var(--line-soft)}
+.sky-access .header-in {min-height:80px}
+.sky-access .support-btn,.sky-access .support-btn:hover {color:var(--orange-soft)}
+.sky-access .support-btn:hover {border-color:var(--orange)}
+.sky-access .logo img {box-shadow:none;border:0}
+.sky-access .logo small {display:block}
+.sky-access .logo {gap:9px}
+.sky-access .logo-title {font:740 21px/1.1 var(--sans);letter-spacing:-.6px}
+.sky-access .logo-title b {color:var(--orange)}
+.sky-access .logo small {font:500 12px/1.3 var(--sans);color:var(--muted);margin-top:2px}
+.sky-access .header-right .pill:not(.open) {display:none}
+.sky-access .support-btn,.sky-access .language,.sky-access .logout-btn {border-radius:11px;background:#181819;box-shadow:none;border:1px solid var(--line)}
+.sky-access .language button {border-radius:8px}
+.sky-access .language button[aria-pressed=true] {color:var(--orange);background:#ff8b391a}
+.sky-access .wrap {padding-block:34px 0}
+.sky-access :is(h2,h3,.flow-heading h1) {font-family:var(--sans);line-height:1.22;font-weight:650;letter-spacing:-.035em}
+.sky-access :is(.gate-box,.card) {border:1px solid var(--line-soft);background:var(--surface);box-shadow:none;border-radius:18px}
+.sky-access .flow-layout {padding-block:clamp(20px,5vw,70px) 50px}
+.sky-access .flow-heading h1 {font-size:clamp(32px,4vw,46px)}
+.sky-access :is(.btn,.opt,.otp-row input) {border-radius:12px;box-shadow:none}
+.sky-access .btn:not(.ghost) {background:var(--orange);color:#191108}
+.sky-access .btn:not(.ghost):hover {background:#ffa05b}
+.sky-access .otp-row input {background:#101011}
+.sky-access footer.site {margin-top:48px}
+.sky-intro svg {width:20px;height:20px;stroke-width:1.8;flex:none}
+.sky-intro .v-hero {padding:46px 4%}
+.sky-intro .v-hero>img {width:46%}
+.sky-intro .v-hero h1 {font-size:clamp(42px,5vw,65px);line-height:1.08;margin:0 0 18px}
+.sky-intro p {color:#bab6b2;line-height:1.6;font-size:15px}
+.sky-intro .v-hero p {color:#d3c9bf;font-size:17px;max-width:min(51%,485px)}
+.sky-intro form {margin-top:27px;width:min(51%,490px);display:block}
+.sky-intro label {font:570 15px/1.5 var(--sans);display:block;color:var(--ink);margin-bottom:9px}
+.sky-email,.sky-email button,.sky-terms,.sky-steps li div,.sky-intro section:not(.v-hero) button {display:flex;align-items:center;gap:10px}
+.sky-email {background:#101011;border:1px solid #544238;border-radius:15px;min-height:60px;padding:6px 6px 6px 16px;color:var(--muted)}
+.sky-email:focus-within {border-color:var(--orange);box-shadow:0 0 0 3px #ff8b391a}
+.sky-email input[type=email],.sky-email input[type=email]:focus {font:460 16px/1.4 var(--sans);color:var(--ink);background:none;border:none;padding:0;width:100%;min-width:0;box-shadow:none;outline:none;height:42px}
+.sky-email button {padding:0 19px;min-height:46px;background:var(--orange);color:#1f1309;font-size:15px;font-weight:660;border-radius:10px;justify-content:center;white-space:nowrap}
+.sky-email button:hover {background:#ffa05b}
+.sky-email button:disabled {opacity:.65}
+.sky-terms {color:#c7bbb1;font-size:13px;margin-top:12px;gap:7px}
+.sky-terms svg {width:15px;height:15px;color:var(--orange-soft)}
+#sky-error {color:var(--bad);font-size:14px;margin-top:8px}
+.sky-intro section + section {margin-top:40px}
+.sky-intro .sky-overview {margin-top:18px}
+.sky-overview dl {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:24px 0;
+  border:1px solid var(--line-soft); border-radius:18px; background:var(--surface);
+}
+.sky-overview dl>div {
+  position:relative; display:flex; flex-direction:column-reverse; justify-content:center;
+  gap:5px; padding-left:calc(16% + 56px);
+}
+.sky-overview dl>div+div {border-left:1px solid var(--line)}
+.sky-overview dt {font-size:14px;line-height:1.3;color:var(--secondary);font-weight:520}
+.sky-overview dd {font:680 30px/1.1 var(--sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:0}
+.sky-overview div:last-child dd {color:var(--metric-color)}
+.sky-overview dt svg {
+  position:absolute;left:16%;top:50%;transform:translateY(-50%);height:42px;width:42px;padding:10px;
+  border-radius:13px;color:var(--metric-color);background:color-mix(in srgb,currentColor 10%,transparent);
+}
+@media(max-width:960px) {
+  .sky-overview dl>div {padding-left:calc(9% + 50px)}
+  .sky-overview dt svg {left:9%;width:38px;height:38px;padding:9px}
+}
+@media(max-width:720px) {
+  .sky-intro .sky-overview {margin-top:14px}
+  .sky-overview dl {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px;padding:18px 0;border-radius:16px}
+  .sky-overview dl>div {padding-left:calc(10% + 44px);gap:3px}
+  .sky-overview dl>div:nth-child(odd) {border-left:0}
+  .sky-overview dt svg {left:10%;width:34px;height:34px;padding:8px;border-radius:10px}
+  .sky-overview dt {font-size:13px}
+  .sky-overview dd {font-size:24px}
+}
+@media(max-width:360px) {
+  .sky-overview dl>div {padding-left:49px}
+  .sky-overview dt svg {left:9px;width:31px;height:31px;padding:7px}
+  .sky-overview dt {font-size:12px}
+}
+.sky-intro h2 {font-size:clamp(23px,2.4vw,28px)}
+.sky-intro h2 + p {margin-top:7px}
+.sky-steps,.sky-topics,.sky-extras {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:18px 0 0;padding:0}
+.sky-steps li,.sky-intro section:not(.v-hero) button {border-radius:16px;border:1px solid var(--line-soft);background:var(--surface);padding:22px;list-style:none}
+.sky-steps li div {justify-content:space-between;color:var(--orange)}
+.sky-steps li span {font:500 14px var(--mono);color:var(--muted)}
+.sky-steps li svg {width:24px;height:24px}
+.sky-steps h3 {font-size:19px;margin:18px 0 7px}
+.sky-intro section:not(.v-hero) button {font-size:15px;font-weight:590;text-align:left;gap:12px;padding:17px}
+.sky-intro section:not(.v-hero) button:hover {background:#1c1c1d;border-color:#595049}
+.sky-topics button span,.sky-extras button span {margin-left:auto;font-size:13px;color:var(--muted)}
+.sky-intro button svg:last-child:not(:first-child) {width:16px;opacity:.7}
+.sky-extras {grid-template-columns:1fr 1fr;margin-top:15px}
+@media(max-width:920px) {
+  .sky-topics {grid-template-columns:1fr 1fr}
+  .sky-intro .v-hero {padding:32px 3.5%}
+  .sky-intro .v-hero>img {width:44%;right:0}
+  .sky-intro form,.sky-intro .v-hero p {width:57%;max-width:none}
+  .sky-steps li {padding:16px}
+}
+@media(max-width:720px) {
+  .sky-access .wrap {padding-top:18px}
+  .sky-access .header-in {min-height:65px}
+  .sky-access .logo-title {font-size:18px}
+  .sky-access .logo img {width:34px;height:34px}
+  .sky-access .flow-layout {padding-top:10px}
+  .sky-intro .v-hero {padding:22px 18px}
+  .sky-intro .v-hero>img {top:12px;right:0;bottom:auto;width:44%;height:clamp(110px,30vw,170px);object-position:center}
+  .sky-title {min-height:clamp(110px,30vw,170px);display:flex;align-items:center}
+  .sky-intro .v-hero h1 {font-size:clamp(min(28px,7.6vw),6.6vw,41px);max-width:55%;margin:0}
+  .sky-intro .v-hero p {margin-top:14px;font-size:15px}
+  .sky-intro .v-hero p,.sky-intro form {width:100%}
+  .sky-intro form {margin-top:20px}
+  .sky-intro section + section {margin-top:30px}
+  .sky-steps,.sky-extras,.sky-topics {grid-template-columns:1fr;gap:10px}
+  .sky-steps li {position:relative;padding-left:50px}
+  .sky-steps li div {position:absolute;top:18px;left:16px}
+  .sky-steps li span {display:none}
+  .sky-steps h3 {margin:0 0 5px;font-size:18px}
+  .sky-extras {margin-top:10px}
+}
+@media(max-width:520px) {
+  .sky-email {position:relative;padding:0 12px;min-height:50px;margin-bottom:68px;border-radius:11px}
+  .sky-email button {position:absolute;top:calc(100% + 11px);left:-1px;width:calc(100% + 2px)}
+  .sky-terms {justify-content:center}
+  .sky-access .header-right {gap:6px}
+  .sky-access .support-btn {font-size:0;gap:0;padding:8px}
+}

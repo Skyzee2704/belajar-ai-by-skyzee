@@ -482,17 +482,9 @@ async def _fetch_top_repos() -> dict[str, list[dict[str, Any]]]:
         "FROM repo_events WHERE event_type = 'click' GROUP BY repo_name "
         "ORDER BY clicks DESC, repo_name ASC LIMIT 10"
     )
-    week_query = (
-        "SELECT repo_name, "
-        "COUNT(*) AS clicks "
-        "FROM repo_events WHERE event_type = 'click' "
-        "AND created_at >= now() - interval '7 days' "
-        "GROUP BY repo_name "
-        "ORDER BY clicks DESC, repo_name ASC LIMIT 10"
-    )
     async with pool.acquire() as conn:
         all_rows = await conn.fetch(all_query)
-        week_rows = await conn.fetch(week_query)
+        week_rows = await bot_module.weekly_repo_clicks(conn)
     return {"all": [dict(r) for r in all_rows], "week": [dict(r) for r in week_rows]}
 
 
@@ -1380,7 +1372,7 @@ td.date{white-space:nowrap;color:var(--secondary);font-size:.86rem}
 
 
 _ADMIN_NAV_ITEMS = (
-    ("member", "User"),
+    ("member", "Pengguna"),
     ("broadcast", "Broadcast"),
     ("stats", "Statistik"),
 )
@@ -1391,9 +1383,9 @@ def _admin_header(active: str = "") -> str:
     return (
         '<header class="site"><div class="header-in">'
         '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="Logo Sky, Belajar AI" width="40" height="40">'
-        '<span><span class="logo-title">Belajar AI</span>'
-        '<small>@BelajarAI_SkyBOT</small></span></a>'
-        '<div class="spacer"></div><span class="pill accent">Panel Admin</span>'
+        '<span><span class="logo-title">Belajar <b>AI</b></span>'
+        '<small>oleh Skyzee</small></span></a>'
+        '<div class="spacer"></div><a class="admin-exit" href="/">← Kembali ke katalog</a>'
         '</div></header>'
     )
 
@@ -1401,11 +1393,17 @@ def _admin_header(active: str = "") -> str:
 def _admin_heading(active: str, title: str, lead: str, *, spa: bool = False) -> str:
     """Judul halaman admin + tab navigasi (mendukung #hash tanpa reload)."""
     links = []
+    icons = {
+        "member": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M16 3a4 4 0 0 1 0 8",
+        "broadcast": "M3 10v4a2 2 0 0 0 2 2h4l11 5V3L9 8H5a2 2 0 0 0-2 2 M9 8v8 M6 16l1 5h3l-1-5",
+        "stats": "M3 3v18h18 M8 16v-4 M13 16V6 M18 16V9",
+    }
     for page, label in _ADMIN_NAV_ITEMS:
         cls = "active" if page == active else ""
         href = f"#{page}" if spa else f"/admin/{page}"
         links.append(
-            f'<a class="{cls}" href="{href}" data-admin-tab="{page}">{label}</a>'
+            f'<a class="{cls}" href="{href}" data-admin-tab="{page}">'
+            f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{icons[page]}"/></svg>{label}</a>'
         )
     return (
         '<main class="app"><div class="admin-heading">'
@@ -1413,7 +1411,7 @@ def _admin_heading(active: str, title: str, lead: str, *, spa: bool = False) -> 
         f'<h1 id="admin-page-title">{title}</h1><p class="lead" id="admin-page-lead">{lead}</p></div>'
         '<nav class="admin-nav" aria-label="Admin"><div class="admin-tabs">'
         + "".join(links)
-        + '</div><a class="admin-exit" href="/">Kembali ke tampilan user</a></nav>'
+        + '</div><a class="admin-refresh" href="" onclick="location.reload();return false">↻ Perbarui data</a></nav>'
     )
 
 
@@ -1424,6 +1422,7 @@ def _admin_page(title: str, content: str) -> str:
         '<meta name="theme-color" content="#0e0d0b">'
         '<link rel="icon" type="image/png" href="' + _ADMIN_LOGO + '">'
         f'<title>{html.escape(title)}</title><style>{_ADMIN_STYLE}</style>'
+        '<link rel="stylesheet" href="/admin-v2.css">'
         '</head><body>' + content +
         '<footer class="site-footer">Belajar AI · @BelajarAI_SkyBOT</footer></body></html>'
     )
@@ -1455,8 +1454,8 @@ def _admin_login_html(current_email: str | None = None) -> str:
         "Admin | Belajar AI",
         '<main class="login-wrap"><div class="login-inner">'
         '<a class="logo" href="/"><img src="' + _ADMIN_LOGO + '" alt="Logo Sky, Belajar AI" width="52" height="52">'
-        '<span><span class="logo-title">Belajar AI</span>'
-        '<small>@BelajarAI_SkyBOT</small></span></a>'
+        '<span><span class="logo-title">Belajar <b>AI</b></span>'
+        '<small>oleh Skyzee</small></span></a>'
         '<p class="eyebrow">Panel Admin</p>'
         '<h1>Akses <em>admin</em>.</h1>'
         '<p class="lead">Kelola akses belajar dari satu tempat.</p>'
@@ -1571,7 +1570,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
             )
         )
     if not rows:
-        rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
+        rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
             return (f'<a class="{cls}" href="/admin/member?page={n}#member">'
@@ -1602,20 +1601,20 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
     summary = (
         '<div class="admin-summary">'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["total"]) + '</b>'
-        '<span>Total User</span></div>'
+        '<span>Total pengguna</span></div>'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["telegram"]) + '</b>'
         '<span>Dari Telegram</span></div>'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["web"]) + '</b>'
-        '<span>Dari Web Email</span></div>'
+        '<span>Dari web</span></div>'
         '<div class="admin-stat hot"><b>' + _fmt_num(active_count) + '</b>'
-        '<span>Akses Aktif</span></div></div>'
+        '<span>Akses aktif</span></div></div>'
     )
     return _admin_page(
         "Admin | Daftar User",
         _admin_header("member")
         + _admin_heading(
             "member",
-            "Daftar User",
+            "Daftar pengguna",
             "User Telegram dari bot dan user web email yang pernah berhasil "
             "jawab kuis, dalam satu daftar. Sumbernya ditandai di tiap baris.",
         )
@@ -1869,16 +1868,16 @@ update();
 """
 
 
-def _admin_broadcast_html(user_count: int) -> str:
+def _admin_broadcast_html(user_count: int, *, preview: bool = False) -> str:
     """Seksi compose broadcast di halaman /admin/broadcast: form multipart
     + toolbar format HTML resmi Telegram + preview live + modal konfirmasi
     web & progress bar batch anti-timeout.
     """
     return (
         '<section class="card" aria-labelledby="broadcast-title">'
-        '<h2 id="broadcast-title">Kirim Pesan ke Semua User</h2>'
+        '<h2 id="broadcast-title">Tulis pesan</h2>'
         '<p class="muted">Kirim satu pesan ke <b>' + f"{user_count:,}".replace(",", ".") + ' user</b> '
-        'Telegram. Pengiriman berjalan otomatis per batch agar tidak pernah timeout.</p>'
+        'Telegram. Pengiriman dilakukan bertahap. Untuk web, pesan hanya dicatat.</p>'
         '<form id="bcast-form" method="post" enctype="multipart/form-data" '
         'data-user-count="' + str(user_count) + '">'
         '<label for="bcast-target">Kirim ke</label>'
@@ -1925,8 +1924,9 @@ def _admin_broadcast_html(user_count: int) -> str:
         '(maks 1024 karakter). Kalau file dan URL sama-sama diisi, file yang dipakai. '
         'Ukuran file maksimal 4 MB.</p>'
         '<div id="bcast-inline-err" class="bcast-inline-err" role="alert"></div>'
-        '<button type="submit" class="bcast-submit">Kirim ke Semua User</button>'
-        '</form>'
+        + ('<button type="button" class="bcast-submit" disabled>Pengiriman nonaktif di demo</button>'
+           if preview else '<button type="submit" class="bcast-submit">Tinjau dan kirim</button>')
+        + '</form>'
         '<div id="bcast-confirm-bg" class="bcast-modal-bg" role="dialog" aria-modal="true" aria-labelledby="bcast-confirm-title">'
         '<div class="bcast-modal">'
         '<h3 id="bcast-confirm-title">Konfirmasi Kirim Broadcast</h3>'
@@ -2075,8 +2075,8 @@ def _admin_stats_block_html(
         '</div></div>'
         + src_panel
         + '<div class="rank-cols">'
+        + _admin_ranking_table(rows_week, "Terpopuler 7 Hari", col_label=col_label, label_key=label_key)
         + _admin_ranking_table(rows_all, "Sepanjang waktu", col_label=col_label, label_key=label_key)
-        + _admin_ranking_table(rows_week, "7 hari terakhir", col_label=col_label, label_key=label_key)
         + '</div></section>'
     )
 
@@ -2105,7 +2105,7 @@ def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
         '<span>Total 7 Hari</span></div></div>'
     )
     subtabs = (
-        '<div class="stats-subtabs" role="tablist" aria-label="Filter statistik">'
+        '<div class="stats-subtabs" role="group" aria-label="Filter statistik">'
         '<button type="button" class="active" data-stats-filter="all">Semua</button>'
         '<button type="button" data-stats-filter="repo">Repo</button>'
         '<button type="button" data-stats-filter="tutorial">Tutorial</button>'
@@ -2115,11 +2115,11 @@ def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
     repo_card = _admin_stats_block_html(
         "repo",
         "Repo Terpopuler",
-        "Repo yang paling sering diklik user. Hanya angka agregat per repo, tanpa riwayat klik per user.",
+        "Peringkat 7 hari ini juga tampil di katalog. Klik dihitung saat pengguna membuka tautan sumber.",
         "Repo",
         "repo_name",
         top,
-        extra_note="Metode v2 sejak 6 Des 2026: klik setelah filter bot/preview dan dedup 1 detik.",
+        extra_note="Klik berulang dalam 1 detik dihitung sekali.",
     )
     tut_card = _admin_stats_block_html(
         "tutorial",
@@ -2156,9 +2156,9 @@ def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
 _ADMIN_SPA_JS = r"""
 (function(){
 var META={
-  member:{title:"Daftar User",lead:"User Telegram dari bot dan user web email yang pernah berhasil jawab kuis, dalam satu daftar."},
-  broadcast:{title:"Broadcast",lead:"Kirim satu pesan ke semua user Telegram dengan pengiriman bertahap anti-timeout."},
-  stats:{title:"Statistik",lead:"Ringkasan klik agregat untuk Repo (Top 10), Tutorial, dan Marketplace AI."}
+  member:{title:"Daftar pengguna",lead:"Pantau akun Telegram dan web yang pernah membuka akses katalog."},
+  broadcast:{title:"Broadcast",lead:"Siapkan pengumuman dan periksa tampilannya sebelum mengirim."},
+  stats:{title:"Statistik",lead:"Bandingkan klik sumber, tutorial, dan marketplace dari web, Mini App, dan bot."}
 };
 var hTitle=document.getElementById("admin-page-title");
 var hLead=document.getElementById("admin-page-lead");
@@ -2167,7 +2167,10 @@ var panels=document.querySelectorAll("[data-panel]");
 function activate(name,updateHash){
   if(!META[name])name="member";
   for(var i=0;i<tabs.length;i++){
-    tabs[i].classList.toggle("active",tabs[i].getAttribute("data-admin-tab")===name);
+    var selected=tabs[i].getAttribute("data-admin-tab")===name;
+    tabs[i].classList.toggle("active",selected);
+    if(selected)tabs[i].setAttribute("aria-current","page");
+    else tabs[i].removeAttribute("aria-current");
   }
   for(var j=0;j<panels.length;j++){
     panels[j].classList.toggle("active",panels[j].getAttribute("data-panel")===name);
@@ -2191,14 +2194,18 @@ window.addEventListener("hashchange",function(){
   if(META[h])activate(h,false);
 });
 var initHash=(window.location.hash||"").replace(/^#/,"");
-if(META[initHash])activate(initHash,false);
+activate(META[initHash]?initHash:document.querySelector("[data-admin-tab].active").dataset.adminTab,false);
 
 var sBtns=document.querySelectorAll("[data-stats-filter]");
 var sBlocks=document.querySelectorAll("[data-stats-kind]");
 for(var k=0;k<sBtns.length;k++){
+  sBtns[k].setAttribute("aria-pressed",sBtns[k].classList.contains("active"));
   sBtns[k].addEventListener("click",function(){
     var f=this.getAttribute("data-stats-filter");
-    for(var a=0;a<sBtns.length;a++)sBtns[a].classList.toggle("active",sBtns[a]===this);
+    for(var a=0;a<sBtns.length;a++){
+      sBtns[a].classList.toggle("active",sBtns[a]===this);
+      sBtns[a].setAttribute("aria-pressed",sBtns[a]===this);
+    }
     for(var b=0;b<sBlocks.length;b++){
       var kind=sBlocks[b].getAttribute("data-stats-kind");
       sBlocks[b].classList.toggle("hidden",f!=="all"&&kind!==f);
@@ -2254,7 +2261,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
             )
         )
     if not rows:
-        rows.append('<tr><td colspan="5" class="empty-state">Belum ada user.</td></tr>')
+        rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
             return f'<a class="{cls}" href="/admin/member?page={n}#member">{label}</a>'
@@ -2285,13 +2292,13 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
     summary = (
         '<div class="admin-summary">'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["total"]) + '</b>'
-        '<span>Total User</span></div>'
+        '<span>Total pengguna</span></div>'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["telegram"]) + '</b>'
         '<span>Dari Telegram</span></div>'
         '<div class="admin-stat"><b>' + _fmt_num(summary_counts["web"]) + '</b>'
-        '<span>Dari Web Email</span></div>'
+        '<span>Dari web</span></div>'
         '<div class="admin-stat hot"><b>' + _fmt_num(active_count) + '</b>'
-        '<span>Akses Aktif</span></div></div>'
+        '<span>Akses aktif</span></div></div>'
     )
     return (
         summary
@@ -2312,22 +2319,23 @@ def _admin_spa_html(
     stats: dict[str, Any] | None,
     initial_tab: str = "member",
     page: int = 1,
+    *, preview: bool = False,
 ) -> str:
     """Satu halaman admin terpadu (#member, #broadcast, #stats) tanpa reload pindah tab."""
     if initial_tab not in ("member", "broadcast", "stats"):
         initial_tab = "member"
     headings = {
         "member": (
-            "Daftar User",
-            "User Telegram dari bot dan user web email yang pernah berhasil jawab kuis, dalam satu daftar.",
+            "Daftar pengguna",
+            "Pantau akun Telegram dan web yang pernah membuka akses katalog.",
         ),
         "broadcast": (
             "Broadcast",
-            "Kirim satu pesan ke semua user Telegram dengan pengiriman bertahap anti-timeout.",
+            "Siapkan pengumuman dan periksa tampilannya sebelum mengirim.",
         ),
         "stats": (
             "Statistik",
-            "Ringkasan klik agregat untuk Repo (Top 10), Tutorial, dan Marketplace AI.",
+            "Bandingkan klik sumber, tutorial, dan marketplace dari web, Mini App, dan bot.",
         ),
     }
     title, lead = headings[initial_tab]
@@ -2344,15 +2352,17 @@ def _admin_spa_html(
     return _admin_page(
         f"Admin | {title}",
         _admin_header(initial_tab)
+        + ('<div class="admin-demo">Demo lokal · Hanya klik di perangkat ini. Pengiriman pesan nonaktif.</div>' if preview else '')
         + _admin_heading(initial_tab, title, lead, spa=True)
         + f'<div id="panel-member" class="admin-panel{" active" if initial_tab == "member" else ""}" data-panel="member">'
         + _admin_member_panel_html(users, page=page)
         + '</div>'
         + f'<div id="panel-broadcast" class="admin-panel{" active" if initial_tab == "broadcast" else ""}" data-panel="broadcast">'
-        + _admin_broadcast_html(tg_count)
+        + _admin_broadcast_html(tg_count, preview=preview)
         + '</div>'
         + f'<div id="panel-stats" class="admin-panel{" active" if initial_tab == "stats" else ""}" data-panel="stats">'
-        + _admin_top_repos_html(top_bundle)
+        + (_admin_top_repos_html(top_bundle) if stats is not None else
+           '<p role="alert" class="err">Statistik belum bisa dimuat. Coba perbarui data.</p>')
         + '</div>'
         + '<script>' + _ADMIN_SPA_JS + '</script></main>',
     )
@@ -2590,7 +2600,8 @@ def _is_public_stats_request(path: str, params: dict[str, list[str]]) -> bool:
 
 def _catalog_public_stats() -> dict[str, int]:
     """Ringkasan katalog publik langsung dari app/lib/data.json (identik dengan app/page.js)."""
-    categories = bot_module.APP_DATA.get("categories") or []
+    data = bot_module.catalog_data()
+    categories = data.get("categories") or []
     total_repos = 0
     attributed_skills = 0
     for cat in categories:
@@ -2604,8 +2615,8 @@ def _catalog_public_stats() -> dict[str, int]:
                 attributed_skills += int(raw_skills or 0)
             except (TypeError, ValueError):
                 pass
-    tutorials = bot_module.APP_DATA.get("tutorials") or []
-    marketplaces = bot_module.APP_DATA.get("marketplaces") or []
+    tutorials = data.get("tutorials") or []
+    marketplaces = data.get("marketplaces") or []
     return {
         "repos": total_repos,
         "skills_and_tools": attributed_skills + total_repos,
@@ -3654,6 +3665,17 @@ class handler(BaseHTTPRequestHandler):
         get_params = parse_qs(split.query, keep_blank_values=True)
         if _is_public_stats_request(path, get_params):
             self._handle_public_stats()
+            return
+        if path == "/api/popular" or (
+            path == "/api/index.py" and get_params.get("public_api") == ["popular"]
+        ):
+            try:
+                rows = _run(bot_module.fetch_weekly_ranking())
+            except Exception:
+                bot_module.logger.exception("Gagal mengambil peringkat 7 hari")
+                self._send_json(503, {"ok": False}, {"Cache-Control": "no-store"})
+                return
+            self._send_json(200, {"ok": True, "top_week": rows}, {"Cache-Control": "no-store"})
             return
         if _is_stars_request(path, get_params):
             self._handle_stars()

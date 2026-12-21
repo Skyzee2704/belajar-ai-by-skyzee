@@ -1,0 +1,34 @@
+.sim {background:radial-gradient(ellipse at 74% 24%,#172636,transparent 53%),#101010;min-height:100dvh;padding:5vh 20px;display:grid;place-items:center}
+.sim-wrap {width:min(100%,940px);display:grid;grid-template-columns:1fr minmax(410px,480px);gap:9%;align-items:start}
+.sim aside {position:sticky;top:12vh}
+.sim aside>a {display:flex;align-items:center;gap:9px;color:#ccc;margin-bottom:60px}
+.sim aside small {font:500 12px var(--mono);color:var(--orange-soft);letter-spacing:.08em}
+.sim h1 {font:490 clamp(38px,4vw,57px)/1.13 var(--serif);margin:10px 0 18px}
+.sim aside p {color:#b8b7b5;margin:15px 0}
+.sim-examples {display:flex;flex-wrap:wrap;gap:6px;margin:25px 0}
+.sim-examples button {padding:10px 14px;background:#292826;color:#ffad65;border-radius:12px;font:14px var(--mono)}
+.sim-chat {border-radius:24px;overflow:clip;background-color:#0e1823;background-image:radial-gradient(#35485b80 .8px, transparent 1px);background-size:16px 16px;border:1px solid #314354;box-shadow:0 18px 55px #0006;color:#f5f8ff;font-size:16px;min-width:0}
+.sim header,.sim form {display:flex;align-items:center;gap:13px;background:#1d2d3d;padding:16px 18px;font-weight:650;line-height:1.3}
+.sim header img {border-radius:50%}
+.sim header small {display:block;color:#9db3c8;font-weight:450;margin-top:2px}
+.sim header button,.sim form button {margin-left:auto;color:#76c4ff;display:grid;place-items:center;min-width:32px}
+.sim-content {padding:16px;min-height:390px;overflow-wrap:anywhere}
+.sim-message {padding:16px;border-radius:17px 17px 17px 4px;background:#203345;white-space:pre-wrap;line-height:1.42}
+.sim-message code,.sim-message a {color:#82caff}
+.sim-message pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;overflow:auto;padding:12px;background:#162533;font-size:13px}
+.sim-row {display:flex;gap:5px;margin-top:5px}
+.sim-row>* {flex:1;min-width:0;text-align:center;padding:10px 3px;border-radius:9px;background:#2b4056;font-size:15px;font-weight:570;line-height:1.5;color:white}
+.sim-row>*:hover,.sim-examples button:hover {background:#395a76}
+.sim form {position:sticky;bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.sim form input {min-width:0;flex:1;background:transparent;border:0;color:white;padding:4px;font:400 16px var(--sans)}
+.sim form input::placeholder {color:#adbed0}
+.sim button:disabled {opacity:.6}
+@media(max-width:790px){
+  .sim {padding:12px;display:block}
+  .sim-wrap {display:block;max-width:510px;margin:auto}
+  .sim aside {position:static;display:flex;justify-content:space-between;align-items:center;padding:8px 2px 16px}
+  .sim aside p,.sim aside h1,.sim-examples {display:none}
+  .sim aside>a,.sim aside small {font-size:12px;margin:0}
+  .sim-content {padding:10px}
+  .sim-row>* {font-size:14px}
+}

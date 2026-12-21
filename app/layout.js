@@ -1,3 +1,4 @@
+import { localPreview } from './lib/preview';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/fraunces/wght-italic.css';
 import '@fontsource-variable/instrument-sans';
@@ -6,7 +7,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
 import Providers from './providers';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://sky-belajar-ai-bot.vercel.app';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.belajar-ai.tech';
 const OG_TITLE = 'Belajar AI oleh Skyzee | Skill AI, Repo, Tutorial & Marketplace AI';
 const OG_DESCRIPTION =
   'Bangun lebih cepat dengan skill AI pilihan. Katalog repo AI, tutorial praktis, dan direktori Marketplace AI gratis dari Skyzee.';
@@ -46,7 +47,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
-        <script src="https://telegram.org/js/telegram-web-app.js" />
+        {!localPreview && <script src="https://telegram.org/js/telegram-web-app.js" />}
       </head>
       <body>
         <Providers>{children}</Providers>

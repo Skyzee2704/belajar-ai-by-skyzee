@@ -1,0 +1,8 @@
+# Development-only simulator and test fixtures
+app/bot-preview/
+preview.py
+preview_stats.py
+Buka-V2.cmd
+test_*.py
+catalog.test.mjs
+*.db

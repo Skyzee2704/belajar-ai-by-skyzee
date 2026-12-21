@@ -1,7 +1,6 @@
 """Telegram Bot untuk Skill AI & Repo GitHub Bermanfaat.
 
-Bot ini menyediakan akses ke katalog 77 repo GitHub (9 kategori, link +
-deskripsi saja) dengan mekanisme gating kuis affiliate Shopee.
+Bot ini menyediakan akses ke katalog bersama web dan Mini App melalui kuis Shopee.
 
 GATING SHOPEE:
 Server memverifikasi HMAC link redirect dan mencatat klik di `shopee_clicks`.
@@ -34,11 +33,13 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 import asyncpg
+from catalog_bot import Catalog, button
 from dotenv import load_dotenv
 from telegram import (
     BotCommand,
@@ -94,12 +95,48 @@ CATALOG_TITLE = "Skill AI & Repo GitHub Bermanfaat"
 # Single Source of Truth untuk semua versi (Bot Telegram, Mini App, Web App, API):
 # semua kategori, repo, tutorial, dan Marketplace AI dibaca otomatis dari app/lib/data.json.
 APP_DATA_PATH = BASE_DIR / "app" / "lib" / "data.json"
-APP_DATA: dict[str, Any] = json.loads(APP_DATA_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _read_catalog(path: Path, modified_ns: int, size: int) -> dict[str, Any]:
+    # File metadata is part of the cache key. Never write computed counts back to disk.
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for category in data.get("categories", []):
+        for repo in category.get("repos", category.get("repositories")) or []:
+            if not isinstance(repo.get("extra_skills"), list) or not repo["extra_skills"]:
+                continue
+            legacy = repo.get("skills_from_this_repo") or {}
+            examples = repo.get("examples", legacy.get("examples")) or []
+            # Examples may be a partial sample of an existing bundle.
+            seen = {name.strip().casefold() for name in examples}
+            additions = []
+            for name in repo["extra_skills"]:
+                if not isinstance(name, str):
+                    continue
+                name = name.strip()
+                if name and name.casefold() not in seen:
+                    additions.append(name)
+                    seen.add(name.casefold())
+            try:
+                base = int(repo.get("skills", legacy.get("count")) or 0)
+            except (ValueError, TypeError):
+                base = 0
+            repo["skills"] = base + len(additions)
+            repo["examples"] = [*examples, *additions]
+    return data
+
+
+def catalog_data() -> dict[str, Any]:
+    info = APP_DATA_PATH.stat()
+    return _read_catalog(APP_DATA_PATH, info.st_mtime_ns, info.st_size)
+
+
+APP_DATA = catalog_data()
 REPOS_CATALOG = APP_DATA
 BOT_COMMANDS = [
     BotCommand("start", "Mulai bot & buka menu utama"),
-    BotCommand("kategori", "Lihat kategori repo"),
-    BotCommand("skill", "Cari repo (contoh: /skill penthera)"),
+    BotCommand("kategori", "Jelajahi kategori"),
+    BotCommand("skill", "Cari di katalog, misalnya /skill Excel"),
     BotCommand("status", "Cek status akses & sisa waktu"),
 ]
 
@@ -193,6 +230,7 @@ def _build_repo_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]
     for cat in REPOS_CATALOG.get("categories", []):
         cat_name = str(cat.get("name") or "").strip()
         cat_id = _category_slug(cat_name)
+        cat_name = _pick_lang(cat.get("label")) or cat_name
         repos: list[dict[str, Any]] = []
         raw_repos = cat.get("repos") if "repos" in cat else cat.get("repositories", [])
         for r in raw_repos or []:
@@ -433,6 +471,10 @@ async def init_db_pg() -> None:
     async with pool.acquire() as conn:
         await conn.execute(
             """
+CREATE TABLE IF NOT EXISTS bot_library (
+                user_id BIGINT PRIMARY KEY,
+                preferences JSONB NOT NULL DEFAULT '{}'::jsonb
+            );
 CREATE TABLE IF NOT EXISTS users (
                 user_id BIGINT PRIMARY KEY,
                 username TEXT,
@@ -945,6 +987,24 @@ async def record_content_event(
                 source if source in ("bot", "miniapp", "web") else None,
             )
     return True
+
+
+async def weekly_repo_clicks(conn) -> list[dict[str, Any]]:
+    """Satu peringkat klik sumber untuk admin, app, dan bot."""
+    rows = await conn.fetch(
+        "SELECT repo_name, COUNT(*) AS clicks FROM repo_events "
+        "WHERE event_type = 'click' AND created_at >= now() - interval '7 days' "
+        "AND created_at <= now() AND repo_name = ANY($1::text[]) "
+        "GROUP BY repo_name ORDER BY clicks DESC, repo_name ASC LIMIT 10",
+        [item["name"] for item in REPO_INDEX],
+    )
+    return [{"repo_name": row["repo_name"], "clicks": int(row["clicks"])} for row in rows]
+
+
+async def fetch_weekly_ranking():
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        return await weekly_repo_clicks(conn)
 
 
 async def record_repo_event(
@@ -1804,7 +1864,7 @@ def build_quiz_text(
             header
             + telegram_line
             + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link</b> di bawah ini — "
-            "link Shopee akan terbuka. Setelah itu kembali ke sini dan ketuk "
+            "link Shopee akan terbuka. Ingat <b>nama brand produk</b>, lalu kembali ke sini dan ketuk "
             "tombol ✅ <b>Sudah Join Channel &amp; Buka Link</b>, baru soal "
             "kuisnya bisa dijawab."
         )
@@ -1954,36 +2014,28 @@ def build_main_menu_text(
     else:
         remaining_line = ""
     return (
-        f"📚 <b>Menu Utama | {html.escape(CATALOG_TITLE)}</b>\n"
+        "📚 <b>Belajar AI oleh Skyzee</b>\n"
+        f"{len(REPO_INDEX)} resource · {len(TUTORIALS)} tutorial · {len(SKILL_MARKETPLACES)} marketplace\n\n"
         f"{remaining_line}"
-        "Pilih menu atau perintah yang ingin kamu gunakan:\n"
-        f"• 📂 <b>Kategori</b> (tombol / <code>/kategori</code>): Lihat {len(REPO_CATEGORIES)} kategori repo\n"
-        "• 🔎 <b>Cari Repo</b> (tombol di bawah): Cari repo berdasarkan kata kunci\n"
-        "• 📚 <b>Tutorial</b>: Tutorial langkah demi langkah langsung di bot\n"
-        "• 💸 <b>Marketplace AI</b>: 7+ tempat jualan skill, prompt, workflow &amp; produk AI\n"
-        "• 📱 <b>Buka Mini App</b>: Katalog versi web, langsung di Telegram\n"
-        "• /skill &lt;kata kunci&gt;: Cari repo (contoh: <code>/skill penthera</code>)\n"
-        "• /status: Cek status unlock &amp; sisa waktu"
+        "Mau cari apa hari ini?\nKetik <code>/skill Excel</code> atau pilih menu di bawah."
     )
 
 
 def build_main_menu_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton("📂 Kategori", callback_data="menu:kategori"),
-                InlineKeyboardButton("🔎 Cari Repo", callback_data="menu:cari"),
-            ],
-            [
-                InlineKeyboardButton("📚 Tutorial", callback_data="menu:tutorial"),
-                InlineKeyboardButton("💸 Marketplace AI", callback_data="menu:jual"),
-            ],
-            [
-                InlineKeyboardButton("⏱️ Status Akses", callback_data="menu:status"),
-            ],
-            [build_mini_app_button()],
-        ]
-    )
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🔎 Cari", callback_data="menu:cari"), button("🧭 Jelajahi", "categories")],
+        [button("📚 Tutorial", "tutorial"), button("🛍 Marketplace", "market")],
+        [button("💬 Prompt AI", "prompts"), button("♥ Favorit", "saved")],
+        [button("✨ Terbaru", "new"), button("🔥 Terpopuler 7 Hari", "popular")],
+        [button("🎲 Acak", "random"), InlineKeyboardButton("⏱ Status akses", callback_data="menu:status")],
+        [build_mini_app_button()],
+    ])
+
+
+SEARCH_PROMPT = (
+    "🔎 <b>Cari di katalog</b>\n\nKetik nama repo, tutorial, marketplace, atau tugas yang ingin kamu selesaikan."
+    "\n\nCoba <code>Excel</code>, <code>potong video podcast</code>, atau <code>hapus baris duplikat</code>."
+)
 
 
 def build_marketplace_menu() -> tuple[str, InlineKeyboardMarkup]:
@@ -2164,6 +2216,57 @@ def build_tutorial_detail(tut_id: str) -> tuple[str, InlineKeyboardMarkup]:
         [[InlineKeyboardButton("⬅️ Back", callback_data="menu:tutorial")]]
     )
     return text, keyboard
+
+
+CATALOG = Catalog(APP_DATA, _telegram_html, skill_redirect_url, marketplace_redirect_url)
+
+
+async def catalog_screen(user_id: int, route: str, search: str | None = None):
+    if route.split(":")[0] == "popular":
+        try:
+            ranking = await fetch_weekly_ranking()
+        except Exception:
+            logger.exception("Gagal memuat klik 7 hari")
+            ranking = None
+        return CATALOG.render(route, {"weekly": ranking})
+    if route == "random":
+        route = f"open:{random.choice(list(CATALOG.items))}:random"
+    # Gunakan transaksi per pengguna supaya tap bersamaan tidak menimpa favorit.
+    if search is None and route.split(":")[0] not in {
+        "open", "save", "remove", "results", "saved"
+    }:
+        return CATALOG.render(route, {})
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute(
+            "INSERT INTO bot_library(user_id) VALUES($1) ON CONFLICT DO NOTHING", user_id
+        )
+        raw = await conn.fetchval(
+            "SELECT preferences::text FROM bot_library WHERE user_id=$1 FOR UPDATE", user_id
+        )
+        original = json.loads(raw)
+        state = {key: original[key] for key in ("saved", "results") if key in original}
+        text, keyboard = CATALOG.render(route, state, search)
+        if state != original:
+            await conn.execute(
+                "UPDATE bot_library SET preferences=$2::jsonb WHERE user_id=$1",
+                user_id, json.dumps(state),
+            )
+    if route.startswith("open:"):
+        item = CATALOG.items.get(route.split(":")[1], {})
+        if item.get("type") == "Tutorial":
+            await track_tutorial(user_id, item["id"])
+    return text, keyboard
+
+
+async def track_tutorial(user_id, tut_id):
+    try:
+        fp = hashlib.sha256(f"tg:{user_id}:{tut_id}".encode("utf-8")).hexdigest()
+        await record_content_event(
+            "tutorial", tut_id, user_id=user_id, method="v2", fingerprint=fp, source="bot",
+        )
+    except Exception:
+        logger.exception("Gagal mencatat klik tutorial %s", tut_id)
 
 
 async def _safe_edit_message_text(query, text: str, **kwargs) -> bool:
@@ -2680,7 +2783,7 @@ async def cmd_kategori(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if context.user_data is not None:
         context.user_data.pop("awaiting_search", None)
 
-    text, keyboard = build_categories_menu()
+    text, keyboard = CATALOG.categories()
     await message.reply_text(
         text,
         parse_mode=ParseMode.HTML,
@@ -2778,14 +2881,7 @@ async def cb_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     tut_id = query.data.split(":", 1)[1].strip()
     if tut_id in TUTORIALS_BY_ID:
-        try:
-            fp = hashlib.sha256(f"tg:{user.id}:{tut_id}".encode("utf-8")).hexdigest()
-            await record_content_event(
-                "tutorial", tut_id, user_id=user.id, method="v2",
-                fingerprint=fp, source="bot",
-            )
-        except Exception:  # noqa: BLE001 - analitik tidak boleh menghalangi tutorial
-            logger.exception("Gagal mencatat klik tutorial %s", tut_id)
+        await track_tutorial(user.id, tut_id)
     text, keyboard = build_tutorial_detail(tut_id)
     await _safe_edit_message_text(
         query,
@@ -2858,88 +2954,24 @@ async def msg_search_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await _edit_prompt(prompt_text, keyboard=prompt_kb)
         return
 
-    skills, is_fallback = await load_skill_index()
-    matches = search_skills(skills, query_text)
-    text = build_search_results_text(query_text, matches, is_fallback=is_fallback)
-    await _edit_prompt(text, keyboard=build_search_results_keyboard())
+    text, keyboard = await catalog_screen(user.id, "results", query_text)
+    await _edit_prompt(text, keyboard=keyboard)
 
 
 async def cmd_skill(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handler /skill <kata kunci>: cari repo di katalog, tampilkan detail + link GitHub.
-
-    - Tanpa argumen -> tampilkan format pemakaian.
-    - Cocok persis 1 nama repo -> kartu detail repo (author, kategori, lisensi,
-      stars, deskripsi, jumlah skill Sky yang berasal dari repo itu + link).
-    - Beberapa cocok -> daftar hasil pencarian sebagai link GitHub.
-    - Tidak ada yang cocok -> pesan tidak ditemukan + saran cek Kategori.
-    """
+    """Pencarian lintas katalog melalui /skill."""
     if not await ensure_unlocked(update, context):
         return
-    message = update.effective_message
-    if not message:
-        return
-
-    query_text = " ".join(context.args).strip() if context.args else ""
-    if not query_text:
-        await message.reply_text(
-            "🔎 Format: <code>/skill &lt;kata kunci&gt;</code>\n"
-            "Contoh: <code>/skill penthera</code> atau <code>/skill bounty</code>",
-            parse_mode=ParseMode.HTML,
-        )
-        return
-
-    repos, _ = await load_skill_index()
-    matches = search_skills(repos, query_text)
-
-    if not matches:
-        await message.reply_text(
-            f"❌ Tidak ditemukan repo dengan kata kunci <code>{html.escape(query_text)}</code>.\n\n"
-            "Coba kata kunci lain, atau lihat daftar kategori lewat tombol <b>Kategori</b> di menu utama.",
-            parse_mode=ParseMode.HTML,
-        )
-        return
-
-    needle = query_text.lower()
-    exact = [
-        item
-        for item in matches
-        if item["name"].lower() == needle or item.get("repo", "").lower() == needle
-    ]
-    if len(exact) == 1:
-        item = exact[0]
-        lines = [
-            f"📦 <b>{html.escape(item['name'])}</b>",
-            f"Kategori: {html.escape(item.get('category_name') or item.get('category') or '-')}"
-            + (f" | Author: @{html.escape(item['author'])}" if item.get("author") else ""),
-        ]
-        meta = []
-        if item.get("license"):
-            meta.append(f"Lisensi: {html.escape(item['license'])}")
-        if item.get("stars") is not None:
-            meta.append(f"⭐ {item['stars']:,}".replace(",", "."))
-        if meta:
-            lines.append(" | ".join(meta))
-        if item.get("description"):
-            lines.append(f"\n{html.escape(item['description'])}")
-        if item.get("skills_count"):
-            examples = ", ".join(f"<code>{html.escape(e)}</code>" for e in (item.get("skill_examples") or []))
-            attr = f"\nSkill Sky dari repo ini: <b>{item['skills_count']}</b>"
-            if examples:
-                attr += f" (contoh: {examples})"
-            lines.append(attr)
-        lines.append(
-            f"\n<a href=\"{html.escape(skill_redirect_url(item['name']))}\">"
-            f"{_link_label(item['url'])}</a>"
-        )
-        text = "\n".join(lines)
-        await message.reply_text(
-            text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
-        )
-        return
-
-    text = build_search_results_text(query_text, matches)
-    await message.reply_text(
-        text, parse_mode=ParseMode.HTML, disable_web_page_preview=True
+    query = " ".join(context.args or []).strip()
+    if context.user_data is not None:
+        context.user_data.pop("awaiting_search", None)
+    if query:
+        text, keyboard = await catalog_screen(update.effective_user.id, "results", query)
+    else:
+        text = "🔎 Ketik <code>/skill Excel</code> atau gunakan tombol Cari."
+        keyboard = build_main_menu_keyboard()
+    await update.effective_message.reply_text(
+        text, parse_mode=ParseMode.HTML, reply_markup=keyboard, disable_web_page_preview=True
     )
 
 
@@ -3049,7 +3081,15 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         )
         return
 
-    if action == "main":
+    if query.data.startswith("v2:"):
+        if context.user_data is not None:
+            context.user_data.pop("awaiting_search", None)
+        text, keyboard = await catalog_screen(user.id, action)
+        await _safe_edit_message_text(
+            query, text, parse_mode=ParseMode.HTML, reply_markup=keyboard,
+            disable_web_page_preview=True,
+        )
+    elif action == "main":
         if context.user_data is not None:
             context.user_data.pop("awaiting_search", None)
             context.user_data.pop("search_prompt_message_id", None)
@@ -3107,8 +3147,7 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 )
         await _safe_edit_message_text(
             query,
-            "🔎 Ketik kata kunci skill yang ingin kamu cari "
-            "(contoh: <code>bounty</code>, <code>blender</code>, atau <code>audit</code>):",
+            SEARCH_PROMPT,
             parse_mode=ParseMode.HTML,
             reply_markup=build_search_prompt_keyboard(),
         )
@@ -3203,7 +3242,7 @@ def build_application() -> Application:
     application.add_handler(CallbackQueryHandler(cb_telegram_check, pattern=r"^tg:check$"))
     application.add_handler(CallbackQueryHandler(cb_quiz_open, pattern=r"^quiz:open$"))
     application.add_handler(CallbackQueryHandler(cb_quiz_answer, pattern=r"^quiz:"))
-    application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^menu:"))
+    application.add_handler(CallbackQueryHandler(cb_menu_router, pattern=r"^(?:menu|v2):"))
     application.add_handler(CallbackQueryHandler(cb_category_skills, pattern=r"^cat:"))
     application.add_handler(CallbackQueryHandler(cb_tutorial, pattern=r"^tut:"))
 

@@ -2,3 +2,4 @@ python-telegram-bot==21.11.1
 asyncpg==0.30.0
 python-dotenv==1.2.4
 PyJWT[crypto]==2.10.1
+tzdata==2026.6; sys_platform == "win32"

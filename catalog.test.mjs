@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {buildPrompt} from './app/lib/prompts.mjs';
+import data from './app/lib/data.json' with {type:'json'};
+import {catalogPage, indexCatalog, search, sortItems, popularRepos} from './app/lib/catalog.mjs';
+
+const {resources,all} = indexCatalog(data);
+const stars = item=>item.stars;
+test('ID katalog unik dan semua referensi valid',()=>{
+  assert.equal(new Set(all.map(x=>x.id)).size,all.length);
+  for (const x of all) assert.ok(x.id && x.type && x.desc.id && x.desc.en);
+  for (const x of resources) assert.ok(data.groups[x.group] && x.added);
+  for (const c of data.categories) {
+    assert.ok(c.label.id && c.label.en);
+    for (const term of [c.name, c.label.id, c.label.en]) {
+      const results = search(all, term, 'id');
+      assert.ok(c.repos.every(repo => results.some(x => x.id === repo.name)), term);
+    }
+  }
+});
+test('Pencarian meliputi tutorial, marketplace, dan istilah sehari-hari',()=>{
+  for (const [query,id] of Object.entries({Excel:'xlsx',PowerPoint:'pptx',CDP:'cdp-tanpa-mcp',
+    'bikin web':'frontend-design',Muse:'muse-account',n8n:'n8n-creators'})) {
+    assert.equal(search(all,query,'id')[0].id,id);
+  }
+  assert.deepEqual(search(all,'xxxx_no_hits_xxxx','id'),[]);
+});
+test('Setiap repo menjelaskan fungsi, situasi, dan dua contoh di kedua bahasa',()=>{
+  for (const lang of ['id','en']) {
+    for (const item of resources) {
+      const timeIntro = lang === 'id' ? /^(?:Saat|Ketika|Sewaktu|Begitu|Setelah|Sebelum|Selagi|Semasa|Tatkala|Pada saat) / : /^(?:When|While|Before|After|Once) /;
+      assert.match(item.whenToUse[lang], timeIntro, item.name);
+      const cases = item.useCases[lang];
+      assert.equal(cases.length,2,item.name);
+      const copy = [item.desc[lang], item.details[lang], item.whenToUse[lang], ...cases].map(s=>s.trim());
+      assert.ok(copy.every(Boolean),item.name);
+      assert.equal(new Set(copy).size,5,item.name);
+    }
+  }
+});
+
+test('Dokumentasi mengarah ke repo atau skill yang sesuai',()=>{
+  for (const item of resources) {
+    if (!item.url.startsWith('https://github.com/')) continue;
+    const url = item.url;
+    const expected = url.includes('/tree/') ? url.replace('/tree/', '/blob/') + '/SKILL.md' : url.split('/releases/')[0] + '#readme';
+    assert.equal(item.documentation, expected, item.name);
+  }
+});
+
+test('Skill tambahan bisa dicari tanpa mengubah daftar contoh lama',()=>{
+  const repo = {name:'demo', type:'Agent Skill', skills:17, examples:['slide'],
+    extra_skills:['Slide', ' edit-audio ', 'EDIT-AUDIO', '']};
+  const {resources} = indexCatalog({categories:[{name:'Media', repos:[repo]}], tutorials:[], marketplaces:[]});
+  assert.deepEqual(resources[0].examples, ['slide','edit-audio']);
+  assert.deepEqual(repo.examples, ['slide']);
+  assert.equal(search(resources,'edit audio','id')[0].name,'demo');
+});
+
+test('Tugas dan situasi bisa dicari tanpa mengetahui nama repo',()=>{
+  for (const [query, id] of Object.entries({
+    'mau cari cara hapus baris duplikat':'xlsx', 'ubah video panjang jadi pendek':'autoclip',
+    'buat surat penawaran':'docx', 'poster acara':'canvas-design', 'ambil tabel':'pdf',
+    'kalender konten':'social', 'edit video':'hyperframes', 'merge invoices':'pdf',
+    ffprobe:'FFmpeg', ScrollTrigger:'gsap-skills',
+    'sensor':'ola', 'lampu meja':'img2threejs', 'roda gigi':'anatomy', 'nomor pesanan':'xlsx',
+    'folder kerja terpisah':'using-git-worktrees', 'a long recording':'autoclip',
+  })) {
+    assert.equal(search(all,query,'id')[0]?.id,id,query);
+  }
+});
+
+test('Peringkat mengikuti top_week admin per resource tanpa fallback bintang',()=>{
+  const items = [{name:'a',stars:100},{name:'b',stars:0}];
+  const rows = [{repo_name:'b',clicks:7},{repo_name:'a',clicks:1},{repo_name:'lama',clicks:4}];
+  assert.deepEqual(popularRepos(items,rows).map(x=>[x.name,x.weeklyClicks]),[['b',7],['a',1]]);
+  assert.deepEqual(popularRepos(items,[]),[]);
+});
+test('Terbaru mengikuti tanggal entri',()=>{
+  const recent=sortItems(resources,'new','id',stars);
+  assert.ok(recent.every((x,i)=>!i||x.added<=recent[i-1].added));
+});
+
+test('Halaman katalog menampilkan paling banyak 12 entri tanpa duplikasi atau celah',()=>{
+  const {total}=catalogPage(all,1);
+  const pages=Array.from({length:total},(_,i)=>catalogPage(all,i+1).entries);
+  assert.ok(pages.every(entries=>entries.length>0 && entries.length<=12));
+  assert.deepEqual(pages.flat(),all);
+  assert.deepEqual(catalogPage(all,4).entries,all.slice(36,48));
+});
+test('Nomor halaman di luar jangkauan dan daftar pendek',()=>{
+  assert.equal(catalogPage(all,'invalid').current,1);
+  assert.equal(catalogPage(all,-1).current,1);
+  assert.equal(catalogPage(all.slice(0,13),9).current,2);
+  assert.equal(catalogPage(all.slice(0,12),1).total,1);
+  assert.deepEqual(catalogPage([],1).entries,[]);
+});
+
+test('Setiap tema menghasilkan satu prompt video utuh sesuai rasio, bahasa, dan durasi',()=>{
+  for (const group of data.promptGroups) {
+    assert.equal(new Set(group.themes.map(t=>t.slug)).size,group.themes.length);
+    for (const theme of group.themes) for (const lang of ['id','en']) {
+      const generate = (ratio,seconds)=>buildPrompt(group,theme,lang,ratio,seconds);
+      assert.ok(!theme.sample && !group.fields);
+      for (const ratio of ['16:9','9:16']) for (const n of [1,7,8,14,15,27,30,65,120]) {
+        const result = generate(ratio,n);
+        const voice = theme.voice && n>=8 ? theme.voice : group.sound;
+        assert.ok(result.includes(lang==='id'?n+' detik':n+'-second'));
+        assert.ok(result.includes(ratio) && !result.includes(ratio==='16:9'?'9:16':'16:9'));
+        assert.ok(result.includes(lang==='id'?'Semua detail produk harus 100% persis dengan gambar terlampir':'Every product detail must match the attached image 100%'));
+        if (theme.framing) assert.ok(result.includes(theme.framing[ratio][lang]));
+        assert.ok(result.includes(voice[lang]));
+        assert.ok(result.includes(theme.setting[lang]));
+        if (theme.voice && n>=8) assert.match(voice[lang],lang==='id'?/cek .*produk/i:/check .*product/i);
+        else assert.ok(result.includes(group.sound[lang]));
+        if (theme.slug === 'asmr') assert.ok(!result.includes(group.speech[lang]));
+        if (theme.slug !== 'unboxing') assert.doesNotMatch(result,/unbox|paket|parcel|pembungkus|wrapping/i);
+        if (theme.slug === 'try-on') {
+          assert.match(result,/sejak detik pertama.*sudah memakai.*sampai akhir|already wearing.*first frame.*throughout/i);
+        }
+        if (theme.slug === 'beauty') {
+          assert.match(result,/belum diaplikasikan.*baru setelah itu|before any product is applied.*only then/i);
+        }
+        assert.ok(result.includes(n<15 ? theme.short[lang] : theme.shots[2][lang]));
+        assert.doesNotMatch(result,/\{(seconds|product|demo)\}|undefined|NaN/);
+      }
+      for(const n of [0,-1,NaN,2.5]) assert.equal(generate('9:16',n),'');
+    }
+  }
+});

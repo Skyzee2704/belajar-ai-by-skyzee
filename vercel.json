@@ -31,6 +31,10 @@
       "destination": "/api/index.py?public_api=stats"
     },
     {
+      "source": "/api/popular",
+      "destination": "/api/index.py?public_api=popular"
+    },
+    {
       "source": "/api/stars",
       "destination": "/api/index.py?public_api=stars"
     },

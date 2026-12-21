@@ -1,0 +1,151 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, PackageOpen, Wrench, Sunrise, MessageCircleQuestion,
+  AudioLines, Columns2, Shirt, Sparkles, ShoppingBag, Clapperboard, RectangleVertical, RectangleHorizontal,
+} from 'lucide-react';
+import { buildPrompt } from './lib/prompts.mjs';
+
+const visuals = {
+  unboxing: [PackageOpen, '#ff9950'],
+  solusi: [Wrench, '#68d6b8'],
+  rutinitas: [Sunrise, '#ffca67'],
+  'tanya-jawab': [MessageCircleQuestion, '#af9afa'],
+  asmr: [AudioLines, '#ee91b6'],
+  perbandingan: [Columns2, '#80baff'],
+  'try-on': [Shirt, '#d7a5ff'],
+  beauty: [Sparkles, '#ffab9b'],
+};
+
+async function copyPrompt(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Some embedded browsers only support copying a selected form value.
+    const previous = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+    document.body.appendChild(field);
+    try {
+      field.focus({preventScroll:true});
+      field.select();
+      field.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      previous?.focus({preventScroll:true});
+    }
+  }
+}
+
+export default function PromptLibrary({groups, category, themeId, lang, go, back, notify}) {
+  const tr = (id, en) => lang === 'id' ? id : en;
+  const group = groups.find(g => g.slug === category);
+  if (!group) return <div className="ugc">
+    <button className="v-back" onClick={back}><ArrowLeft/>{tr('Kembali','Back')}</button>
+    <h1>{tr('Prompt AI','AI Prompts')}</h1>
+    <p>{tr('Pilih kategori untuk melihat tema prompt yang tersedia.', 'Choose a category to browse its prompts.')}</p>
+    <div className="ugc-categories">{groups.map(g=>
+      <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
+        <span className="v-icon">{g.slug==='review-produk' ? <ShoppingBag/> : <Clapperboard/>}</span>
+        <strong>{g.title[lang]}</strong>
+        <span className="ugc-count">{g.themes.length} {tr('tema','themes')}</span>
+        <span className="ugc-summary">{g.summary[lang]}</span>
+        <ArrowRight/>
+      </button>
+    )}</div>
+  </div>;
+  return <PromptGroup key={group.slug} {...{group, themeId, lang, go, back, notify, tr}}/>;
+}
+
+function PromptGroup({group, themeId, lang, go, back, notify, tr}) {
+  const theme = group.themes.find(t => t.slug === themeId);
+  const [duration, setDuration] = useState(String(group.duration));
+  const [ratio, setRatio] = useState(group.ratios[0].value);
+  const [copied, setCopied] = useState('');
+  const returnButton = <button className="v-back" onClick={back}>
+    <ArrowLeft/>{theme ? tr('Semua tema', 'All themes') : tr('Semua kategori','All categories')}
+  </button>;
+
+  if (!theme) return <div className="ugc">
+    {returnButton}
+    <h1>{group.title[lang]}</h1>
+    <p>{tr('Pilih tema, atur rasio dan durasi, lalu salin prompt ke AI pembuat video bersama foto produkmu.',
+      'Pick a theme, aspect ratio and duration. Paste the prompt into your video generator and attach your product photo.')}</p>
+    <div className="v-heading"><h2>{tr('Pilih tema','Choose a theme')}</h2>
+      <span>{group.themes.length} {tr('tema','themes')}</span></div>
+    <div className="v-grid">{group.themes.map(t=>{
+      const [Icon,color] = visuals[t.slug] || [Clapperboard,'#ff9950'];
+      return <button key={t.slug} className="ugc-tile v-card" style={{'--tint':color}}
+        onClick={()=>go({tab:'prompts',cat:group.slug,theme:t.slug})}>
+        <span className="v-icon"><Icon/></span>
+        <strong>{t.title[lang]}</strong>
+        <span>{t.summary[lang]}</span>
+        <span className="ugc-link">{tr('Pakai tema','Use theme')} <ArrowUpRight/></span>
+      </button>;
+    })}</div>
+  </div>;
+
+  const seconds = /^[0-9]+$/.test(duration) ? Number(duration) : 0;
+  const valid = Number.isSafeInteger(seconds) && seconds>0;
+  const prompt = buildPrompt(group, theme, lang, ratio, seconds);
+  async function copy() {
+    if (await copyPrompt(prompt)) {
+      setCopied(prompt);
+      notify(tr('Prompt lengkap tersalin','Full prompt copied'));
+    } else {
+      setCopied('');
+      notify(tr('Gagal menyalin prompt. Coba lagi.', 'Couldn’t copy the prompt. Try again.'));
+    }
+  }
+  return <div className="ugc">
+    {returnButton}
+    <div className="ugc-label"><Clapperboard/>{group.title[lang]}</div>
+    <h1>{theme.title[lang]}</h1>
+    <p>{theme.summary[lang]}</p>
+    <div className="ugc-editor">
+      <div className="ugc-panel">
+        <h2>{tr('Atur video','Video settings')}</h2>
+        <div className="ugc-field">
+          <span>{tr('Rasio video','Aspect ratio')}</span>
+          <div className="ugc-options">{group.ratios.map((r,i)=>{
+            const Icon = i===0?RectangleVertical:RectangleHorizontal;
+            return <button key={r.value} aria-pressed={ratio===r.value} onClick={()=>setRatio(r.value)}>
+              <Icon/>{r.label[lang]} {r.value}
+            </button>;
+          })}</div>
+        </div>
+        <div className="ugc-field">
+          <label htmlFor="ugc-duration">{tr('Durasi','Duration')}</label>
+          <div className="ugc-options ugc-times">
+            {group.presets.map(n=><button key={n} aria-pressed={n===seconds} onClick={()=>setDuration(String(n))}>{n}s</button>)}
+            <label className="ugc-number">
+              <input id="ugc-duration" type="text" inputMode="numeric" value={duration}
+                aria-invalid={!valid} onFocus={e=>e.target.select()} onChange={e=>setDuration(e.target.value)}/>
+              <span>{tr('detik','sec')}</span>
+            </label>
+          </div>
+          <small>{valid ? tr('Bisa ketik sendiri. Sesuaikan dengan batas AI yang kamu pakai.', 'Enter any whole number your generator supports.')
+            : tr('Masukkan angka bulat mulai dari 1 detik.', 'Enter a whole number of seconds starting at 1.')}</small>
+        </div>
+      </div>
+      <div className="ugc-panel ugc-result">
+        <div className="ugc-result-head">
+          <h2>{tr('Prompt video','Video prompt')}</h2>
+          <span>{ratio} · {valid?seconds:'–'} {tr('detik','sec')}</span>
+        </div>
+        <div className="ugc-text" dir="auto">{prompt || tr('Isi durasi untuk melihat prompt.', 'Enter a duration to see your prompt.')}</div>
+        <button className="v-primary" onClick={copy} disabled={!prompt}>
+          {prompt && copied===prompt?<><Check/>{tr('Tersalin','Copied')}</>:<><Copy/>{tr('Salin prompt lengkap','Copy full prompt')}</>}
+        </button>
+        <small>{tr('Tempel prompt di AI pembuat video, lalu lampirkan foto produkmu.', 'Paste the prompt into your video generator and attach your product photo.')}</small>
+      </div>
+    </div>
+  </div>;
+}

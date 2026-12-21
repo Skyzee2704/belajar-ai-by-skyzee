@@ -2183,7 +2183,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             upd.callback_query.edit_message_text.assert_awaited_once()
             sent = upd.callback_query.edit_message_text.call_args.args[0]
             self.assertIn("Buka Link", sent)
-            self.assertNotIn("Nama brand di link Shopee ini apa?", sent)
+            self.assertNotIn("Sebutkan nama brand dari link shopee diatas?", sent)
             self.assertFalse(ctx.user_data.get("awaiting_search"))
 
         upd_cat = _make_callback_update(BUTTON_USER, "cat:bug-bounty:0")
@@ -2192,7 +2192,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         upd_cat.callback_query.edit_message_text.assert_awaited_once()
         sent_cat = upd_cat.callback_query.edit_message_text.call_args.args[0]
         self.assertIn("Buka Link", sent_cat)
-        self.assertNotIn("Nama brand di link Shopee ini apa?", sent_cat)
+        self.assertNotIn("Sebutkan nama brand dari link shopee diatas?", sent_cat)
 
     async def test_one_bubble_navigation_and_category_labels(self):
         """1 bubble: status & Back pakai edit; daftar kategori berisi 9 kategori

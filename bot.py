@@ -1785,9 +1785,9 @@ def build_quiz_text(
         )
     else:
         header = (
-            f"👋 Selamat datang di <b>{html.escape(CATALOG_TITLE)}</b>!\n\n"
-            f"Untuk membuka akses katalog selama <b>{UNLOCK_HOURS} jam</b>, "
-            "jawab dulu 1 soal kuis ini:"
+            "👋 Selamat datang di Belajar AI by Skyzee!\n\n"
+            f"Untuk membuka akses Belajar AI selama {UNLOCK_HOURS} jam, "
+            "silahkan menjawab 1 soal kuis ini terlebih dahulu:"
         )
 
     if not question.get("link_opened"):
@@ -1813,7 +1813,7 @@ def build_quiz_text(
         f'\n\n🛒 Link Shopee: <a href="{html.escape(question["link_url"])}">'
         f"{html.escape(question['link_url'])}</a>"
     )
-    question_block = "\n\n❓ <b>Nama brand di link Shopee ini apa?</b>"
+    question_block = "\n\n❓ Sebutkan nama brand dari link shopee diatas?"
 
     return header + link_block + question_block
 
@@ -1868,8 +1868,9 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
                 [build_mini_app_button()],
             ]
         )
+    # Sudah masuk menu kuis: tombol join channel tidak ditampilkan lagi
+    # (Sky, 21 Des 2026).
     buttons: list[list[InlineKeyboardButton]] = [
-        join_row,
         [InlineKeyboardButton("🛒 Buka Link", url=question["link_url"])],
     ]
     options = question.get("options") or _shuffled_brand_options(question.get("brand"))

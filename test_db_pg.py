@@ -509,7 +509,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         text, _ = await bot.build_quiz_prompt(USER, "tester", force_new=True)
         self.assertNotIn(q1["link_url"], text)
         self.assertIn("Buka Link", text)
-        self.assertNotIn("Nama brand di link Shopee ini apa?", text)
+        self.assertNotIn("Sebutkan nama brand dari link shopee diatas?", text)
         state = await bot.get_quiz_state(USER)
         self.assertNotEqual(state["link_url"], q1["link_url"])
         self.assertFalse(state["link_opened"])
@@ -554,7 +554,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         gated_text = bot.build_quiz_text(q)
         self.assertNotIn(q["link_url"], gated_text)
-        self.assertNotIn("Nama brand di link Shopee ini apa?", gated_text)
+        self.assertNotIn("Sebutkan nama brand dari link shopee diatas?", gated_text)
         self.assertNotIn("Yang dicek bot", gated_text)
         self.assertIn("Buka Link", gated_text)
 
@@ -601,15 +601,20 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         opened = {**q, "link_opened": True}
         text = bot.build_quiz_text(opened)
+        self.assertIn("👋 Selamat datang di Belajar AI by Skyzee!", text)
+        self.assertIn(
+            "Untuk membuka akses Belajar AI selama", text)
         self.assertIn(q["link_url"], text)
-        self.assertIn("Nama brand di link Shopee ini apa?", text)
+        self.assertIn("Sebutkan nama brand dari link shopee diatas?", text)
         self.assertNotIn("Yang dicek bot", text)
 
         kb = bot.build_quiz_keyboard(opened)
         buttons = [b for row in kb.inline_keyboard for b in row]
-        self.assertEqual(buttons[0].url, "https://t.me/SkyzeeReal")
-        self.assertEqual(buttons[1].url, q["link_url"])
-        self.assertEqual(buttons[1].text, "🛒 Buka Link")
+        # Sudah masuk menu kuis: tombol join channel hilang.
+        self.assertNotIn(
+            "https://t.me/SkyzeeReal", [b.url for b in buttons])
+        self.assertEqual(buttons[0].url, q["link_url"])
+        self.assertEqual(buttons[0].text, "🛒 Buka Link")
         answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
         self.assertEqual(len(answer_buttons), 4)
         # Tombol terakhir tetap pilihan Mini App setelah soal terbuka.
@@ -659,7 +664,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         query = await self._confirm_quiz()
         self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
         query.edit_message_text.assert_awaited_once()
-        self.assertIn("Nama brand di link Shopee ini apa?", query.edit_message_text.call_args.args[0])
+        self.assertIn("Sebutkan nama brand dari link shopee diatas?", query.edit_message_text.call_args.args[0])
         self.assertFalse((await bot.get_unlock_status(USER))["is_unlocked"])
 
     async def test_confirmation_blocked_until_telegram_joined(self):
@@ -676,12 +681,15 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         kb = query.edit_message_text.call_args.kwargs["reply_markup"]
         self.assertEqual(
             kb.inline_keyboard[0][0].text, "📢 Join Channel @SkyzeeReal")
-        # Setelah join, konfirmasi yang sama membuka kuis + centang.
+        # Setelah join, konfirmasi yang sama membuka kuis; di menu kuis
+        # tombol join channel sudah hilang.
         query = await self._confirm_quiz()
         self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
         kb = query.edit_message_text.call_args.kwargs["reply_markup"]
-        self.assertEqual(
-            kb.inline_keyboard[0][0].text, "✅ Sudah Join Channel")
+        self.assertEqual(kb.inline_keyboard[0][0].text, "🛒 Buka Link")
+        self.assertNotIn(
+            "https://t.me/SkyzeeReal",
+            [b.url for row in kb.inline_keyboard for b in row])
 
     async def test_telegram_check_button_updates_checkmark_immediately(self):
         """Tombol Sudah Join Channel: sekali ketuk setelah join, pesan
@@ -824,8 +832,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
             if b.callback_data
         ]
         self.assertEqual(sorted(callbacks), sorted(f"quiz:{b}" for b in BRANDS))
-        self.assertEqual(kb.inline_keyboard[0][0].url, "https://t.me/SkyzeeReal")
-        self.assertEqual(kb.inline_keyboard[1][0].url, q["link_url"])
+        self.assertEqual(kb.inline_keyboard[0][0].url, q["link_url"])
 
     async def test_expired_unlock_gets_next_rotation_link(self):
         q1 = await bot.issue_quiz_question(USER, "tester")
@@ -852,7 +859,7 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         await _open_quiz(USER)
         text, _ = await bot.build_quiz_prompt(USER, "tester")
         self.assertIn(q1["link_url"], text)
-        self.assertIn("Nama brand di link Shopee ini apa?", text)
+        self.assertIn("Sebutkan nama brand dari link shopee diatas?", text)
         self.assertIn("1 jam", text)
 
         res = await bot.answer_quiz(USER, "tester", _wrong_brand(q1["brand"]))
@@ -874,16 +881,16 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         status = await bot.get_unlock_status(USER)
         self.assertFalse(status["is_unlocked"])
         text, _ = await bot.build_quiz_prompt(USER, "tester")
-        self.assertIn(html.escape(bot.CATALOG_TITLE), text)
+        self.assertIn("Belajar AI by Skyzee", text)
         self.assertNotIn("Tutorial", text)
         # Soal masih TERKUNCI: pertanyaan & link belum tampil.
-        self.assertNotIn("Nama brand di link Shopee ini apa?", text)
+        self.assertNotIn("Sebutkan nama brand dari link shopee diatas?", text)
         self.assertIn("Buka Link", text)
         state = await bot.get_quiz_state(USER)
         self.assertIsNotNone(state)
         await _open_quiz(USER)
         text, _ = await bot.build_quiz_prompt(USER, "tester")
-        self.assertIn("Nama brand di link Shopee ini apa?", text)
+        self.assertIn("Sebutkan nama brand dari link shopee diatas?", text)
         res = await bot.answer_quiz(USER, "tester", state["brand"])
         self.assertEqual(res["status"], "correct")
         status = await bot.get_unlock_status(USER)

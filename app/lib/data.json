@@ -421,6 +421,19 @@
       "id": "Panduan motion design untuk agent, termasuk timing, easing, koreografi, dan prinsip animasi Disney untuk UI.",
       "en": "Motion-design guidance for agents, covering timing, easing, choreography, and Disney animation principles for UI."
      }
+    },
+    {
+     "name": "motion-asset-pack",
+     "author": "Szaaonly",
+     "url": "https://github.com/Szaaonly/motion-asset-pack",
+     "license": "CC0/MIT/Mixkit",
+     "stars": 0,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Paket aset motion design gratis berisi 182 SFX kurasi, 15 SFX Mixkit, suara keyboard, dan 40 UI card berlisensi CC0, MIT, dan Mixkit.",
+      "en": "A free motion design asset pack with 182 curated SFX, 15 Mixkit SFX, keyboard sounds, and 40 UI cards under CC0, MIT, and Mixkit licenses."
+     }
     }
    ]
   },

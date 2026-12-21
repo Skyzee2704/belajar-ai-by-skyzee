@@ -246,8 +246,15 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         await bot.init_db_pg()
         await _cleanup_user(USER)
+        # Syarat join Telegram (21 Des 2026) di-mock sudah join secara
+        # default; tes khusus gate menimpanya dengan False/None.
+        self._tg_patch = patch.object(
+            bot, "check_telegram_membership",
+            new=AsyncMock(return_value=True))
+        self._tg_patch.start()
 
     async def asyncTearDown(self):
+        self._tg_patch.stop()
         await _cleanup_user(USER)
         await bot.close_pool()
 
@@ -553,9 +560,17 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         gated_kb = bot.build_quiz_keyboard(q)
         gated_buttons = [b for row in gated_kb.inline_keyboard for b in row]
-        self.assertEqual(len(gated_buttons), 3)
-        # Tombol pertama = link redirect PENDEK /shopee-link<N>/<kode>.
-        redirect = urlsplit(gated_buttons[0].url)
+        self.assertEqual(len(gated_buttons), 4)
+        # Tombol pertama = join Telegram, awalnya TANPA centang.
+        self.assertEqual(gated_buttons[0].text, "📢 Join Telegram @SkyzeeReal")
+        self.assertEqual(gated_buttons[0].url, "https://t.me/SkyzeeReal")
+        # Sudah terbukti join = tombol yang sama dapat centang.
+        joined_kb = bot.build_quiz_keyboard({**q, "telegram_joined": True})
+        self.assertEqual(
+            joined_kb.inline_keyboard[0][0].text,
+            "✅ Join Telegram @SkyzeeReal")
+        # Tombol kedua = link redirect PENDEK /shopee-link<N>/<kode>.
+        redirect = urlsplit(gated_buttons[1].url)
         self.assertEqual(redirect.netloc, "sky-belajar-ai-bot.vercel.app")
         self.assertEqual(redirect.query, "")
         parts = redirect.path.strip("/").split("/")
@@ -563,17 +578,17 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parts[0], f"shopee-link{bot._shopee_link_index(q['brand'])}")
         self.assertRegex(parts[1], r"^[A-Za-z0-9]{8}$")
         self.assertEqual(parts[1], q["go_code"])
-        self.assertIsNone(gated_buttons[0].callback_data)
-        # Tombol kedua = konfirmasi sudah buka, baru kuis terbuka.
-        self.assertEqual(gated_buttons[1].callback_data, "quiz:open")
-        self.assertIsNone(gated_buttons[1].url)
-        # Tombol ketiga = pilihan Web App Mini App (Sky, 16 Des 2026),
-        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
-        self.assertEqual(gated_buttons[2].text, "📱 Buka Mini App")
-        self.assertIsNone(gated_buttons[2].callback_data)
+        self.assertIsNone(gated_buttons[1].callback_data)
+        # Tombol ketiga = konfirmasi sudah buka, baru kuis terbuka.
+        self.assertEqual(gated_buttons[2].callback_data, "quiz:open")
         self.assertIsNone(gated_buttons[2].url)
+        # Tombol keempat = pilihan Web App Mini App (Sky, 16 Des 2026),
+        # muncul juga saat /start terkunci tanpa mengubah alur kuis.
+        self.assertEqual(gated_buttons[3].text, "📱 Buka Mini App")
+        self.assertIsNone(gated_buttons[3].callback_data)
+        self.assertIsNone(gated_buttons[3].url)
         self.assertEqual(
-            gated_buttons[2].web_app.url,
+            gated_buttons[3].web_app.url,
             "https://sky-belajar-ai-bot.vercel.app/?tg=1",
         )
 
@@ -585,7 +600,8 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
 
         kb = bot.build_quiz_keyboard(opened)
         buttons = [b for row in kb.inline_keyboard for b in row]
-        self.assertEqual(buttons[0].url, q["link_url"])
+        self.assertEqual(buttons[0].url, "https://t.me/SkyzeeReal")
+        self.assertEqual(buttons[1].url, q["link_url"])
         answer_buttons = [b for b in buttons if (b.callback_data or "").startswith("quiz:")]
         self.assertEqual(len(answer_buttons), 4)
         # Tombol terakhir tetap pilihan Mini App setelah soal terbuka.
@@ -610,8 +626,15 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
     async def _assert_confirmation_rejected(self):
         before = await bot.get_quiz_state(USER)
         query = await self._confirm_quiz()
-        query.answer.assert_awaited_once_with("Buka link Shopee dulu ya 👆", show_alert=True)
-        query.edit_message_text.assert_not_awaited()
+        # Sudah join Telegram (mock) tapi klik Shopee belum terverifikasi:
+        # tetap terkunci, pesan di-render ulang dengan centang Telegram.
+        query.answer.assert_awaited_once_with(
+            "✅ Join Telegram terverifikasi. Buka link Shopee dulu ya 👆",
+            show_alert=True)
+        query.edit_message_text.assert_awaited_once()
+        kb = query.edit_message_text.call_args.kwargs["reply_markup"]
+        self.assertEqual(
+            kb.inline_keyboard[0][0].text, "✅ Join Telegram @SkyzeeReal")
         after = await bot.get_quiz_state(USER)
         self.assertFalse(after["link_opened"])
         self.assertEqual(after["shown_at"], before["shown_at"])
@@ -630,6 +653,27 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
         query.edit_message_text.assert_awaited_once()
         self.assertIn("Nama brand di link Shopee ini apa?", query.edit_message_text.call_args.args[0])
         self.assertFalse((await bot.get_unlock_status(USER))["is_unlocked"])
+
+    async def test_confirmation_blocked_until_telegram_joined(self):
+        """Klik Shopee saja tidak cukup: belum join Telegram = tetap terkunci,
+        tombol join tanpa centang. Sudah join = centang muncul dan lanjut."""
+        q = await bot.issue_quiz_question(USER, "tester")
+        await bot.record_shopee_click(USER, q["link_url"])
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=False)):
+            query = await self._confirm_quiz()
+        query.answer.assert_awaited_once_with(
+            "Join Telegram @SkyzeeReal dulu ya 📢", show_alert=True)
+        self.assertFalse((await bot.get_quiz_state(USER))["link_opened"])
+        kb = query.edit_message_text.call_args.kwargs["reply_markup"]
+        self.assertEqual(
+            kb.inline_keyboard[0][0].text, "📢 Join Telegram @SkyzeeReal")
+        # Setelah join, konfirmasi yang sama membuka kuis + centang.
+        query = await self._confirm_quiz()
+        self.assertTrue((await bot.get_quiz_state(USER))["link_opened"])
+        kb = query.edit_message_text.call_args.kwargs["reply_markup"]
+        self.assertEqual(
+            kb.inline_keyboard[0][0].text, "✅ Join Telegram @SkyzeeReal")
 
     async def test_confirmation_rejects_click_for_other_link(self):
         q = await bot.issue_quiz_question(USER, "tester")
@@ -720,7 +764,8 @@ class PgQuizTest(unittest.IsolatedAsyncioTestCase):
             if b.callback_data
         ]
         self.assertEqual(sorted(callbacks), sorted(f"quiz:{b}" for b in BRANDS))
-        self.assertEqual(kb.inline_keyboard[0][0].url, q["link_url"])
+        self.assertEqual(kb.inline_keyboard[0][0].url, "https://t.me/SkyzeeReal")
+        self.assertEqual(kb.inline_keyboard[1][0].url, q["link_url"])
 
     async def test_expired_unlock_gets_next_rotation_link(self):
         q1 = await bot.issue_quiz_question(USER, "tester")
@@ -874,6 +919,18 @@ class PgMiniAppWebTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(res["question"]["link_url"], question["link_url"])
         status = await bot.get_web_unlock_status(self.EMAIL)
         self.assertFalse(status["is_unlocked"])
+
+    async def test_web_telegram_join_confirmation_flow(self):
+        """Web tidak login Telegram: status join dari konfirmasi user di
+        halaman web (tanpa cek API Telegram), tersimpan per email."""
+        await bot.ensure_web_user(self.EMAIL)
+        status = await bot.get_web_telegram_status(self.EMAIL)
+        self.assertFalse(status["joined"])
+        self.assertEqual(status["join_url"], "https://t.me/SkyzeeReal")
+        status = await bot.mark_web_telegram_joined(self.EMAIL)
+        self.assertTrue(status["joined"])
+        status = await bot.get_web_telegram_status(self.EMAIL)
+        self.assertTrue(status["joined"])
 
     async def test_repo_event_source_recorded(self):
         await bot.record_repo_event(

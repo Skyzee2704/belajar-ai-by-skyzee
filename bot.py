@@ -31,6 +31,8 @@ import random
 import re
 import secrets
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -77,6 +79,12 @@ APP_BASE_URL = "https://sky-belajar-ai-bot.vercel.app"
 # (samakan dengan menu button bot).
 MINI_APP_URL = f"{APP_BASE_URL}/?tg=1"
 MINI_APP_BUTTON_TEXT = "📱 Buka Mini App"
+# Syarat tambahan buka akses (Sky, 21 Des 2026): join channel Telegram
+# @SkyzeeReal, dicek lewat Bot API getChatMember. Belum join = tidak bisa
+# lanjut ke kuis di bot, Mini App, maupun web.
+TELEGRAM_CHANNEL_USERNAME = "SkyzeeReal"
+TELEGRAM_CHANNEL_URL = "https://t.me/SkyzeeReal"
+TELEGRAM_CHANNEL_CHAT_ID = "@SkyzeeReal"
 # Endpoint lama (HMAC, query string) — dipertahankan supaya tombol di pesan
 # lama yang sudah terkirim tetap bisa diverifikasi server.
 SHOPEE_GO_ENDPOINT = "https://sky-belajar-ai-bot.vercel.app/api/index.py"
@@ -533,6 +541,13 @@ CREATE TABLE IF NOT EXISTS web_quiz_answers (
         # Target broadcast admin (telegram/web/all, 16 Des 2026).
         await conn.execute(
             "ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS target TEXT"
+        )
+        # Penanda syarat join channel untuk user web (Sky, 21 Des 2026).
+        # Web tidak login Telegram, jadi tidak dicek lewat API Telegram:
+        # user klik join lalu konfirmasi, penanda ini yang menyimpan.
+        await conn.execute(
+            "ALTER TABLE web_users "
+            "ADD COLUMN IF NOT EXISTS telegram_joined_at TIMESTAMPTZ"
         )
     _last_schema_init_ms = (time.perf_counter() - started) * 1000
     logger.info("Postgres siap (Neon)")
@@ -998,6 +1013,106 @@ async def has_verified_shopee_click(
             "WHERE user_id = $1 AND link_url = $2 AND clicked_at >= $3)",
             user_id, link_url, _parse_iso_utc(shown_at),
         ))
+
+
+def _get_chat_member_sync(user_id: int) -> dict[str, Any] | None:
+    """Panggil Bot API getChatMember untuk channel syarat join.
+
+    Mengembalikan dict member Telegram, atau None kalau pengecekan gagal
+    (jaringan, bot belum jadi admin channel, dsb.). Token tidak pernah
+    dicatat ke log.
+    """
+    if not TELEGRAM_BOT_TOKEN:
+        return None
+    url = (
+        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getChatMember"
+        f"?chat_id={quote(TELEGRAM_CHANNEL_CHAT_ID)}&user_id={int(user_id)}"
+    )
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            payload = json.loads(exc.read().decode("utf-8"))
+        except Exception:  # noqa: BLE001
+            return None
+        description = str(payload.get("description") or "").lower()
+        if "user not found" in description or "not a member" in description \
+                or "user_not_participant" in description:
+            return {"status": "left"}
+        logger.warning("getChatMember ditolak Telegram: %s", description)
+        return None
+    except Exception:  # noqa: BLE001 - jaringan/timeout: cek gagal, bukan bukti belum join
+        logger.warning("getChatMember gagal dihubungi", exc_info=True)
+        return None
+    if not payload.get("ok"):
+        logger.warning(
+            "getChatMember tidak ok: %s", payload.get("description"))
+        return None
+    result = payload.get("result")
+    return result if isinstance(result, dict) else None
+
+
+async def check_telegram_membership(user_id: int) -> bool | None:
+    """True = sudah join @SkyzeeReal, False = belum join, None = cek gagal.
+
+    Hanya True yang boleh lanjut ke kuis. None (mis. bot belum jadi admin
+    channel sehingga daftar member tidak bisa dibaca) juga tidak boleh
+    lanjut, tapi pesannya beda: suruh coba lagi, bukan tuduh belum join.
+    """
+    member = await asyncio.to_thread(_get_chat_member_sync, user_id)
+    if member is None:
+        return None
+    status = str(member.get("status") or "")
+    if status in ("creator", "administrator", "member"):
+        return True
+    if status == "restricted":
+        return bool(member.get("is_member"))
+    if status in ("left", "kicked"):
+        return False
+    return None
+
+
+def telegram_join_payload(joined: bool | None) -> dict[str, Any]:
+    """Status syarat join untuk frontend web/Mini App."""
+    return {
+        "joined": joined is True,
+        "join_url": TELEGRAM_CHANNEL_URL,
+        "channel": f"@{TELEGRAM_CHANNEL_USERNAME}",
+    }
+
+
+async def get_web_telegram_status(email: str) -> dict[str, Any]:
+    """Status join channel untuk user web.
+
+    Web tidak login Telegram, jadi membership tidak bisa dicek lewat API
+    Telegram (Sky, 21 Des 2026: versi web tanpa cek API tidak apa-apa).
+    joined = user sudah klik join lalu konfirmasi di halaman web.
+    """
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT telegram_joined_at FROM web_users WHERE email = $1",
+            email,
+        )
+    return telegram_join_payload(bool(row and row["telegram_joined_at"]))
+
+
+async def mark_web_telegram_joined(email: str) -> dict[str, Any]:
+    """Tandai user web sudah join channel (konfirmasi dari halaman web)."""
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO web_users (email, telegram_joined_at) "
+            "VALUES ($1, now()) "
+            "ON CONFLICT(email) DO UPDATE SET "
+            "telegram_joined_at = COALESCE("
+            "web_users.telegram_joined_at, excluded.telegram_joined_at)",
+            email,
+        )
+    return telegram_join_payload(True)
 
 
 async def issue_quiz_question(
@@ -1676,8 +1791,18 @@ def build_quiz_text(
         )
 
     if not question.get("link_opened"):
+        if question.get("telegram_joined"):
+            telegram_line = (
+                "\n\n✅ Telegram <b>@SkyzeeReal</b> sudah kamu join."
+            )
+        else:
+            telegram_line = (
+                "\n\n📢 Join juga Telegram <b>@SkyzeeReal</b> lewat tombol "
+                "di bawah — belum join, kuisnya belum bisa lanjut."
+            )
         return (
             header
+            + telegram_line
             + "\n\n👉 Klik dulu tombol 🛒 <b>Buka Link Shopee</b> di bawah ini — "
             "link Shopee akan terbuka. Setelah itu kembali ke sini dan ketuk "
             "tombol ✅ <b>Saya Sudah Buka Linknya</b>, baru soal kuisnya bisa dijawab."
@@ -1690,6 +1815,19 @@ def build_quiz_text(
     question_block = "\n\n❓ <b>Nama brand di link Shopee ini apa?</b>"
 
     return header + link_block + question_block
+
+
+def build_telegram_join_button(joined: bool) -> InlineKeyboardButton:
+    """Tombol join channel syarat akses.
+
+    Awalnya tanpa centang; ✅ hanya muncul setelah getChatMember
+    membuktikan user sudah join @SkyzeeReal.
+    """
+    prefix = "✅ " if joined else "📢 "
+    return InlineKeyboardButton(
+        f"{prefix}Join Telegram @{TELEGRAM_CHANNEL_USERNAME}",
+        url=TELEGRAM_CHANNEL_URL,
+    )
 
 
 def build_mini_app_button() -> InlineKeyboardButton:
@@ -1710,9 +1848,11 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
     Keduanya ditutup tombol Web App "📱 Buka Mini App" sebagai pilihan
     tambahan (Sky, 16 Des 2026) tanpa mengubah alur kuis.
     """
+    join_row = [build_telegram_join_button(bool(question.get("telegram_joined")))]
     if not question.get("link_opened"):
         return InlineKeyboardMarkup(
             [
+                join_row,
                 [InlineKeyboardButton(
                     "🛒 Buka Link Shopee",
                     url=build_shopee_go_url(question),
@@ -1726,7 +1866,8 @@ def build_quiz_keyboard(question: dict[str, Any]) -> InlineKeyboardMarkup:
             ]
         )
     buttons: list[list[InlineKeyboardButton]] = [
-        [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])]
+        join_row,
+        [InlineKeyboardButton("🛒 Buka Link Shopee", url=question["link_url"])],
     ]
     options = question.get("options") or _shuffled_brand_options(question.get("brand"))
     for i in range(0, len(options), 2):
@@ -1763,6 +1904,9 @@ async def build_quiz_prompt(
         question = await get_quiz_state(user_id, db_path)
         if question is None:
             question = await issue_quiz_question(user_id, username, db_path)
+    question["telegram_joined"] = (
+        await check_telegram_membership(user_id) is True
+    )
     return build_quiz_text(question, expired=expired), build_quiz_keyboard(question)
 
 
@@ -2361,8 +2505,36 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         )
         return
 
+    joined = await check_telegram_membership(user.id)
+    current_text = (query.message.text or "") if query.message else ""
+    wrong = "Jawaban kamu salah" in current_text
+    if joined is not True:
+        state["telegram_joined"] = False
+        await query.answer(
+            "Join Telegram @SkyzeeReal dulu ya 📢" if joined is False
+            else "Cek join Telegram gagal, coba lagi sebentar ya.",
+            show_alert=True,
+        )
+        await query.edit_message_text(
+            build_quiz_text(state, wrong=wrong),
+            parse_mode=ParseMode.HTML,
+            reply_markup=build_quiz_keyboard(state),
+            disable_web_page_preview=True,
+        )
+        return
+    state["telegram_joined"] = True
+
     if not await has_verified_shopee_click(user.id, state["link_url"], state["shown_at"]):
-        await query.answer("Buka link Shopee dulu ya 👆", show_alert=True)
+        await query.answer(
+            "✅ Join Telegram terverifikasi. Buka link Shopee dulu ya 👆",
+            show_alert=True,
+        )
+        await query.edit_message_text(
+            build_quiz_text(state, wrong=wrong),
+            parse_mode=ParseMode.HTML,
+            reply_markup=build_quiz_keyboard(state),
+            disable_web_page_preview=True,
+        )
         return
 
     # /start atau jawaban salah bisa mengganti soal selama pemeriksaan klik.
@@ -2373,8 +2545,6 @@ async def cb_quiz_open(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await query.answer("Buka link Shopee dulu ya 👆", show_alert=True)
         return
     state["link_opened"] = True
-    current_text = (query.message.text or "") if query.message else ""
-    wrong = "Jawaban kamu salah" in current_text
     await query.answer("Link dibuka! Sekarang jawab kuisnya ya.")
     await query.edit_message_text(
         build_quiz_text(state, wrong=wrong),
@@ -2401,6 +2571,24 @@ async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     known_brands = {link["brand"] for link in SHOPEE_LINKS}
     if not answer or answer not in known_brands:
         await query.answer("Jawaban tidak dikenal. Coba lagi ya.")
+        return
+
+    joined = await check_telegram_membership(user.id)
+    if joined is not True:
+        await query.answer(
+            "Join Telegram @SkyzeeReal dulu ya 📢" if joined is False
+            else "Cek join Telegram gagal, coba lagi sebentar ya.",
+            show_alert=True,
+        )
+        state = await get_quiz_state(user.id)
+        if state is not None:
+            state["telegram_joined"] = False
+            await query.edit_message_text(
+                build_quiz_text(state),
+                parse_mode=ParseMode.HTML,
+                reply_markup=build_quiz_keyboard(state),
+                disable_web_page_preview=True,
+            )
         return
 
     result = await answer_quiz(user.id, user.username, answer)
@@ -2433,6 +2621,7 @@ async def cb_quiz_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     # Salah: soal BARU dengan link Shopee acak yang BERBEDA; jangan pernah ungkap jawaban benar.
     question = result["question"]
+    question["telegram_joined"] = True
     await query.answer("Jawaban salah! Ini soal baru dengan link Shopee yang berbeda.")
     await query.edit_message_text(
         build_quiz_text(question, wrong=True),

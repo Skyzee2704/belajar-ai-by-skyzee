@@ -2695,6 +2695,8 @@ async def _miniapp_session(user: dict[str, Any]) -> dict[str, Any]:
     }
     if status["is_unlocked"]:
         return base
+    joined = await bot_module.check_telegram_membership(user["user_id"])
+    base["telegram"] = bot_module.telegram_join_payload(joined)
     question = await bot_module.get_quiz_state(user["user_id"])
     if question is None:
         question = await bot_module.issue_quiz_question(
@@ -2716,6 +2718,7 @@ async def _web_session(email: str) -> dict[str, Any]:
     }
     if status["is_unlocked"]:
         return base
+    base["telegram"] = await bot_module.get_web_telegram_status(email)
     question = await bot_module.get_web_quiz_state(email)
     if question is None:
         question = await bot_module.issue_web_quiz_question(email)
@@ -2727,28 +2730,58 @@ async def _miniapp_quiz_open(user: dict[str, Any]) -> dict[str, Any]:
     state = await bot_module.get_quiz_state(user["user_id"])
     if state is None:
         return {"ok": False, "error": "no_question"}
+    joined = await bot_module.check_telegram_membership(user["user_id"])
+    if joined is not True:
+        return {"ok": True, "verified": False, "reason": "telegram",
+                "telegram": bot_module.telegram_join_payload(joined)}
     if not await bot_module.has_verified_shopee_click(
             user["user_id"], state["link_url"], state["shown_at"]):
-        return {"ok": True, "verified": False}
+        return {"ok": True, "verified": False, "reason": "shopee",
+                "telegram": bot_module.telegram_join_payload(True)}
     await bot_module.mark_quiz_link_opened(
         user["user_id"], link_url=state["link_url"], shown_at=state["shown_at"])
     state = await bot_module.get_quiz_state(user["user_id"])
-    return {"ok": True, "verified": True, "quiz": _quiz_payload(state)}
+    return {"ok": True, "verified": True, "quiz": _quiz_payload(state),
+            "telegram": bot_module.telegram_join_payload(True)}
 
 
 async def _web_quiz_open(email: str) -> dict[str, Any]:
     state = await bot_module.get_web_quiz_state(email)
     if state is None:
         return {"ok": False, "error": "no_question"}
+    telegram = await bot_module.get_web_telegram_status(email)
+    if not telegram["joined"]:
+        return {"ok": True, "verified": False, "reason": "telegram",
+                "telegram": telegram}
     if not await bot_module.has_verified_web_shopee_click(
             email, state["link_url"], state["shown_at"]):
-        return {"ok": True, "verified": False}
+        return {"ok": True, "verified": False, "reason": "shopee",
+                "telegram": telegram}
     await bot_module.mark_web_quiz_link_opened(email)
     state = await bot_module.get_web_quiz_state(email)
-    return {"ok": True, "verified": True, "quiz": _quiz_payload(state)}
+    return {"ok": True, "verified": True, "quiz": _quiz_payload(state),
+            "telegram": telegram}
+
+
+async def _miniapp_telegram_check(user: dict[str, Any]) -> dict[str, Any]:
+    joined = await bot_module.check_telegram_membership(user["user_id"])
+    return {"ok": True, "joined": joined is True,
+            "telegram": bot_module.telegram_join_payload(joined)}
+
+
+async def _web_telegram_check(email: str) -> dict[str, Any]:
+    # Web tidak login Telegram: konfirmasi join dicatat tanpa cek API
+    # Telegram (Sky, 21 Des 2026). Frontend hanya memanggil ini setelah
+    # tombol join diklik.
+    telegram = await bot_module.mark_web_telegram_joined(email)
+    return {"ok": True, "joined": True, "telegram": telegram}
 
 
 async def _miniapp_quiz_answer(user: dict[str, Any], answer: str) -> dict[str, Any]:
+    joined = await bot_module.check_telegram_membership(user["user_id"])
+    if joined is not True:
+        return {"ok": True, "status": "telegram_not_joined", "unlocked": False,
+                "telegram": bot_module.telegram_join_payload(joined)}
     result = await bot_module.answer_quiz(
         user["user_id"], user.get("username"), answer,
         unlock_hours=bot_module.MINI_APP_UNLOCK_HOURS)
@@ -2762,6 +2795,10 @@ async def _miniapp_quiz_answer(user: dict[str, Any], answer: str) -> dict[str, A
 
 
 async def _web_quiz_answer(email: str, answer: str) -> dict[str, Any]:
+    telegram = await bot_module.get_web_telegram_status(email)
+    if not telegram["joined"]:
+        return {"ok": True, "status": "telegram_not_joined", "unlocked": False,
+                "telegram": telegram}
     result = await bot_module.answer_web_quiz(email, answer)
     if result["status"] == "correct":
         return {"ok": True, "status": "correct", "unlocked": True,
@@ -3107,6 +3144,8 @@ class handler(BaseHTTPRequestHandler):
                 payload = _run(_miniapp_session(user))
             elif action == "quiz-open":
                 payload = _run(_miniapp_quiz_open(user))
+            elif action == "telegram-check":
+                payload = _run(_miniapp_telegram_check(user))
             elif action == "quiz-answer":
                 answer = data.get("answer")
                 if not isinstance(answer, str) or not answer.strip():
@@ -3162,6 +3201,8 @@ class handler(BaseHTTPRequestHandler):
                 payload = _run(_web_session(email))
             elif action == "quiz-open":
                 payload = _run(_web_quiz_open(email))
+            elif action == "telegram-check":
+                payload = _run(_web_telegram_check(email))
             elif action == "quiz-answer":
                 answer = data.get("answer")
                 if not isinstance(answer, str) or not answer.strip():

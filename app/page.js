@@ -132,6 +132,12 @@ const COPY = {
     gateNote: 'Gratis, kamu tidak perlu membeli apa pun untuk menjawab kuis ini.',
     openFirst: 'Buka tautan Shopee di langkah 1 terlebih dahulu sebelum lanjut ke kuis.',
     linkOpened: 'Tautan sudah dibuka. Setelah melihat nama brand-nya, lanjut ke kuis.',
+    joinTelegramTitle: 'Join Telegram @SkyzeeReal',
+    joinTelegramBody: 'Join channel Telegram @SkyzeeReal, lalu ketuk tombol ceknya. Belum join, kuisnya belum bisa lanjut.',
+    joinTelegram: 'Join Telegram @SkyzeeReal',
+    checkTelegram: 'Saya Sudah Join, Cek',
+    joinFirst: 'Join Telegram @SkyzeeReal dulu, lalu ketuk tombol ceknya ya.',
+    telegramJoined: 'Telegram @SkyzeeReal sudah kamu join.',
     newQuestion: 'Tautan dan soal baru sudah disiapkan. Buka tautan baru untuk mencoba lagi.',
     quizStep: '02 / Kuis Singkat', quizTitle: 'Brand Apa yang Tampil?', quizLead: 'Pilih nama brand yang kamu lihat di tautan tadi.',
     quizMeta: 'Jawaban tepat langsung membuka akses 12 jam', quizBadge: 'Kuis Akses · 1 Pertanyaan',
@@ -228,6 +234,12 @@ const COPY = {
     gateNote: 'Free, no purchase is required to complete this check.',
     openFirst: 'Open the Shopee link in step 1 first before continuing to the quiz.',
     linkOpened: 'Link opened. Once you see the brand name, continue to the quiz.',
+    joinTelegramTitle: 'Join Telegram @SkyzeeReal',
+    joinTelegramBody: 'Join the @SkyzeeReal Telegram channel, then tap the check button. The quiz cannot continue until you join.',
+    joinTelegram: 'Join Telegram @SkyzeeReal',
+    checkTelegram: 'I Have Joined, Check',
+    joinFirst: 'Join Telegram @SkyzeeReal first, then tap the check button.',
+    telegramJoined: 'You have joined Telegram @SkyzeeReal.',
     newQuestion: 'A fresh link and question are ready. Open the new link to try again.',
     quizStep: '02 / Quick Quiz', quizTitle: 'Which Brand Appeared?', quizLead: 'Select the brand name you saw in the link.',
     quizMeta: 'A right answer unlocks 12 hours immediately', quizBadge: 'Access Quiz · 1 Question',
@@ -389,6 +401,9 @@ export default function Page() {
   const privySyncedRef = useRef('');
   const [linkIdx, setLinkIdx] = useState(0);
   const [linkOpened, setLinkOpened] = useState(false);
+  const [telegramJoined, setTelegramJoined] = useState(false);
+  const [telegramJoinUrl, setTelegramJoinUrl] = useState('https://t.me/SkyzeeReal');
+  const [telegramJoinClicked, setTelegramJoinClicked] = useState(false);
   const [gateAlert, setGateAlert] = useState(null);
   const [options, setOptions] = useState([]);
   const [picked, setPicked] = useState('');
@@ -691,7 +706,14 @@ export default function Page() {
     setQuizAlert(null);
   }
 
+  function applyTelegram(telegram) {
+    if (!telegram) return;
+    setTelegramJoined(!!telegram.joined);
+    if (telegram.join_url) setTelegramJoinUrl(telegram.join_url);
+  }
+
   function applySession(payload) {
+    applyTelegram(payload.telegram);
     if (payload.unlocked && (payload.lifetime || payload.unlock_until)) {
       setLifetime(Boolean(payload.lifetime));
       setUnlockUntil(payload.unlock_until ? Date.parse(payload.unlock_until) : 0);
@@ -741,6 +763,8 @@ export default function Page() {
     setServerMode(null);
     setGoUrl('');
     setLinkOpened(false);
+    setTelegramJoined(false);
+    setTelegramJoinClicked(false);
     setGateAlert(null);
     setQuizAlert(null);
     setPicked('');
@@ -926,15 +950,47 @@ export default function Page() {
     }
   }
 
+  async function checkTelegram() {
+    if (serverMode === 'web' && !telegramJoined && !telegramJoinClicked) {
+      setGateAlert({ kind: 'bad', key: 'joinFirst' });
+      return;
+    }
+    if (serverMode) {
+      try {
+        const payload = serverMode === 'miniapp'
+          ? await apiPost('/miniapp/telegram-check', { init_data: initDataRef.current })
+          : await webApiPost('/web/telegram-check', { email });
+        applyTelegram(payload.telegram);
+        setGateAlert(payload.joined
+          ? { kind: 'ok', key: 'telegramJoined' }
+          : { kind: 'bad', key: 'joinFirst' });
+      } catch {
+        setGateAlert({ kind: 'bad', key: 'serverError' });
+      }
+      return;
+    }
+    if (!telegramJoinClicked) {
+      setGateAlert({ kind: 'bad', key: 'joinFirst' });
+      return;
+    }
+    setTelegramJoined(true);
+    setGateAlert({ kind: 'ok', key: 'telegramJoined' });
+  }
+
   async function confirmGate() {
     if (serverMode) {
       try {
         const payload = serverMode === 'miniapp'
           ? await apiPost('/miniapp/quiz-open', { init_data: initDataRef.current })
           : await webApiPost('/web/quiz-open', { email });
+        applyTelegram(payload.telegram);
         if (!payload.verified) {
-          setLinkOpened(false);
-          setGateAlert({ kind: 'bad', key: 'openFirst' });
+          if (payload.reason === 'telegram') {
+            setGateAlert({ kind: 'bad', key: 'joinFirst' });
+          } else {
+            setLinkOpened(false);
+            setGateAlert({ kind: 'bad', key: 'openFirst' });
+          }
           return;
         }
         applyQuiz(payload.quiz);
@@ -943,6 +999,10 @@ export default function Page() {
       } catch {
         setGateAlert({ kind: 'bad', key: 'serverError' });
       }
+      return;
+    }
+    if (!telegramJoined) {
+      setGateAlert({ kind: 'bad', key: 'joinFirst' });
       return;
     }
     if (!linkOpened) {
@@ -968,7 +1028,12 @@ export default function Page() {
         const payload = serverMode === 'miniapp'
           ? await apiPost('/miniapp/quiz-answer', { init_data: initDataRef.current, answer: brand })
           : await webApiPost('/web/quiz-answer', { email, answer: brand });
-        if (payload.status === 'correct') {
+        applyTelegram(payload.telegram);
+        if (payload.status === 'telegram_not_joined') {
+          setPicked('');
+          setGateAlert({ kind: 'bad', key: 'joinFirst' });
+          go('gate');
+        } else if (payload.status === 'correct') {
           setQuizAlert({ kind: 'ok', key: 'correct' });
           setUnlockUntil(Date.parse(payload.unlock_until));
           setNow(Date.now());
@@ -1621,8 +1686,30 @@ export default function Page() {
                     </a>
                   </div>
                 </div>
-                <div className="gate-step">
+                <div className={`gate-step${telegramJoined ? ' done' : ''}`}>
                   <div className="num">2</div>
+                  <div className="body">
+                    <h3>{t.joinTelegramTitle}</h3>
+                    <p>{t.joinTelegramBody}</p>
+                    <a
+                      id="telegramBtn"
+                      className="btn"
+                      href={telegramJoinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setTelegramJoinClicked(true)}
+                    >
+                      {telegramJoined ? '✅ ' : ''}{t.joinTelegram}
+                      <Icon name="send" className="arr" />
+                    </a>
+                    <button id="telegramCheckBtn" type="button" className="btn ghost" onClick={checkTelegram}>
+                      {t.checkTelegram}
+                      <Icon name="check" className="arr" />
+                    </button>
+                  </div>
+                </div>
+                <div className="gate-step">
+                  <div className="num">3</div>
                   <div className="body">
                     <h3>{t.confirmTitle}</h3>
                     <p>{t.confirmBody}</p>

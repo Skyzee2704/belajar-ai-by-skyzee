@@ -681,7 +681,9 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(status, 302)
         update = _make_callback_update(FAKE_USER, "quiz:open")
         update.callback_query.message.text = ""
-        webhook._run(bot.cb_quiz_open(update, _make_context()))
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=True)):
+            webhook._run(bot.cb_quiz_open(update, _make_context()))
         self.assertTrue(webhook._run(bot.get_quiz_state(FAKE_USER))["link_opened"])
         update.callback_query.edit_message_text.assert_awaited_once()
 
@@ -2929,8 +2931,60 @@ class MiniAppWebEndpointTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(data["unlocked"])
         self.assertIn("go_url", data["quiz"])
+        # Syarat join Telegram: awalnya belum join (tanpa centang).
+        # Web tanpa cek API Telegram, jadi tidak ada link verifikasi bot.
+        self.assertFalse(data["telegram"]["joined"])
+        self.assertEqual(data["telegram"]["join_url"],
+                         "https://t.me/SkyzeeReal")
+        self.assertNotIn("verify_url", data["telegram"])
         status, _ = self._post("/web/session", {"email": "bukan-email"})
         self.assertEqual(status, 400)
+
+    def test_telegram_join_gate_miniapp_and_web(self):
+        """Belum join Telegram: quiz-open ditolak reason=telegram di
+        Mini App dan web; telegram-check melaporkan joined False, lalu
+        True setelah API menyatakan member."""
+        token = bot.TELEGRAM_BOT_TOKEN
+        self.assertTrue(token, "TELEGRAM_BOT_TOKEN kosong di .env.local")
+        init_data = _make_init_data(self.MUSER, int(time.time()), token)
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=False)):
+            status, data = self._post(
+                "/miniapp/session", {"init_data": init_data})
+            self.assertEqual(status, 200)
+            if not data["unlocked"]:
+                self.assertFalse(data["telegram"]["joined"])
+                status, data = self._post(
+                    "/miniapp/telegram-check", {"init_data": init_data})
+                self.assertEqual(status, 200)
+                self.assertFalse(data["joined"])
+                status, data = self._post(
+                    "/miniapp/quiz-open", {"init_data": init_data})
+                self.assertEqual(status, 200)
+                self.assertFalse(data["verified"])
+                self.assertEqual(data["reason"], "telegram")
+            # Web: belum konfirmasi join = quiz-open ditolak; konfirmasi
+            # join dicatat tanpa cek API Telegram (Sky, 21 Des 2026).
+            # Email khusus tes ini supaya tidak mengotori tes session.
+            gate_email = "endpoint-gate-test@example.com"
+            status, data = self._post(
+                "/web/session", {"email": gate_email})
+            self.assertEqual(status, 200)
+            self.assertFalse(data["telegram"]["joined"])
+            status, data = self._post(
+                "/web/quiz-open", {"email": gate_email})
+            self.assertFalse(data.get("verified"))
+            self.assertEqual(data.get("reason"), "telegram")
+            status, data = self._post(
+                "/web/telegram-check", {"email": gate_email})
+            self.assertEqual(status, 200)
+            self.assertTrue(data["joined"])
+        with patch.object(bot, "check_telegram_membership",
+                          new=AsyncMock(return_value=True)):
+            status, data = self._post(
+                "/miniapp/telegram-check", {"init_data": init_data})
+            self.assertEqual(status, 200)
+            self.assertTrue(data["joined"])
 
     def test_admin_user_counting_only_ever_unlocked(self):
         """Aturan Sky 16 Des 2026: user dihitung hanya yang pernah

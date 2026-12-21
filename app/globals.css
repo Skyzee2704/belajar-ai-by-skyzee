@@ -548,6 +548,7 @@ input:focus, textarea:focus {
 .gate-step h3 { margin: 5px 0 7px; }
 .gate-step p { color: var(--secondary); font-size: 0.91rem; line-height: 1.65; margin-bottom: 16px; }
 .gate-step .btn { width: 100%; }
+.gate-step .btn + .btn { margin-top: 10px; }
 .gate-box .note { margin-top: 20px; }
 
 .otp-ico {

@@ -1565,7 +1565,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
                 source_badge,
                 badge_class,
                 status,
-                html.escape(_admin_time_wita(u["unlocked_at"])),
+                html.escape(_admin_time_wita(u.get("last_active_at") or u["unlocked_at"])),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
@@ -1625,7 +1625,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
         '<table>'
         f'<caption>Total: {len(users)} user</caption>'
         '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
-        '<th scope="col">Status Akses</th><th scope="col">Mulai</th>'
+        '<th scope="col">Status Akses</th><th scope="col" aria-sort="descending">Terakhir aktif ↓</th>'
         '<th scope="col">Berakhir</th></tr></thead><tbody>'
         + "".join(rows) + '</tbody></table></div>' + pager + '</section>'
         + '</main>',
@@ -2274,7 +2274,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
                 source_badge,
                 badge_class,
                 status,
-                html.escape(_admin_time_wita(u["unlocked_at"])),
+                html.escape(_admin_time_wita(u.get("last_active_at") or u["unlocked_at"])),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
@@ -2326,7 +2326,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
         '<table>'
         f'<caption>Total: {len(users)} user</caption>'
         '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
-        '<th scope="col">Status akses</th><th scope="col">Mulai</th>'
+        '<th scope="col">Status akses</th><th scope="col" aria-sort="descending">Terakhir aktif ↓</th>'
         '<th scope="col">Berakhir</th></tr></thead><tbody>'
         + "".join(rows) + '</tbody></table></div>' + pager + '</section>'
     )
@@ -2551,14 +2551,12 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
         tg_rows = await conn.fetch(
-            "SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at "
-            "FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE +
-            " ORDER BY u.unlocked_at DESC"
+            "SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at, u.last_seen_at "
+            "FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
         )
         web_rows = await conn.fetch(
             "SELECT w.email, w.unlock_until, w.created_at, w.last_seen_at "
-            "FROM web_users w WHERE " + _EVER_UNLOCKED_WEB_WHERE +
-            " ORDER BY w.last_seen_at DESC"
+            "FROM web_users w WHERE " + _EVER_UNLOCKED_WEB_WHERE
         )
     members: list[dict[str, Any]] = []
     for r in tg_rows:
@@ -2567,7 +2565,7 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
             "username": r["username"] or "", "email": None,
             "unlocked_at": r["unlocked_at"],
             "unlock_expires_at": r["unlock_expires_at"],
-            "last_active_at": r["unlocked_at"],
+            "last_active_at": max(r["unlocked_at"], r["last_seen_at"] or r["unlocked_at"]),
         })
     for r in web_rows:
         members.append({
@@ -2575,10 +2573,10 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
             "email": r["email"],
             "unlocked_at": r["created_at"],
             "unlock_expires_at": r["unlock_until"],
-            "last_active_at": r["last_seen_at"],
+            "last_active_at": max(r["created_at"], r["last_seen_at"] or r["created_at"]),
         })
     members.sort(
-        key=lambda m: m["last_active_at"] or datetime.min.replace(tzinfo=timezone.utc),
+        key=lambda m: (m["last_active_at"], m["unlocked_at"], m["user_id"] or 0, m["email"] or ""),
         reverse=True,
     )
     return members

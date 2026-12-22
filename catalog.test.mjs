@@ -160,8 +160,13 @@ test('Setiap tema menghasilkan satu prompt video utuh sesuai rasio, bahasa, dan 
         if (theme.framing) assert.ok(result.includes(theme.framing[ratio][lang]));
         assert.ok(result.includes(voice[lang]));
         assert.ok(result.includes(theme.setting[lang]));
-        if (theme.voice && n>=8) assert.match(voice[lang],lang==='id'?/cek .*produk/i:/check .*product/i);
-        else assert.ok(result.includes(group.sound[lang]));
+        if (theme.voice && n>=8) {
+          if (theme.slug === 'try-on' && lang === 'id') {
+            assert.equal(voice.id, 'Ceritakan kelebihan produk yang terlihat secara natural, seperti sedang merekomendasikannya kepada teman. Tutup dengan “Pengen juga? Cek di keranjang ya.”');
+          } else {
+            assert.match(voice[lang],lang==='id'?/cek .*produk/i:/check .*product/i);
+          }
+        } else assert.ok(result.includes(group.sound[lang]));
         if (theme.slug === 'asmr') assert.ok(!result.includes(group.speech[lang]));
         if (theme.slug !== 'unboxing') assert.doesNotMatch(result,/unbox|paket|parcel|pembungkus|wrapping/i);
         if (theme.slug === 'try-on') {

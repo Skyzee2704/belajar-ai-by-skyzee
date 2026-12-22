@@ -481,6 +481,14 @@ CREATE TABLE IF NOT EXISTS users (
                 unlocked_at TIMESTAMPTZ NOT NULL,
                 unlock_expires_at TIMESTAMPTZ NOT NULL
             );
+-- Jangan memberi timestamp migrasi pada pengguna lama.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'users'::regclass
+                   AND attname = 'last_seen_at' AND NOT attisdropped) THEN
+        ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+    END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS admin_login_attempts (
                 ip TEXT PRIMARY KEY,
                 attempts INTEGER NOT NULL DEFAULT 0,
@@ -672,11 +680,15 @@ async def get_unlock_status(
     db_path: Path = DB_PATH,
     username: str | None = None,
 ) -> dict[str, Any]:
-    """Ambil status unlock user beserta sisa waktu dan total klik tercatat."""
+    """Catat interaksi bot/Mini App dan ambil status tanpa memperpanjang akses."""
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            """SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at,
+            """WITH activity AS (
+                   UPDATE users SET last_seen_at = now()
+                   WHERE user_id = $1 AND (last_seen_at IS NULL OR last_seen_at < now())
+               )
+               SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at,
                       (SELECT COUNT(*) FROM click_logs WHERE user_id = $1) AS total_clicks
                FROM (SELECT $1::bigint AS id) AS requested
                LEFT JOIN users u ON u.user_id = requested.id""",

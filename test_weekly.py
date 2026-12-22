@@ -1,6 +1,7 @@
 """Ranking mingguan di aplikasi, admin dan simulator, tanpa layanan eksternal."""
 import asyncio
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -95,6 +96,43 @@ class WeeklyPreviewTests(TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+
+class AdminMemberOrderTests(TestCase):
+    def test_activity_across_sources_and_pages(self):
+        now = datetime(2026, 12, 22, 14, 35, tzinfo=timezone.utc)
+        old = now - timedelta(days=6)
+        tg = [{"user_id": i, "username": f"member{i:02}", "unlocked_at": old,
+               "last_seen_at": now - timedelta(minutes=i), "unlock_expires_at": now}
+              for i in range(21, 0, -1)]
+        tg.append(dict(tg[0], user_id=22, username="legacy", last_seen_at=None,
+                       unlocked_at=now - timedelta(minutes=25)))
+        web = [
+            {"email": "returning@example.org", "created_at": old,
+             "last_seen_at": now, "unlock_until": now + timedelta(hours=1)},
+            {"email": "new@example.org", "created_at": now - timedelta(seconds=90),
+             "last_seen_at": old, "unlock_until": now + timedelta(days=100)},
+        ]
+        conn = AsyncMock()
+        conn.fetch.side_effect = [tg, web]
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        with patch.object(bot, "init_db_pg", AsyncMock()), patch.object(bot, "get_pool", AsyncMock(return_value=pool)):
+            members = asyncio.run(admin._fetch_admin_members())
+        self.assertEqual([m["email"] or m["username"] for m in members[:4]],
+                         ["returning@example.org", "member01", "new@example.org", "member02"])
+        self.assertEqual(members[-1]["last_active_at"], tg[-1]["unlocked_at"])
+        for render in (admin._admin_member_panel_html, admin._admin_list_html):
+            first = render(members, page=1)
+            second = render(members, page=2)
+            self.assertIn('aria-sort="descending"', first)
+            self.assertIn("Terakhir aktif", first)
+            self.assertIn("22 Des 2026, 22:35 WITA", first)
+            self.assertLess(first.index("22:35 WITA"), first.index("22:34 WITA"))
+            self.assertIn("member18", first)
+            self.assertNotIn("member19", first)
+            self.assertIn("member19", second)
+            self.assertIn("legacy", second)
 
 
 class SharedRankingTests(TestCase):

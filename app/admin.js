@@ -194,7 +194,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   const locale = lang === 'id' ? 'id-ID' : 'en-GB';
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('active');
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState('');
   const [target, setTarget] = useState('all');
@@ -277,6 +277,22 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
     }).format(new Date(ts)) + ' WITA';
 
   const lastText = (h) => (h == null ? '—' : h < 1 ? a.justNow : h < 48 ? tr('hoursAgo', { n: num(h) }) : tr('daysAgo', { n: num(Math.round(h / 24)) }));
+
+  useEffect(() => {
+    if (view !== 'admin-member') return;
+    const next = members.reduce((end, m) => m.active ? Math.min(end, m.until) : end, Infinity);
+    if (!Number.isFinite(next)) return;
+    const expire = () => {
+      const now = Date.now();
+      setMembers(list => list.map(m => m.active && m.until <= now ? {...m, active: false} : m));
+    };
+    const timer = setTimeout(expire, Math.min(next - Date.now(), 2147483647));
+    document.addEventListener('visibilitychange', expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+    };
+  }, [members, view]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -450,7 +466,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               [summary.total, a.totalMembers, false],
               [summary.telegram, a.fromTelegram, false],
               [summary.web, a.fromWeb, false],
-              [summary.active, a.activeNow, true],
+              [members.filter(m => m.active).length, a.activeNow, true],
             ].map(([n, label, hot], i) => (
               <Reveal key={label} delay={i * 80}>
                 <div className={`admin-stat${hot ? ' hot' : ''}`}>

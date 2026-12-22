@@ -117,16 +117,55 @@ class AdminMemberOrderTests(TestCase):
             members = asyncio.run(admin._fetch_admin_members())
         self.assertEqual(members[0]["email"], "active@example.org")
         self.assertEqual([m["last_active_at"] for m in members[1:]], [start, start])
-        for render in (admin._admin_member_panel_html, admin._admin_list_html):
-            body = render(members)
-            self.assertNotIn("23:00 WITA", body)
-            self.assertEqual(body.count("22 Des 2026, 09:00 WITA"), 2)
+        with patch.object(admin, "datetime") as clock:
+            clock.now.return_value = now
+            for render in (admin._admin_member_panel_html, admin._admin_list_html):
+                body = render(members)
+                self.assertIn("active@example.org", body)
+                self.assertNotIn("expired@example.org", body)
+                self.assertNotIn("@expired", body)
+                self.assertIn("<b>3</b><span>Total pengguna</span>", body)
+                self.assertIn("<b>1</b><span>Akses aktif</span>", body)
+
+    def test_member_panel_excludes_expired_before_paging(self):
+        # 00.38 WITA masih aktif, tepat pukul 00.40 akses berakhir.
+        end = datetime(2026, 12, 22, 16, 40, tzinfo=timezone.utc)
+        web = {"source": "web", "email": "returning@example.org",
+               "unlocked_at": end - timedelta(hours=12), "unlock_expires_at": end,
+               "last_active_at": end - timedelta(minutes=2)}
+        telegram = [{"source": "telegram", "user_id": i, "username": f"member{i:02}",
+                     "unlocked_at": end - timedelta(hours=1),
+                     "last_active_at": end - timedelta(minutes=i+3),
+                     "unlock_expires_at": end + timedelta(hours=11)} for i in range(21)]
+        users = [web, *telegram]
+        with patch.object(admin, "datetime") as clock:
+            clock.now.return_value = end - timedelta(minutes=1)
+            before = admin._admin_member_panel_html(users)
+            self.assertIn(web["email"], before)
+            self.assertIn("23 Des 2026, 00:38 WITA", before)
+            self.assertIn("23 Des 2026, 00:40 WITA", before)
+            clock.now.return_value = end
+            first = admin._admin_spa_html(users, None, "member")
+            second = admin._admin_member_panel_html(users, 2)
+            self.assertNotIn(web["email"], first + second)
+            self.assertIn("member19", first)
+            self.assertNotIn("member20", first)
+            self.assertIn("member20", second)
+            self.assertIn("Menampilkan 21 sampai 21 dari 21", second)
+            self.assertIn("<b>22</b><span>Total pengguna</span>", first)
+            self.assertIn("<b>21</b><span>Akses aktif</span>", first)
+            self.assertNotIn("Kadaluarsa", first)
+            clock.now.return_value = end + timedelta(hours=12)
+            empty = admin._admin_member_panel_html(users, 2)
+            self.assertIn("Tidak ada pengguna dengan akses aktif.", empty)
+            self.assertNotIn("member20", empty)
+            self.assertNotIn("admin-pager", empty)
 
     def test_activity_across_sources_and_pages(self):
         now = datetime(2026, 12, 22, 14, 35, tzinfo=timezone.utc)
         old = now - timedelta(days=6)
         tg = [{"user_id": i, "username": f"member{i:02}", "unlocked_at": old,
-               "last_seen_at": now - timedelta(minutes=i), "unlock_expires_at": now}
+               "last_seen_at": now - timedelta(minutes=i), "unlock_expires_at": now + timedelta(hours=1)}
               for i in range(21, 0, -1)]
         tg.append(dict(tg[0], user_id=22, username="legacy", last_seen_at=None,
                        unlocked_at=now - timedelta(minutes=25)))
@@ -146,8 +185,10 @@ class AdminMemberOrderTests(TestCase):
                          ["returning@example.org", "member01", "new@example.org", "member02"])
         self.assertEqual(members[-1]["last_active_at"], tg[-1]["unlocked_at"])
         for render in (admin._admin_member_panel_html, admin._admin_list_html):
-            first = render(members, page=1)
-            second = render(members, page=2)
+            with patch.object(admin, "datetime") as clock:
+                clock.now.return_value = now
+                first = render(members, page=1)
+                second = render(members, page=2)
             self.assertIn('aria-sort="descending"', first)
             self.assertIn("Terakhir aktif", first)
             self.assertIn("22 Des 2026, 22:35 WITA", first)

@@ -1514,120 +1514,19 @@ def _page_window(current: int, total: int) -> list[int | str]:
     return out
 
 
+_ADMIN_MEMBER_LEAD = (
+    "Tabel hanya menampilkan pengguna yang aksesnya masih aktif. "
+    "Total pengguna mencakup semua yang pernah lolos kuis."
+)
+
+
 def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
-    """Halaman /admin/member: daftar user (read-only), 20 per halaman.
-
-    `users` hanya berisi user yang pernah berhasil jawab kuis / dapat
-    akses (lihat _fetch_admin_members); ringkasan dihitung dari semua,
-    tabel menampilkan satu halaman.
-    """
-    now = datetime.now(timezone.utc)
-    summary_counts = _members_summary(users)
-    active_count = summary_counts["active"]
-    pages = max(1, (len(users) + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
-    page = min(max(1, page), pages)
-    page_users = users[(page - 1) * _ADMIN_USERS_PER_PAGE: page * _ADMIN_USERS_PER_PAGE]
-    rows = []
-    for u in page_users:
-        expires = u["unlock_expires_at"]
-        active = expires is not None and expires > now
-        status = "Aktif" if active else "Kadaluarsa"
-        badge_class = "status-badge on" if active else "status-badge"
-        if u.get("source") == "web":
-            member_label = str(u.get("email") or "")
-            member_small = "Web email"
-            ava_cls = "member-ava web"
-            ava_icon = _ADMIN_MAIL_ICON
-            source_badge = (
-                '<span class="source-badge web">'
-                + _ADMIN_MAIL_ICON + 'Web email</span>'
-            )
-        else:
-            username = str(u["username"] or "")
-            member_label = "@" + username if username else "Tanpa username"
-            member_small = "ID " + str(u["user_id"])
-            ava_cls = "member-ava"
-            ava_icon = _ADMIN_SEND_ICON
-            source_badge = (
-                '<span class="source-badge telegram">'
-                + _ADMIN_SEND_ICON + 'Telegram</span>'
-            )
-        rows.append(
-            '<tr><td><div class="member-id">'
-            '<span class="' + ava_cls + '">' + ava_icon + '</span>'
-            '<span><span class="mono">{}</span>'
-            '<small>{}</small></span></div></td>'
-            '<td>{}</td>'
-            '<td><span class="{}"><span class="dot"></span>{}</span></td>'
-            '<td class="mono date">{}</td><td class="mono date">{}</td></tr>'.format(
-                html.escape(member_label),
-                html.escape(member_small),
-                source_badge,
-                badge_class,
-                status,
-                html.escape(_admin_time_wita(u.get("last_active_at", u["unlocked_at"]))),
-                html.escape(_admin_time_wita(u["unlock_expires_at"])),
-            )
-        )
-    if not rows:
-        rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
-    if pages > 1:
-        def _pager_link(n: int, label: str, cls: str = "") -> str:
-            return (f'<a class="{cls}" href="/admin/member?page={n}">'
-                    f'{label}</a>')
-        nums = "".join(
-            '<span class="pager-ellipsis" aria-hidden="true">…</span>'
-            if n == "…" else
-            _pager_link(n, str(n), "current" if n == page else "")
-            for n in _page_window(page, pages)
-        )
-        prev_link = (_pager_link(page - 1, "Sebelumnya") if page > 1
-                     else '<a class="disabled" aria-disabled="true">Sebelumnya</a>')
-        next_link = (_pager_link(page + 1, "Berikutnya") if page < pages
-                     else '<a class="disabled" aria-disabled="true">Berikutnya</a>')
-        first = (page - 1) * _ADMIN_USERS_PER_PAGE + 1 if users else 0
-        last = min(page * _ADMIN_USERS_PER_PAGE, len(users))
-        pager = (
-            '<div class="admin-pager"><span>Menampilkan '
-            f'{first} sampai {last} dari {len(users)} user</span>'
-            f'<span class="pager-btns">{prev_link}{nums}{next_link}</span>'
-            f'<span class="mono">Halaman {page} dari {pages}</span></div>'
-        )
-    else:
-        pager = ""
-    def _fmt_num(n: int) -> str:
-        return f"{n:,}".replace(",", ".")
-
-    summary = (
-        '<div class="admin-summary">'
-        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["total"]) + '</b>'
-        '<span>Total pengguna</span></div>'
-        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["telegram"]) + '</b>'
-        '<span>Dari Telegram</span></div>'
-        '<div class="admin-stat"><b>' + _fmt_num(summary_counts["web"]) + '</b>'
-        '<span>Dari web</span></div>'
-        '<div class="admin-stat hot"><b>' + _fmt_num(active_count) + '</b>'
-        '<span>Akses aktif</span></div></div>'
-    )
+    """Gunakan panel yang sama untuk halaman lama dan admin terpadu."""
     return _admin_page(
         "Admin | Daftar User",
         _admin_header("member")
-        + _admin_heading(
-            "member",
-            "Daftar pengguna",
-            "User Telegram dari bot dan user web email yang pernah berhasil "
-            "jawab kuis, dalam satu daftar. Sumbernya ditandai di tiap baris.",
-        )
-        + summary
-        + '<section class="table-card" aria-labelledby="users-title">'
-        '<h2 id="users-title" hidden>Admin User</h2>'
-        '<div class="table-scroll" role="region" aria-label="Daftar user" tabindex="0">'
-        '<table>'
-        f'<caption>Total: {len(users)} user</caption>'
-        '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
-        '<th scope="col">Status Akses</th><th scope="col" aria-sort="descending">Terakhir aktif ↓</th>'
-        '<th scope="col">Berakhir</th></tr></thead><tbody>'
-        + "".join(rows) + '</tbody></table></div>' + pager + '</section>'
+        + _admin_heading("member", "Daftar pengguna", _ADMIN_MEMBER_LEAD)
+        + _admin_member_panel_html(users, page=page)
         + '</main>',
     )
 
@@ -2169,7 +2068,7 @@ def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
 _ADMIN_SPA_JS = r"""
 (function(){
 var META={
-  member:{title:"Daftar pengguna",lead:"Pengguna Telegram dan web yang pernah menjawab kuis dengan benar dan mendapat akses."},
+  member:{title:"Daftar pengguna",lead:"Tabel hanya menampilkan pengguna yang aksesnya masih aktif. Total pengguna mencakup semua yang pernah lolos kuis."},
   broadcast:{title:"Broadcast",lead:"Siapkan pengumuman dan periksa tampilannya sebelum mengirim."},
   stats:{title:"Statistik",lead:"Bandingkan klik repo, tutorial, marketplace, dan menu Prompt AI dari web, Mini App, dan bot."}
 };
@@ -2177,6 +2076,42 @@ var hTitle=document.getElementById("admin-page-title");
 var hLead=document.getElementById("admin-page-lead");
 var tabs=document.querySelectorAll("[data-admin-tab]");
 var panels=document.querySelectorAll("[data-panel]");
+var memberPanel=document.getElementById("panel-member");
+var loadedAt=Date.now(), expiryTimer, refreshing=false;
+
+// Only refresh the member panel so switching tabs never discards a broadcast draft.
+async function checkExpiry(){
+  clearTimeout(expiryTimer);
+  if(refreshing || document.hidden || !memberPanel.classList.contains("active"))return;
+  var table=memberPanel.querySelector("[data-next-expiry-ms]");
+  if(!table)return;
+  var elapsed=Date.now()-loadedAt;
+  var delay=Number(table.dataset.nextExpiryMs)-elapsed;
+  if(delay>0){
+    expiryTimer=setTimeout(checkExpiry,Math.min(delay,2147483647));
+    return;
+  }
+  memberPanel.querySelectorAll("[data-remaining-ms]").forEach(function(row){
+    if(Number(row.dataset.remainingMs)<=elapsed)row.remove();
+  });
+  refreshing=true;
+  try{
+    var response=await fetch("/admin/member?page="+table.dataset.page,{cache:"no-store"});
+    if(!response.ok)throw Error();
+    var doc=new DOMParser().parseFromString(await response.text(),"text/html");
+    var fresh=doc.getElementById("panel-member");
+    if(!fresh)throw Error();
+    memberPanel.replaceChildren(...fresh.childNodes);
+    loadedAt=Date.now();
+    expiryTimer=setTimeout(checkExpiry,0);
+  }catch(error){
+    expiryTimer=setTimeout(checkExpiry,15000);
+  }finally{
+    refreshing=false;
+  }
+}
+document.addEventListener("visibilitychange",checkExpiry);
+window.addEventListener("pageshow",checkExpiry);
 function activate(name){
   if(!META[name])name="member";
   for(var i=0;i<tabs.length;i++){
@@ -2191,6 +2126,7 @@ function activate(name){
   if(hTitle)hTitle.textContent=META[name].title;
   if(hLead)hLead.textContent=META[name].lead;
   document.title="Admin | "+META[name].title;
+  checkExpiry();
 }
 var initialTab=document.querySelector("[data-admin-tab].active").dataset.adminTab;
 function restoreTab(){
@@ -2235,19 +2171,22 @@ for(var k=0;k<sBtns.length;k++){
 
 
 def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
-    """Isi panel member untuk halaman admin terpadu 1-halaman."""
+    """Ringkasan mencakup riwayat kuis. Saring akses sebelum membagi halaman."""
     now = datetime.now(timezone.utc)
-    summary_counts = _members_summary(users)
-    active_count = summary_counts["active"]
-    pages = max(1, (len(users) + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
+    summary_counts = _members_summary(users, now)
+    users = [u for u in users if _member_is_active(u, now)]
+    active_count = len(users)
+    refresh_attrs = ""
+    if users:
+        next_expiry = min(u["unlock_expires_at"] for u in users)
+        delay_ms = max(1, int((next_expiry - now).total_seconds() * 1000))
+        refresh_attrs = f' data-next-expiry-ms="{delay_ms}"'
+    pages = max(1, (active_count + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
     page = min(max(1, page), pages)
     page_users = users[(page - 1) * _ADMIN_USERS_PER_PAGE: page * _ADMIN_USERS_PER_PAGE]
     rows = []
     for u in page_users:
-        expires = u["unlock_expires_at"]
-        active = expires is not None and expires > now
-        status = "Aktif" if active else "Kadaluarsa"
-        badge_class = "status-badge on" if active else "status-badge"
+        remaining_ms = max(1, int((u["unlock_expires_at"] - now).total_seconds() * 1000))
         if u.get("source") == "web":
             member_label = str(u.get("email") or "")
             member_small = "Web email"
@@ -2262,24 +2201,22 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
             ava_icon = _ADMIN_SEND_ICON
             source_badge = '<span class="source-badge telegram">' + _ADMIN_SEND_ICON + 'Telegram</span>'
         rows.append(
-            '<tr><td><div class="member-id">'
+            f'<tr data-remaining-ms="{remaining_ms}"><td><div class="member-id">'
             '<span class="' + ava_cls + '">' + ava_icon + '</span>'
             '<span><span class="mono">{}</span>'
             '<small>{}</small></span></div></td>'
             '<td>{}</td>'
-            '<td><span class="{}"><span class="dot"></span>{}</span></td>'
+            '<td><span class="status-badge on"><span class="dot"></span>Aktif</span></td>'
             '<td class="mono date">{}</td><td class="mono date">{}</td></tr>'.format(
                 html.escape(member_label),
                 html.escape(member_small),
                 source_badge,
-                badge_class,
-                status,
                 html.escape(_admin_time_wita(u.get("last_active_at", u["unlocked_at"]))),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
     if not rows:
-        rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
+        rows.append('<tr><td colspan="5" class="empty-state">Tidak ada pengguna dengan akses aktif.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
             return f'<a class="{cls}" href="/admin/member?page={n}">{label}</a>'
@@ -2323,8 +2260,8 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
         + '<section class="table-card" aria-labelledby="users-title">'
         '<h2 id="users-title" hidden>Admin User</h2>'
         '<div class="table-scroll" role="region" aria-label="Daftar user" tabindex="0">'
-        '<table>'
-        f'<caption>Total: {len(users)} user</caption>'
+        f'<table data-page="{page}"{refresh_attrs}>'
+        f'<caption>Pengguna dengan akses aktif ({active_count})</caption>'
         '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
         '<th scope="col">Status akses</th><th scope="col" aria-sort="descending">Terakhir aktif ↓</th>'
         '<th scope="col">Berakhir</th></tr></thead><tbody>'
@@ -2345,7 +2282,7 @@ def _admin_spa_html(
     headings = {
         "member": (
             "Daftar pengguna",
-            "Pengguna Telegram dan web yang pernah menjawab kuis dengan benar dan mendapat akses.",
+            _ADMIN_MEMBER_LEAD,
         ),
         "broadcast": (
             "Broadcast",
@@ -2582,16 +2519,18 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
     return members
 
 
-def _members_summary(members: list[dict[str, Any]]) -> dict[str, int]:
-    now = datetime.now(timezone.utc)
+def _member_is_active(member: dict[str, Any], now: datetime) -> bool:
+    expires = member["unlock_expires_at"]
+    return expires is not None and expires > now
+
+
+def _members_summary(members: list[dict[str, Any]], now: datetime | None = None) -> dict[str, int]:
+    now = now or datetime.now(timezone.utc)
     return {
         "total": len(members),
         "telegram": sum(1 for m in members if m.get("source", "telegram") == "telegram"),
         "web": sum(1 for m in members if m.get("source") == "web"),
-        "active": sum(
-            1 for m in members
-            if m["unlock_expires_at"] is not None and m["unlock_expires_at"] > now
-        ),
+        "active": sum(_member_is_active(m, now) for m in members),
     }
 
 
@@ -2994,7 +2933,8 @@ class handler(BaseHTTPRequestHandler):
             page = int((params.get("page") or ["1"])[0])
         except ValueError:
             page = 1
-        self._send_html(200, _admin_spa_html(users, stats, initial_tab=initial_tab, page=page))
+        self._send_html(200, _admin_spa_html(users, stats, initial_tab=initial_tab, page=page),
+                        {"Cache-Control": "private, no-store"})
 
     def _handle_admin_login_get(self) -> None:
         """GET /admin atau /admin/login: langsung tampilkan SPA admin jika
@@ -3343,7 +3283,7 @@ class handler(BaseHTTPRequestHandler):
                 now = datetime.now(timezone.utc)
                 self._send_json(200, {
                     "ok": True,
-                    "summary": _members_summary(members),
+                    "summary": _members_summary(members, now),
                     "members": [{
                         "source": m["source"],
                         "identity": (m["email"] if m["source"] == "web"
@@ -3351,8 +3291,7 @@ class handler(BaseHTTPRequestHandler):
                                            else "Tanpa username")),
                         "user_id": m["user_id"],
                         "email": m["email"],
-                        "active": bool(m["unlock_expires_at"]
-                                       and m["unlock_expires_at"] > now),
+                        "active": _member_is_active(m, now),
                         "unlock_until": (m["unlock_expires_at"].isoformat()
                                          if m["unlock_expires_at"] else None),
                         "last_active_at": (m["last_active_at"].isoformat()

@@ -348,15 +348,15 @@ class AdminTimeDisplayTest(unittest.TestCase):
             body = webhook._admin_list_html(users)
         self.assertIn('<td class="mono date">02 Des 2026, 03:15 WITA</td>', body)
         self.assertIn('<td class="mono date">02 Des 2026, 04:15 WITA</td>', body)
-        self.assertIn('<td class="mono date">02 Des 2026, 02:45 WITA</td>', body)
-        self.assertIn('<td class="mono date">02 Des 2026, 03:45 WITA</td>', body)
-        self.assertEqual(body.count('<td class="mono date">—</td>'), 2)
+        self.assertNotIn("@expired", body)
+        self.assertNotIn("ID 3<", body)
+        self.assertNotIn('<td class="mono date">02 Des 2026, 03:45 WITA</td>', body)
+        self.assertIn("<b>3</b><span>Total pengguna</span>", body)
+        self.assertIn("<b>1</b><span>Akses aktif</span>", body)
         self.assertEqual(
             body.count('<span class="status-badge on"><span class="dot"></span>Aktif</span>'), 1
         )
-        self.assertEqual(
-            body.count('<span class="status-badge"><span class="dot"></span>Kadaluarsa</span>'), 2
-        )
+        self.assertNotIn("Kadaluarsa", body)
         self.assertEqual(users[0]["unlock_expires_at"], now + timedelta(minutes=30))
 
 

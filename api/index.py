@@ -1515,8 +1515,8 @@ def _page_window(current: int, total: int) -> list[int | str]:
 
 
 _ADMIN_MEMBER_LEAD = (
-    "Tabel hanya menampilkan pengguna yang aksesnya masih aktif. "
-    "Total pengguna mencakup semua yang pernah lolos kuis."
+    "Semua pengguna yang pernah lolos kuis. Akses aktif di atas, lalu kedaluwarsa. "
+    "Tiap kelompok diurutkan dari aktivitas terbaru."
 )
 
 
@@ -2068,7 +2068,7 @@ def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
 _ADMIN_SPA_JS = r"""
 (function(){
 var META={
-  member:{title:"Daftar pengguna",lead:"Tabel hanya menampilkan pengguna yang aksesnya masih aktif. Total pengguna mencakup semua yang pernah lolos kuis."},
+  member:{title:"Daftar pengguna",lead:"Semua pengguna yang pernah lolos kuis. Akses aktif di atas, lalu kedaluwarsa. Tiap kelompok diurutkan dari aktivitas terbaru."},
   broadcast:{title:"Broadcast",lead:"Siapkan pengumuman dan periksa tampilannya sebelum mengirim."},
   stats:{title:"Statistik",lead:"Bandingkan klik repo, tutorial, marketplace, dan menu Prompt AI dari web, Mini App, dan bot."}
 };
@@ -2091,9 +2091,6 @@ async function checkExpiry(){
     expiryTimer=setTimeout(checkExpiry,Math.min(delay,2147483647));
     return;
   }
-  memberPanel.querySelectorAll("[data-remaining-ms]").forEach(function(row){
-    if(Number(row.dataset.remainingMs)<=elapsed)row.remove();
-  });
   refreshing=true;
   try{
     var response=await fetch("/admin/member?page="+table.dataset.page,{cache:"no-store"});
@@ -2171,22 +2168,22 @@ for(var k=0;k<sBtns.length;k++){
 
 
 def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
-    """Ringkasan mencakup riwayat kuis. Saring akses sebelum membagi halaman."""
+    """Kelompokkan semua peserta yang lolos kuis sebelum membagi halaman."""
     now = datetime.now(timezone.utc)
     summary_counts = _members_summary(users, now)
-    users = [u for u in users if _member_is_active(u, now)]
-    active_count = len(users)
+    users = _members_active_first(users, now)
+    active_count = summary_counts["active"]
     refresh_attrs = ""
-    if users:
-        next_expiry = min(u["unlock_expires_at"] for u in users)
+    if active_count:
+        next_expiry = min(u["unlock_expires_at"] for u in users[:active_count])
         delay_ms = max(1, int((next_expiry - now).total_seconds() * 1000))
         refresh_attrs = f' data-next-expiry-ms="{delay_ms}"'
-    pages = max(1, (active_count + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
+    pages = max(1, (len(users) + _ADMIN_USERS_PER_PAGE - 1) // _ADMIN_USERS_PER_PAGE)
     page = min(max(1, page), pages)
     page_users = users[(page - 1) * _ADMIN_USERS_PER_PAGE: page * _ADMIN_USERS_PER_PAGE]
     rows = []
     for u in page_users:
-        remaining_ms = max(1, int((u["unlock_expires_at"] - now).total_seconds() * 1000))
+        active = _member_is_active(u, now)
         if u.get("source") == "web":
             member_label = str(u.get("email") or "")
             member_small = "Web email"
@@ -2201,22 +2198,24 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
             ava_icon = _ADMIN_SEND_ICON
             source_badge = '<span class="source-badge telegram">' + _ADMIN_SEND_ICON + 'Telegram</span>'
         rows.append(
-            f'<tr data-remaining-ms="{remaining_ms}"><td><div class="member-id">'
+            '<tr><td><div class="member-id">'
             '<span class="' + ava_cls + '">' + ava_icon + '</span>'
             '<span><span class="mono">{}</span>'
             '<small>{}</small></span></div></td>'
             '<td>{}</td>'
-            '<td><span class="status-badge on"><span class="dot"></span>Aktif</span></td>'
+            '<td><span class="status-badge{}"><span class="dot"></span>{}</span></td>'
             '<td class="mono date">{}</td><td class="mono date">{}</td></tr>'.format(
                 html.escape(member_label),
                 html.escape(member_small),
                 source_badge,
+                " on" if active else "",
+                "Aktif" if active else "Kedaluwarsa",
                 html.escape(_admin_time_wita(u.get("last_active_at", u["unlocked_at"]))),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
     if not rows:
-        rows.append('<tr><td colspan="5" class="empty-state">Tidak ada pengguna dengan akses aktif.</td></tr>')
+        rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang lolos kuis.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
             return f'<a class="{cls}" href="/admin/member?page={n}">{label}</a>'
@@ -2261,7 +2260,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
         '<h2 id="users-title" hidden>Admin User</h2>'
         '<div class="table-scroll" role="region" aria-label="Daftar user" tabindex="0">'
         f'<table data-page="{page}"{refresh_attrs}>'
-        f'<caption>Pengguna dengan akses aktif ({active_count})</caption>'
+        f'<caption>Semua pengguna ({_fmt_num(len(users))})</caption>'
         '<thead><tr><th scope="col">User</th><th scope="col">Sumber</th>'
         '<th scope="col">Status akses</th><th scope="col" aria-sort="descending">Terakhir aktif ↓</th>'
         '<th scope="col">Berakhir</th></tr></thead><tbody>'
@@ -2522,6 +2521,11 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
 def _member_is_active(member: dict[str, Any], now: datetime) -> bool:
     expires = member["unlock_expires_at"]
     return expires is not None and expires > now
+
+
+def _members_active_first(members: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
+    # Stable sort mempertahankan urutan aktivitas terbaru dari _fetch_admin_members.
+    return sorted(members, key=lambda m: _member_is_active(m, now), reverse=True)
 
 
 def _members_summary(members: list[dict[str, Any]], now: datetime | None = None) -> dict[str, int]:
@@ -3296,7 +3300,7 @@ class handler(BaseHTTPRequestHandler):
                                          if m["unlock_expires_at"] else None),
                         "last_active_at": (m["last_active_at"].isoformat()
                                            if m["last_active_at"] else None),
-                    } for m in members],
+                    } for m in _members_active_first(members, now)],
                 })
                 return
             if method == "GET" and action == "stats":

@@ -35,7 +35,7 @@ const ACOPY = {
     webEmail: 'Web',
     allStatus: 'Semua status',
     active: 'Aktif',
-    locked: 'Terkunci',
+    locked: 'Kedaluwarsa',
     colMember: 'User',
     colSource: 'Sumber',
     colStatus: 'Status akses',
@@ -49,7 +49,6 @@ const ACOPY = {
     hoursAgo: '{n} jam lalu',
     daysAgo: '{n} hari lalu',
     justNow: 'Baru saja',
-    expired: 'Berakhir',
     messageLabel: 'Isi pesan',
     messagePlaceholder: 'Tulis pesan broadcast untuk user di sini...',
     targetLabel: 'Target penerima',
@@ -121,7 +120,7 @@ const ACOPY = {
     webEmail: 'Web',
     allStatus: 'All statuses',
     active: 'Active',
-    locked: 'Locked',
+    locked: 'Expired',
     colMember: 'User',
     colSource: 'Source',
     colStatus: 'Access status',
@@ -135,7 +134,6 @@ const ACOPY = {
     hoursAgo: '{n} hours ago',
     daysAgo: '{n} days ago',
     justNow: 'Just now',
-    expired: 'Expired',
     messageLabel: 'Message',
     messagePlaceholder: 'Write your broadcast message here...',
     targetLabel: 'Target audience',
@@ -194,7 +192,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   const locale = lang === 'id' ? 'id-ID' : 'en-GB';
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState('');
   const [target, setTarget] = useState('all');
@@ -222,9 +220,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         identity: m.identity,
         active: m.active,
         until: m.unlock_until ? Date.parse(m.unlock_until) : 0,
-        lastHours: m.last_active_at
-          ? Math.max(0, (Date.now() - Date.parse(m.last_active_at)) / 3600000)
-          : null,
+        lastActiveAt: m.last_active_at ? Date.parse(m.last_active_at) : null,
       })));
       setSummary(memberPayload.summary);
       const splitTotal = Math.max(1, statsPayload.total_clicks);
@@ -276,7 +272,12 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date(ts)) + ' WITA';
 
-  const lastText = (h) => (h == null ? '—' : h < 1 ? a.justNow : h < 48 ? tr('hoursAgo', { n: num(h) }) : tr('daysAgo', { n: num(Math.round(h / 24)) }));
+  const lastText = (timestamp) => {
+    if (timestamp == null) return '—';
+    const hours = (Date.now() - timestamp) / 3600000;
+    if (hours < 1) return a.justNow;
+    return hours < 48 ? tr('hoursAgo', { n: num(hours) }) : tr('daysAgo', { n: num(Math.round(hours / 24)) });
+  };
 
   useEffect(() => {
     if (view !== 'admin-member') return;
@@ -300,7 +301,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       (sourceFilter === 'all' || m.source === sourceFilter) &&
       (statusFilter === 'all' || (statusFilter === 'active') === m.active) &&
       (!q || m.identity.toLowerCase().includes(q))
-    );
+    ).sort((a, b) => Number(b.active) - Number(a.active) || b.lastActiveAt - a.lastActiveAt);
   }, [members, query, sourceFilter, statusFilter]);
 
   const perPage = 20;
@@ -565,9 +566,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
                           </span>
                         </td>
                         <td data-label={a.colUntil} className="mono small-cell">
-                          {m.active ? fmtUntil(m.until) : a.expired}
+                          {m.until ? fmtUntil(m.until) : '—'}
                         </td>
-                        <td data-label={a.colLast} className="small-cell">{lastText(m.lastHours)}</td>
+                        <td data-label={a.colLast} className="small-cell">{lastText(m.lastActiveAt)}</td>
                       </tr>
                     ))}
                   </tbody>

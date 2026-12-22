@@ -122,12 +122,13 @@ class AdminMemberOrderTests(TestCase):
             for render in (admin._admin_member_panel_html, admin._admin_list_html):
                 body = render(members)
                 self.assertIn("active@example.org", body)
-                self.assertNotIn("expired@example.org", body)
-                self.assertNotIn("@expired", body)
+                self.assertLess(body.index("active@example.org"), body.index("expired@example.org"))
+                self.assertLess(body.index("active@example.org"), body.index("@expired"))
+                self.assertEqual(body.count(">Kedaluwarsa</span>"), 2)
                 self.assertIn("<b>3</b><span>Total pengguna</span>", body)
                 self.assertIn("<b>1</b><span>Akses aktif</span>", body)
 
-    def test_member_panel_excludes_expired_before_paging(self):
+    def test_member_panel_groups_active_first_before_paging(self):
         # 00.38 WITA masih aktif, tepat pukul 00.40 akses berakhir.
         end = datetime(2026, 12, 22, 16, 40, tzinfo=timezone.utc)
         web = {"source": "web", "email": "returning@example.org",
@@ -147,18 +148,26 @@ class AdminMemberOrderTests(TestCase):
             clock.now.return_value = end
             first = admin._admin_spa_html(users, None, "member")
             second = admin._admin_member_panel_html(users, 2)
-            self.assertNotIn(web["email"], first + second)
+            self.assertNotIn(web["email"], first)
+            self.assertLess(second.index("member20"), second.index(web["email"]))
+            self.assertIn(">Kedaluwarsa</span>", second)
+            self.assertIn('data-next-expiry-ms="39600000"', first)
             self.assertIn("member19", first)
             self.assertNotIn("member20", first)
             self.assertIn("member20", second)
-            self.assertIn("Menampilkan 21 sampai 21 dari 21", second)
+            self.assertIn("Menampilkan 21 sampai 22 dari 22", second)
             self.assertIn("<b>22</b><span>Total pengguna</span>", first)
             self.assertIn("<b>21</b><span>Akses aktif</span>", first)
-            self.assertNotIn("Kadaluarsa", first)
+            self.assertNotIn(">Kedaluwarsa</span>", first)
             clock.now.return_value = end + timedelta(hours=12)
-            empty = admin._admin_member_panel_html(users, 2)
-            self.assertIn("Tidak ada pengguna dengan akses aktif.", empty)
-            self.assertNotIn("member20", empty)
+            expired = admin._admin_member_panel_html(users)
+            self.assertLess(expired.index(web["email"]), expired.index("member00"))
+            self.assertEqual(expired.count(">Kedaluwarsa</span>"), 20)
+            self.assertIn("<b>0</b><span>Akses aktif</span>", expired)
+            self.assertNotIn("data-next-expiry-ms", expired)
+            self.assertIn("member20", admin._admin_member_panel_html(users, 2))
+            empty = admin._admin_member_panel_html([])
+            self.assertIn("Belum ada pengguna yang lolos kuis.", empty)
             self.assertNotIn("admin-pager", empty)
 
     def test_activity_across_sources_and_pages(self):

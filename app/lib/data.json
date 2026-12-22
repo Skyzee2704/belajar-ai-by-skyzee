@@ -4227,26 +4227,29 @@
       "en": "The adult creator is already wearing the pictured item in the first frame and keeps it on throughout."
      },
      "short": {
-      "id": "Buat satu gerakan alami yang memperlihatkan produk saat dipakai.",
-      "en": "Make one natural movement that shows the item being worn."
+      "id": "Buat satu gerakan santai yang memperlihatkan produk secara utuh.",
+      "en": "Make one natural movement that shows the entire item."
      },
      "shots": [
       {
-       "id": "Tampilkan gaya keseluruhan dari depan.",
-       "en": "Show the full look from the front."
+       "from": 8,
+       "id": "Tampilkan gaya keseluruhan dari depan. Kreator bergerak santai. Pertahankan bentuk tubuh dan proporsi produk.",
+       "en": "Show the full look from the front. Let the creator move naturally. Preserve body shape and product proportions."
       },
       {
-       "id": "Kreator bergerak santai. Pertahankan bentuk tubuh dan proporsi produk.",
-       "en": "Have the creator move naturally. Preserve body shape and product proportions."
-      },
-      {
+       "from": 30,
        "id": "Sorot detailnya sebentar, lalu kembali ke tampilan utuh.",
        "en": "Show a detail up close, then return to the full look."
+      },
+      {
+       "from": 60,
+       "id": "Perlihatkan bagaimana produk mengikuti gerakan tubuh dari sudut yang terlihat di foto.",
+       "en": "Show how the item moves with the body from an angle visible in the photo."
       }
      ],
      "voice": {
       "id": "Ceritakan kelebihan produk yang terlihat secara natural, seperti sedang merekomendasikannya kepada teman. Tutup dengan “Pengen juga? Cek di keranjang ya.”",
-      "en": "Mention one visible styling detail. Close with “Like the look? Check the product page for details.”"
+      "en": "Talk about visible strengths naturally, as if recommending the item to a friend. Close with “Want one too? Check the shopping cart.”"
      },
      "tags": [
       "tryon",
@@ -4280,30 +4283,38 @@
       "en": "Reveal what’s inside and zoom in on one detail worth a closer look."
      },
      "setting": {
-      "id": "Rekam dari atas saat tangan membuka paket di meja.",
-      "en": "Film from above as hands open a parcel on a table."
+      "id": "Rekam meja dari atas. Di awal, produk masih di dalam paket polos. Hanya tangan kreator dewasa yang terlihat. Jangan tambahkan barang atau aksesori lain.",
+      "en": "Film the table from above. Start with the product inside a plain parcel. Only the adult creator’s hands are visible. Add no extra items or accessories."
      },
      "short": {
-      "id": "Singkap pembungkus untuk memperlihatkan produk.",
-      "en": "Peel back the wrapping to reveal the item."
+      "id": "Singkap pembungkus dalam satu gerakan hingga produk terlihat utuh.",
+      "en": "Peel back the wrapping in one motion to reveal the entire product."
      },
      "shots": [
       {
-       "id": "Singkap pembungkus polos tanpa menambahkan bonus atau aksesori.",
-       "en": "Reveal the item from plain wrapping without adding gifts or extras."
+       "from": 8,
+       "id": "Buka paket perlahan, keluarkan produk, lalu perlihatkan secara utuh.",
+       "en": "Slowly open the parcel, take out the product and show it in full."
       },
       {
-       "id": "Angkat produk dan sorot satu detail yang menarik.",
-       "en": "Lift the item and zoom in on one standout detail."
+       "from": 30,
+       "id": "Sorot dari dekat satu detail yang terlihat jelas di foto.",
+       "en": "Zoom in on one detail clearly visible in the photo."
       },
       {
-       "id": "Letakkan di samping kotak agar terlihat utuh.",
-       "en": "Set it beside the box for a full view."
+       "from": 60,
+       "id": "Gerakkan kamera perlahan menyusuri sisi depan produk dari ujung ke ujung.",
+       "en": "Move slowly across the front of the product to show how its details fit together."
+      },
+      {
+       "from": 15,
+       "id": "Akhiri dengan produk utuh di atas meja.",
+       "en": "Finish with the full product on the table."
       }
      ],
      "voice": {
-      "id": "Sorot detail yang paling menarik. Tutup dengan “Mau lihat lebih dekat? Cek detail produknya.”",
-      "en": "Highlight one visible detail. Close with “Want a closer look? Check out the product details.”"
+      "id": "Ceritakan kesan pertama dari tampilan produk dengan antusias dan wajar. Tutup dengan “Penasaran juga? Cek di keranjang ya.”",
+      "en": "Share an upbeat, natural first impression based on appearance alone. Close with “Curious? Check the shopping cart.”"
      },
      "tags": [
       "unboxing",
@@ -4326,30 +4337,33 @@
       "en": "Start with a familiar frustration and show how the product fits in."
      },
      "setting": {
-      "id": "Awali dengan masalah sehari-hari yang bisa diatasi dengan produk ini.",
-      "en": "Start with a familiar inconvenience this product can help with."
+      "id": "Awali dengan satu kendala sederhana yang relevan dengan fungsi produk di foto. Gunakan hanya fungsi yang terlihat jelas.",
+      "en": "Start with one everyday difficulty directly related to an obvious use of the pictured product."
      },
      "short": {
-      "id": "Langsung perlihatkan satu gerakan yang membantu mengatasinya.",
-      "en": "Show one action that helps resolve it."
+      "id": "Perlihatkan satu gerakan menggunakan produk untuk membantu mengatasi kendala itu.",
+      "en": "Show a single action using the product to help with that difficulty."
      },
      "shots": [
       {
-       "id": "Sorot bagian produk yang akan digunakan.",
-       "en": "Focus on the part that helps."
+       "from": 8,
+       "id": "Kreator dewasa memperagakan satu cara menggunakan produk untuk membantu mengatasi kendala itu. Tampilkan proses nyata tanpa efek dramatis atau hasil buatan.",
+       "en": "Have an adult creator demonstrate one way to use the item for that task. Show the actual process without dramatic effects or simulated results."
       },
       {
-       "id": "Peragakan cara pakainya dari dekat dalam satu pengambilan.",
-       "en": "Show how to use it in one continuous close-up."
+       "from": 30,
+       "id": "Sorot dari dekat bagian produk yang sedang digunakan.",
+       "en": "Show the part in use up close."
       },
       {
-       "id": "Akhiri dengan tampilan produk dari dekat tanpa simulasi hasil.",
-       "en": "End on a close-up of the product without simulating results."
+       "from": 60,
+       "id": "Ikuti gerakan tangan hingga langkah terakhir agar penonton bisa mengikuti prosesnya.",
+       "en": "Follow the hand movement through the final step so viewers can follow along."
       }
      ],
      "voice": {
-      "id": "Tanya “Pernah repot kayak gini?” Jelaskan cara pakainya dan ajak penonton cek detail produk.",
-      "en": "Ask “Ever had this problem?” Explain the step and invite viewers to check the product details."
+      "id": "Awali dengan “Pernah ngalamin kayak gini?” Jelaskan singkat cara pakainya. Tutup dengan “Kalau kamu butuh juga, cek di keranjang ya.”",
+      "en": "Open with “Ever had this problem?” Briefly explain the action. Close with “Need one too? Check the shopping cart.”"
      },
      "tags": [
       "solusi",
@@ -4373,30 +4387,38 @@
       "en": "Fit the product into one familiar moment, from getting ready to coming home."
      },
      "setting": {
-      "id": "Mulai di tengah rutinitas yang sesuai dengan produk, seperti vlog harian.",
-      "en": "Start mid-routine in a setting that suits the item, like a daily vlog."
+      "id": "Rekam seperti vlog harian. Kreator dewasa sedang melakukan satu kegiatan yang sesuai dengan produk di foto, tanpa berpose ke kamera.",
+      "en": "Film a casual daily vlog. An adult creator is in the middle of one activity suited to the pictured item, without posing for the camera."
      },
      "short": {
-      "id": "Tunjukkan satu momen pemakaian spontan tanpa berpose.",
-      "en": "Capture one candid moment of use."
+      "id": "Perlihatkan satu gerakan pemakaian spontan di tengah kegiatan itu.",
+      "en": "Show one spontaneous gesture using the item during that activity."
      },
      "shots": [
       {
-       "id": "Ikuti tangan saat meraih produk.",
-       "en": "Follow the hand reaching for the product."
+       "from": 8,
+       "id": "Ikuti tangan kreator saat mengambil dan menggunakan produk secara natural.",
+       "en": "Follow the creator’s hands as they pick up and use the product naturally."
       },
       {
-       "id": "Sorot saat produk dipakai tanpa berpose ke kamera.",
-       "en": "Show it in use without posing for the camera."
+       "from": 30,
+       "id": "Sorot sebentar satu detail produk saat dipakai.",
+       "en": "Briefly focus on one visible detail while the item is in use."
       },
       {
-       "id": "Biarkan kreator melanjutkan kegiatannya dengan santai.",
-       "en": "Let the creator carry on naturally."
+       "from": 60,
+       "id": "Perlihatkan bagaimana kreator beralih ke langkah berikutnya dalam kegiatan yang sama.",
+       "en": "Show the creator moving on to the next step of the same activity."
+      },
+      {
+       "from": 15,
+       "id": "Lanjutkan kegiatan dengan santai.",
+       "en": "Continue the routine naturally."
       }
      ],
      "voice": {
-      "id": "Jelaskan kapan produk ini berguna, lalu ajak penonton cek detail produk kalau cocok dengan rutinitas mereka.",
-      "en": "Explain when the item fits into a routine. Invite viewers to check the product details if it suits theirs."
+      "id": "Ceritakan kegunaan produk dalam kegiatan itu seperti mengobrol dengan teman. Jangan mengarang pengalaman pribadi. Tutup dengan “Kalau kamu tertarik, cek di keranjang ya.”",
+      "en": "Explain the item’s role in the routine as if chatting with a friend. Do not invent personal experience. Close with “Interested? Check the shopping cart.”"
      },
      "tags": [
       "rutinitas",
@@ -4420,30 +4442,33 @@
       "en": "Answer one buyer concern with a detail viewers can see."
      },
      "setting": {
-      "id": "Tampilkan produk dari sudut pandang pembeli.",
-      "en": "Show the product from a buyer’s perspective."
+      "id": "Kreator dewasa menunjukkan produk secara utuh ke kamera. Pilih satu detail yang bisa dipastikan dari foto.",
+      "en": "An adult creator shows the whole product to the camera. Choose one detail that the photo clearly confirms."
      },
      "short": {
-      "id": "Sorot satu detail yang sering ingin dicek pembeli.",
-      "en": "Zoom in on a detail a buyer might want to check."
+      "id": "Tunjuk detail itu sekali tanpa menutupinya.",
+      "en": "Point to that detail once without covering it."
      },
      "shots": [
       {
-       "id": "Tunjuk satu detail yang mungkin bikin pembeli penasaran.",
-       "en": "Point out one detail a buyer might wonder about."
+       "from": 8,
+       "id": "Tunjuk detail tersebut tanpa menutupinya dan tahan sebentar agar terlihat jelas.",
+       "en": "Point without covering the detail and hold still so viewers can see it."
       },
       {
-       "id": "Dekatkan kamera dan peragakan jawabannya tanpa potongan.",
-       "en": "Move closer and demonstrate the answer in one take."
+       "from": 30,
+       "id": "Dekatkan produk ke kamera, biarkan fokus terkunci pada detail itu, lalu kembali ke tampilan utuh.",
+       "en": "Bring the item closer, let the camera focus on that detail, then return to the full view."
       },
       {
-       "id": "Tahan sebentar agar detailnya terlihat jelas.",
-       "en": "Hold still so the detail is easy to see."
+       "from": 60,
+       "id": "Perlihatkan letak detail itu terhadap bagian lain yang tampak di foto.",
+       "en": "Show where that detail sits relative to another visible part."
       }
      ],
      "voice": {
-      "id": "Jawab satu pertanyaan berdasarkan yang terlihat. Ajak penonton cek spesifikasi di halaman produk.",
-      "en": "Answer one question using visible details. Invite viewers to check the specs on the product page."
+      "id": "Ajukan satu pertanyaan calon pembeli tentang tampilan produk. Jawab sambil menunjukkan buktinya, tanpa menebak bahan atau ukuran. Tutup dengan “Mau tahu lebih lengkap? Cek di keranjang ya.”",
+      "en": "Ask one question a shopper might have about the appearance. Answer by showing the detail without guessing materials or measurements. Close with “Want more details? Check the shopping cart.”"
      },
      "tags": [
       "faq",
@@ -4467,25 +4492,33 @@
       "en": "Let texture, hand movements and natural sounds tell the story."
      },
      "setting": {
-      "id": "Rekam permukaan produk dari dekat di ruangan tenang.",
-      "en": "Start close on the product surface in a quiet room."
+      "id": "Rekam produk dari dekat di ruangan tenang. Hanya tangan kreator dewasa yang terlihat.",
+      "en": "Film the product up close in a quiet room. Only the adult creator’s hands are visible."
      },
      "short": {
-      "id": "Tangkap bunyi satu sentuhan lembut.",
-      "en": "Capture the sound of a single gentle touch up close."
+      "id": "Sentuh produk perlahan satu kali, lalu biarkan bunyinya reda.",
+      "en": "Touch the item gently once and let the sound fade."
      },
      "shots": [
       {
-       "id": "Gerakkan ujung jari perlahan mengikuti tekstur produk.",
-       "en": "Trace the texture slowly with a fingertip."
+       "from": 8,
+       "id": "Pilih satu gerakan lembut yang sesuai dengan produk, seperti menyentuh atau menggesernya. Beri jeda agar suara aslinya terdengar.",
+       "en": "Choose one gentle action suited to the product, such as touching or sliding it. Pause to let the natural sound come through."
       },
       {
-       "id": "Beri jeda agar suara sentuhan terdengar jelas.",
-       "en": "Pause to let the sound of the touch come through."
+       "from": 30,
+       "id": "Ikuti gerakan jari dengan kamera yang stabil untuk memperlihatkan tekstur yang terlihat di foto.",
+       "en": "Follow the fingertips steadily to show the texture visible in the photo."
       },
       {
-       "id": "Tarik kamera perlahan untuk memperlihatkan produk utuh.",
-       "en": "Pull back slowly to show the whole item."
+       "from": 60,
+       "id": "Tangkap bunyi alami saat tangan melepaskan produk, termasuk jika nyaris tidak terdengar.",
+       "en": "Capture the natural sound of letting go, even if it is nearly silent."
+      },
+      {
+       "from": 15,
+       "id": "Tarik kamera perlahan hingga produk terlihat utuh.",
+       "en": "Pull back slowly to show the full product."
       }
      ],
      "tags": [
@@ -4511,30 +4544,33 @@
       "en": "Compare your usual approach with using the product for the exact same task."
      },
      "setting": {
-      "id": "Rekam dua cara melakukan tugas yang sama dari satu sudut kamera.",
-      "en": "Compare two ways of doing one task from the same camera angle."
+      "id": "Gunakan kamera tetap dan satu kreator dewasa. Pilih tugas sederhana yang bisa dilakukan dengan atau tanpa produk. Jangan memanipulasi hasil.",
+      "en": "Use a locked camera and one adult creator. Choose a simple task that can be done with or without the item. Do not manipulate results."
      },
      "short": {
-      "id": "Tampilkan dua cara berdampingan, satu tanpa produk dan satu dengan produk.",
-      "en": "Show the usual method and the product in use side by side."
+      "id": "Tampilkan posisi awal cara biasa, lalu satu gerakan memakai produk dari posisi yang sama.",
+      "en": "Show the usual starting position, then one motion with the product from that position."
      },
      "shots": [
       {
-       "id": "Tunjukkan cara biasa tanpa produk.",
-       "en": "Show the usual method without the product."
+       "from": 60,
+       "id": "Ikuti setiap cara dari persiapan sampai tugas selesai dengan durasi yang seimbang.",
+       "en": "Give both methods equal time, from preparation through completion."
       },
       {
-       "id": "Ulangi dengan produk pada kecepatan yang sama.",
-       "en": "Repeat with the item at the same speed."
+       "from": 8,
+       "id": "Perlihatkan cara biasa tanpa produk terlebih dahulu. Lalu lakukan tugas yang sama dengan produk dari posisi awal, sudut kamera, dan kecepatan yang sama.",
+       "en": "Show the usual method without the product first. Then perform the same task with the product from the same starting position, angle and at the same speed."
       },
       {
-       "id": "Bandingkan gerakannya, tanpa menyimpulkan cara mana yang lebih unggul.",
-       "en": "Compare the motions without claiming one method works better."
+       "from": 30,
+       "id": "Perjelas satu perbedaan gerakan tangan saat produk digunakan, tanpa mengubah sudut kamera.",
+       "en": "Make one difference in hand movement clear as the product is used, keeping the camera angle fixed."
       }
      ],
      "voice": {
-      "id": "Sebut satu perbedaan cara pakai. Tutup dengan “Kalau cocok, cek detail produknya, ya.”",
-      "en": "Point out one difference in use. Close with “If that suits you, check the product details.”"
+      "id": "Jelaskan satu perbedaan proses yang terlihat tanpa melebih-lebihkan keunggulan produk. Tutup dengan “Kalau kamu lebih suka cara ini, cek di keranjang ya.”",
+      "en": "Describe one visible difference in the process without overstating benefits. Close with “Prefer this way? Check the shopping cart.”"
      },
      "tags": [
       "perbandingan",
@@ -4569,30 +4605,38 @@
       }
      },
      "setting": {
-      "id": "Di awal, produk belum diaplikasikan. Kreator dewasa menunjukkan produk di samping wajah.",
-      "en": "Start before any product is applied. The adult creator holds it beside their face."
+      "id": "Di awal, produk belum diaplikasikan. Kreator dewasa menunjukkan kemasan di samping wajah. Pertahankan wajah, warna kulit, dan tekstur kulit asli tanpa filter, simulasi hasil, atau perbandingan sebelum dan sesudah.",
+      "en": "Start before any product is applied. An adult creator holds the container next to their face. Preserve facial features, skin tone and texture without filters, simulated results or before-and-after comparisons."
      },
      "short": {
-      "id": "Baru setelah itu, tunjukkan gerakan aplikasi sesuai label tanpa simulasi hasil atau filter kulit.",
-      "en": "Only then show the application motion as directed on the label, without simulated effects or skin filters."
+      "id": "Baru setelah itu, peragakan satu gerakan aplikasi jika petunjuknya terbaca. Jika tidak, arahkan label ke kamera saja.",
+      "en": "Only then show one application gesture if directions are legible. Otherwise just turn the label toward the camera."
      },
      "shots": [
       {
+       "from": 30,
        "id": "Sorot label sebentar.",
-       "en": "Briefly show the label."
+       "en": "Show the label briefly."
       },
       {
-       "id": "Baru setelah itu, perlihatkan gerakan mengaplikasikan skincare atau makeup sesuai label.",
-       "en": "Only then show the motion of applying skincare or makeup as directed on the label."
+       "from": 60,
+       "id": "Perlihatkan petunjuk yang terbaca dari dekat tanpa menciptakan tulisan atau tekstur isi produk.",
+       "en": "Show any legible directions up close without inventing text or the texture of the contents."
       },
       {
-       "id": "Akhiri dengan produk menghadap kamera. Tanpa filter kulit, simulasi hasil, atau perbandingan sebelum dan sesudah.",
-       "en": "End with the product facing the camera. No skin filters, simulated results or before-and-after comparisons."
+       "from": 8,
+       "id": "Baru setelah itu, peragakan pemakaian sesuai jenis produk dan petunjuk yang terbaca. Jika caranya tidak jelas, cukup tampilkan kemasan tanpa menebak isi atau cara pakai.",
+       "en": "Only then demonstrate use according to the product type and legible directions. If unclear, show only the container without guessing the contents or application."
+      },
+      {
+       "from": 15,
+       "id": "Akhiri dengan kemasan menghadap kamera.",
+       "en": "Finish with the container facing the camera."
       }
      ],
      "voice": {
-      "id": "Jelaskan langkahnya tanpa menjanjikan hasil. Ajak penonton cek petunjuk pemakaian di halaman produk.",
-      "en": "Explain the step without promising results. Invite viewers to check the directions on the product page."
+      "id": "Jelaskan cara pakai seperti kepada teman jika petunjuknya jelas. Jika tidak, cukup bahas kemasannya. Jangan menjanjikan hasil. Tutup dengan “Pengen coba juga? Cek di keranjang ya.”",
+      "en": "Explain visible directions as you would to a friend. Otherwise describe only the container. Promise no results. Close with “Want to try it? Check the shopping cart.”"
      },
      "tags": [
       "skincare",
@@ -4617,8 +4661,8 @@
       "en": "Vertical"
      },
      "cue": {
-      "id": "Rekam vertikal 9:16, produk di tengah.",
-      "en": "Shoot vertically in 9:16, product centered."
+      "id": "Rekam vertikal 9:16, subjek utama di tengah.",
+      "en": "Shoot vertically in 9:16 with the main subject centered."
      }
     },
     {
@@ -4638,12 +4682,12 @@
     "en": "Film a {seconds}-second UGC affiliate video on a phone in natural light."
    },
    "continuity": {
-    "id": "Semua detail produk harus 100% persis dengan gambar terlampir di setiap adegan. Pertahankan bentuk, warna, motif, tekstur, tulisan, dan logo. Jangan mengarang fitur, harga, promo, testimoni, atau hasil.",
-    "en": "Every product detail must match the attached image 100% in every shot. Preserve shape, colors, patterns, texture, lettering and logos. Never invent features, prices, offers, testimonials or results."
+    "id": "Semua detail produk harus 100% persis dengan gambar terlampir di setiap adegan. Pertahankan bentuk, ukuran relatif, warna, motif, tekstur, tulisan, dan logo. Jangan menambahkan detail yang tidak terlihat di foto.\n\nJaga identitas kreator, pakaian, lokasi, dan pencahayaan tetap sama. Gerakan tubuh dan tangan harus natural. Tanpa teks tambahan, subtitle, watermark, atau efek berlebihan.\n\nJangan mengarang fitur, harga, promo, testimoni, atau hasil.",
+    "en": "Every product detail must match the attached image 100% in every shot. Preserve shape, relative size, colors, patterns, texture, lettering and logos. Do not add details missing from the photo.\n\nKeep the same creator, outfit, location and lighting throughout. Use natural body and hand movements. No added text, subtitles, watermarks or exaggerated effects.\n\nNever invent features, prices, offers, testimonials or results."
    },
    "sound": {
-    "id": "Hanya suara asli sesuai gerakan, tanpa narasi atau musik. Akhiri dengan produk terlihat jelas.",
-    "en": "Use only natural sounds in sync with the action. No speech or music. End on a clear product shot."
+    "id": "Hanya suara alami produk yang sinkron dengan gerakan. Tanpa percakapan, narasi, musik, atau efek suara tambahan.",
+    "en": "Use only natural product sounds in sync with the movement. No conversation, narration, music or added sound effects."
    },
    "speech": {
     "id": "Bicara santai dalam bahasa Indonesia.",
@@ -4670,7 +4714,15 @@
     "video pendek",
     "short video",
     "product review"
-   ]
+   ],
+   "shortVoice": {
+    "id": "Cukup katakan “Cek di keranjang ya.” saat produk terlihat jelas.",
+    "en": "Just say “Check the shopping cart.” while the product is clearly visible."
+   },
+   "longCue": {
+    "id": "Perlihatkan tiap langkah dengan jelas tanpa mengulang adegan.",
+    "en": "Show the process in depth without repeating shots."
+   }
   }
  ]
 }

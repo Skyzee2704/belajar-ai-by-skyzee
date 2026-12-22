@@ -113,7 +113,7 @@ class BotCatalogTests(TestCase):
             self.assertEqual(title, theme["title"]["id"])
             path = row[0]["action"]
             for mode, ratio in [("h", "16:9"), ("v", "9:16")]:
-                for seconds in [1, 8, 17, 30, 60, 120]:
+                for seconds in [1, 7, 8, 14, 15, 29, 30, 59, 60, 120]:
                     detail = screen({"action": f"{path}:{mode}:{seconds}"})
                     self.assertIn(f"berdurasi {seconds} detik", detail["text"])
                     self.assertIn(ratio, detail["text"])
@@ -121,7 +121,19 @@ class BotCatalogTests(TestCase):
                         self.assertIn(theme["framing"][ratio]["id"], detail["text"])
                     self.assertEqual(detail["text"].count("<pre>"), 1)
                     self.assertIn("Semua detail produk harus 100% persis dengan gambar terlampir", detail["text"].split("<pre>")[1])
-                    self.assertIn(theme["setting"]["id"], detail["text"].split("<pre>")[1])
+                    prompt = html.unescape(detail["text"].split("<pre>")[1].split("</pre>")[0])
+                    self.assertIn(theme["setting"]["id"], prompt)
+                    self.assertIn(group["continuity"]["id"], prompt)
+                    self.assertEqual("cek di keranjang ya" in prompt.lower(), seconds >= 8 and theme["slug"] != "asmr")
+                    self.assertEqual(theme["short"]["id"] in prompt, seconds < 8)
+                    for shot in theme["shots"]:
+                        self.assertEqual(shot["id"] in prompt, seconds >= shot["from"])
+                    self.assertEqual(group["longCue"]["id"] in prompt, seconds >= 60)
+                    if seconds < 8 or theme["slug"] == "asmr":
+                        self.assertIn(group["sound"]["id"], prompt)
+                    else:
+                        voice = group["shortVoice"] if seconds < 15 else theme["voice"]
+                        self.assertIn(voice["id"], prompt)
                     self.assertNotIn("contoh produk", detail["text"])
                     self.assertNotIn("{demo}", detail["text"])
                     self.assertLessEqual(len(detail["text"].encode("utf-16-le")) // 2, 4096)

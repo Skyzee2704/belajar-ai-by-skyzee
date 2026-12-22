@@ -4,14 +4,21 @@ export function buildPrompt(group, theme, lang, ratio, seconds) {
 
   const framing = theme.framing?.[ratio] ?? frame.cue;
   const intro = group.intro[lang].replace('{seconds}', seconds);
-  const action = seconds < 15 ? theme.short[lang] : theme.shots.map(shot => shot[lang]).join(' ');
+  const scenes = seconds >= 60 ? [group.longCue, theme.setting] : [theme.setting];
+  if (seconds < 8) {
+    scenes.push(theme.short);
+  } else {
+    scenes.push(...theme.shots.filter(shot => seconds >= shot.from));
+  }
+
+  const voice = seconds < 15 ? group.shortVoice : theme.voice;
   const audio = theme.voice && seconds >= 8
-    ? group.speech[lang] + ' ' + theme.voice[lang]
+    ? group.speech[lang] + ' ' + voice[lang]
     : group.sound[lang];
 
   return [
     intro + ' ' + framing[lang],
-    theme.setting[lang] + ' ' + action,
+    scenes.map(scene => scene[lang]).join(' '),
     audio,
     group.continuity[lang],
   ].join('\n\n');

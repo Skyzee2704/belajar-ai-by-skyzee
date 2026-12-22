@@ -96,11 +96,18 @@ def video_prompt(group, theme, frame, seconds):
     intro = group["intro"]["id"].format(seconds=seconds)
     framing = theme.get("framing", {}).get(frame["value"], frame["cue"])
     start = intro + " " + framing["id"]
-    action = theme["short"]["id"] if seconds < 15 else " ".join(shot["id"] for shot in theme["shots"])
+    scenes = [group["longCue"], theme["setting"]] if seconds >= 60 else [theme["setting"]]
+    if seconds < 8:
+        scenes.append(theme["short"])
+    else:
+        scenes.extend(shot for shot in theme["shots"] if seconds >= shot["from"])
+
     audio = group["sound"]["id"]
     if "voice" in theme and seconds >= 8:
-        audio = group["speech"]["id"] + " " + theme["voice"]["id"]
-    return "\n\n".join([start, theme["setting"]["id"] + " " + action, audio, group["continuity"]["id"]])
+        voice = group["shortVoice"] if seconds < 15 else theme["voice"]
+        audio = group["speech"]["id"] + " " + voice["id"]
+    action = " ".join(scene["id"] for scene in scenes)
+    return "\n\n".join([start, action, audio, group["continuity"]["id"]])
 
 
 class Catalog:

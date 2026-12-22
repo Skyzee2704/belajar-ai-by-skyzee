@@ -151,23 +151,30 @@ test('Setiap tema menghasilkan satu prompt video utuh sesuai rasio, bahasa, dan 
     for (const theme of group.themes) for (const lang of ['id','en']) {
       const generate = (ratio,seconds)=>buildPrompt(group,theme,lang,ratio,seconds);
       assert.ok(!theme.sample && !group.fields);
-      for (const ratio of ['16:9','9:16']) for (const n of [1,7,8,14,15,27,30,65,120]) {
+      for (const ratio of ['16:9','9:16']) for (const n of [1,7,8,14,15,29,30,59,60,120]) {
         const result = generate(ratio,n);
-        const voice = theme.voice && n>=8 ? theme.voice : group.sound;
+        const spoken = theme.slug !== 'asmr' && n >= 8;
         assert.ok(result.includes(lang==='id'?n+' detik':n+'-second'));
         assert.ok(result.includes(ratio) && !result.includes(ratio==='16:9'?'9:16':'16:9'));
         assert.ok(result.includes(lang==='id'?'Semua detail produk harus 100% persis dengan gambar terlampir':'Every product detail must match the attached image 100%'));
         if (theme.framing) assert.ok(result.includes(theme.framing[ratio][lang]));
-        assert.ok(result.includes(voice[lang]));
         assert.ok(result.includes(theme.setting[lang]));
-        if (theme.voice && n>=8) {
-          if (theme.slug === 'try-on' && lang === 'id') {
-            assert.equal(voice.id, 'Ceritakan kelebihan produk yang terlihat secara natural, seperti sedang merekomendasikannya kepada teman. Tutup dengan “Pengen juga? Cek di keranjang ya.”');
-          } else {
-            assert.match(voice[lang],lang==='id'?/cek .*produk/i:/check .*product/i);
+        assert.match(result, lang==='id' ? /ukuran relatif.*tekstur.*logo/ : /relative size.*texture.*logos/);
+        assert.match(result, lang==='id' ? /identitas kreator.*pakaian.*lokasi.*pencahayaan/ : /creator.*outfit.*location.*lighting/);
+        assert.ok(result.includes('watermark'));
+        if (spoken) {
+          assert.ok(result.includes(group.speech[lang]));
+          assert.match(result, lang==='id' ? /cek di keranjang ya/i : /check the shopping cart/i);
+          assert.ok(result.includes(n<15 ? group.shortVoice[lang] : theme.voice[lang]));
+          if (n<15) assert.ok(!result.includes(theme.voice[lang]));
+          if (theme.slug==='try-on' && n>=15 && lang==='id') {
+            assert.ok(result.includes('Ceritakan kelebihan produk yang terlihat secara natural, seperti sedang merekomendasikannya kepada teman. Tutup dengan “Pengen juga? Cek di keranjang ya.”'));
           }
-        } else assert.ok(result.includes(group.sound[lang]));
-        if (theme.slug === 'asmr') assert.ok(!result.includes(group.speech[lang]));
+        } else {
+          assert.ok(result.includes(group.sound[lang]));
+          assert.ok(!result.includes(group.speech[lang]));
+          assert.doesNotMatch(result,/cek di keranjang|check the shopping cart/i);
+        }
         if (theme.slug !== 'unboxing') assert.doesNotMatch(result,/unbox|paket|parcel|pembungkus|wrapping/i);
         if (theme.slug === 'try-on') {
           assert.match(result,/sejak detik pertama.*sudah memakai.*sampai akhir|already wearing.*first frame.*throughout/i);
@@ -175,7 +182,12 @@ test('Setiap tema menghasilkan satu prompt video utuh sesuai rasio, bahasa, dan 
         if (theme.slug === 'beauty') {
           assert.match(result,/belum diaplikasikan.*baru setelah itu|before any product is applied.*only then/i);
         }
-        assert.ok(result.includes(n<15 ? theme.short[lang] : theme.shots[2][lang]));
+        assert.equal(result.includes(theme.short[lang]), n<8);
+        for (const shot of theme.shots) assert.equal(result.includes(shot[lang]), n>=shot.from);
+        assert.equal(result.includes(group.longCue[lang]), n>=60);
+        if (theme.slug==='beauty' && n>=30) {
+          assert.ok(result.indexOf(theme.shots[0][lang]) < result.indexOf(theme.shots.find(s=>s.from===8)[lang]));
+        }
         assert.doesNotMatch(result,/\{(seconds|product|demo)\}|undefined|NaN/);
       }
       for(const n of [0,-1,NaN,2.5]) assert.equal(generate('9:16',n),'');

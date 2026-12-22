@@ -99,6 +99,29 @@ class WeeklyPreviewTests(TestCase):
 
 
 class AdminMemberOrderTests(TestCase):
+    def test_expired_visits_do_not_move_members_to_the_top(self):
+        now = datetime(2026, 12, 22, 15, 0, tzinfo=timezone.utc)
+        start = now - timedelta(hours=14)
+        expired = start + timedelta(hours=12)
+        tg = [{"user_id": 7, "username": "expired", "unlocked_at": start,
+               "last_seen_at": now, "unlock_expires_at": expired}]
+        web = [{"email": "expired@example.org", "created_at": start - timedelta(days=1),
+                "last_seen_at": expired, "unlock_until": expired, "last_unlock": start},
+               {"email": "active@example.org", "last_unlock": now - timedelta(hours=10),
+                "last_seen_at": now - timedelta(minutes=5), "unlock_until": now + timedelta(hours=2)}]
+        conn = AsyncMock()
+        conn.fetch.side_effect = [tg, web]
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        with patch.object(bot, "init_db_pg", AsyncMock()), patch.object(bot, "get_pool", AsyncMock(return_value=pool)):
+            members = asyncio.run(admin._fetch_admin_members())
+        self.assertEqual(members[0]["email"], "active@example.org")
+        self.assertEqual([m["last_active_at"] for m in members[1:]], [start, start])
+        for render in (admin._admin_member_panel_html, admin._admin_list_html):
+            body = render(members)
+            self.assertNotIn("23:00 WITA", body)
+            self.assertEqual(body.count("22 Des 2026, 09:00 WITA"), 2)
+
     def test_activity_across_sources_and_pages(self):
         now = datetime(2026, 12, 22, 14, 35, tzinfo=timezone.utc)
         old = now - timedelta(days=6)
@@ -108,9 +131,9 @@ class AdminMemberOrderTests(TestCase):
         tg.append(dict(tg[0], user_id=22, username="legacy", last_seen_at=None,
                        unlocked_at=now - timedelta(minutes=25)))
         web = [
-            {"email": "returning@example.org", "created_at": old,
+            {"email": "returning@example.org", "last_unlock": old,
              "last_seen_at": now, "unlock_until": now + timedelta(hours=1)},
-            {"email": "new@example.org", "created_at": now - timedelta(seconds=90),
+            {"email": "new@example.org", "last_unlock": now - timedelta(seconds=90),
              "last_seen_at": old, "unlock_until": now + timedelta(days=100)},
         ]
         conn = AsyncMock()

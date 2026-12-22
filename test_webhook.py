@@ -2988,10 +2988,7 @@ class MiniAppWebEndpointTest(unittest.TestCase):
             self.assertTrue(data["joined"])
 
     def test_admin_user_counting_only_ever_unlocked(self):
-        """Aturan Sky 16 Des 2026: user dihitung hanya yang pernah
-        berhasil jawab kuis / dapat akses. Cuma /start, buka Mini App,
-        atau login web tanpa unlock tidak dihitung; kadaluarsa tetap
-        terhitung; aktif terhitung + masuk akses aktif."""
+        """Hanya peserta yang mendapat akses lewat kuis masuk daftar, meski akses sudah habis."""
         tg_never, tg_expired, tg_active = 987654331, 987654332, 987654333
         web_never = "count-never@example.com"
         web_expired = "count-expired@example.com"
@@ -3020,6 +3017,10 @@ class MiniAppWebEndpointTest(unittest.TestCase):
                     "unlocked_at = EXCLUDED.unlocked_at, "
                     "unlock_expires_at = EXCLUDED.unlock_expires_at",
                     tg_active, "countactive")
+                await conn.execute(
+                    "INSERT INTO quiz_answers (user_id, link_url, brand_shown, answer, correct, answered_at) "
+                    "SELECT user_id, 'fixture', 'A', 'A', 1, unlocked_at FROM users "
+                    "WHERE user_id IN ($1, $2)", tg_expired, tg_active)
             # Cuma login web, belum pernah unlock.
             await bot.ensure_web_user(web_never)
             pool = await bot.get_pool()
@@ -3029,6 +3030,9 @@ class MiniAppWebEndpointTest(unittest.TestCase):
                     "VALUES ($1, now() - interval '1 day') "
                     "ON CONFLICT (email) DO UPDATE SET "
                     "unlock_until = EXCLUDED.unlock_until", web_expired)
+                await conn.execute(
+                    "INSERT INTO web_quiz_answers (email, link_url, brand_shown, answer, correct, answered_at) "
+                    "VALUES ($1, 'fixture', 'A', 'A', 1, now() - interval '36 hours')", web_expired)
 
         async def cleanup():
             pool = await bot.get_pool()
@@ -3081,7 +3085,7 @@ class MiniAppWebEndpointTest(unittest.TestCase):
             self.assertIn("user44", page3)
             self.assertIn("Halaman 2 dari 3", page2)
             self.assertIn('href="/admin/member?page=3"', page2)
-            self.assertIn("Total User", page1)
+            self.assertIn("<b>45</b><span>Total pengguna</span>", page1)
             self.assertNotIn("Total Member", page1)
             # Pagination ringkas: 72 halaman, aktif di tengah jendela kecil.
             huge = [dict(many[0], user_id=5000 + i, username=f"huge{i}")

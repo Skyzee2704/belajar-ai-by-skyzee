@@ -930,6 +930,110 @@ class PgMiniAppWebTest(unittest.IsolatedAsyncioTestCase):
                 "DELETE FROM repo_events WHERE repo_name = $1",
                 "test-source-click")
 
+    async def test_locked_visits_never_enter_admin_activity(self):
+        from api import index as admin
+        await bot.ensure_telegram_user(self.MUSER, "pending")
+        await bot.ensure_web_user(self.EMAIL)
+        pool = await bot.get_pool()
+        async with pool.acquire() as conn:
+            original = await conn.fetchval("SELECT last_seen_at FROM web_users WHERE email=$1", self.EMAIL)
+        await bot.get_unlock_status(self.MUSER)
+        await bot.ensure_web_user(self.EMAIL)
+        async with pool.acquire() as conn:
+            self.assertIsNone(await conn.fetchval(
+                "SELECT last_seen_at FROM users WHERE user_id=$1", self.MUSER))
+            self.assertEqual(await conn.fetchval(
+                "SELECT last_seen_at FROM web_users WHERE email=$1", self.EMAIL), original)
+        members = await admin._fetch_admin_members()
+        self.assertFalse(any(m["email"] == self.EMAIL or m["user_id"] == self.MUSER for m in members))
+
+    async def test_members_need_both_a_correct_answer_and_access(self):
+        from api import index as admin
+        pool = await bot.get_pool()
+        baseline = await admin._fetch_public_total_users()
+
+        async def check(expected):
+            members = await admin._fetch_admin_members()
+            ours = [m for m in members if m["user_id"] == self.MUSER or m["email"] == self.EMAIL]
+            self.assertEqual(len(ours), expected)
+            self.assertEqual(await admin._fetch_public_total_users(), baseline + expected)
+            return ours
+
+        # Lifetime/manual grants and a click alone do not establish a quiz pass.
+        await bot.record_unlock_click(self.MUSER, "fixture", hours=12)
+        async with pool.acquire() as conn:
+            await conn.execute("INSERT INTO web_users(email, unlock_until) VALUES ($1, $2)",
+                               self.EMAIL, bot.LIFETIME_EXPIRES_AT)
+        await check(0)
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO quiz_answers(user_id, link_url, brand_shown, answer, correct, answered_at) "
+                "VALUES ($1, 'example', 'A', 'B', 0, now())", self.MUSER)
+            await conn.execute(
+                "INSERT INTO web_quiz_answers(email, link_url, brand_shown, answer, correct, answered_at) "
+                "VALUES ($1, 'example', 'A', 'B', 0, now())", self.EMAIL)
+        await check(0)
+        # A recorded answer without an access grant must not add a member.
+        async with pool.acquire() as conn:
+            await conn.execute("UPDATE users SET unlock_expires_at=unlocked_at WHERE user_id=$1", self.MUSER)
+            await conn.execute("UPDATE web_users SET unlock_until=NULL WHERE email=$1", self.EMAIL)
+            for _ in range(2):
+                await conn.execute(
+                    "INSERT INTO quiz_answers(user_id, link_url, brand_shown, answer, correct, answered_at) "
+                    "VALUES ($1, 'example', 'A', 'A', 1, now() - interval '1 day')", self.MUSER)
+                await conn.execute(
+                    "INSERT INTO web_quiz_answers(email, link_url, brand_shown, answer, correct, answered_at) "
+                    "VALUES ($1, 'example', 'A', 'A', 1, now() - interval '1 day')", self.EMAIL)
+        await check(0)
+        # Repeat wins count once. Expired members retain their last valid activity.
+        async with pool.acquire() as conn:
+            await conn.execute("UPDATE users SET unlocked_at=now()-interval '1 day', "
+                               "unlock_expires_at=now()-interval '12 hours', last_seen_at=now() "
+                               "WHERE user_id=$1", self.MUSER)
+            await conn.execute("UPDATE web_users SET unlock_until=now()-interval '12 hours', "
+                               "last_seen_at=now() WHERE email=$1", self.EMAIL)
+        ours = await check(2)
+        self.assertEqual(admin._members_summary(ours)["active"], 0)
+        for m in ours:
+            self.assertLess(m["last_active_at"], m["unlock_expires_at"])
+
+    async def test_last_seen_only_changes_during_access(self):
+        pool = await bot.get_pool()
+        now = bot._utc_now()
+        start = now - timedelta(hours=14)
+        seen = start + timedelta(minutes=5)
+        expired = start + timedelta(hours=12)
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "INSERT INTO users(user_id, unlocked_at, unlock_expires_at, last_seen_at) "
+                "VALUES ($1, $2, $3, $4)", self.MUSER, start, expired, seen)
+            await conn.execute(
+                "INSERT INTO web_users(email, created_at, unlock_until, last_seen_at) "
+                "VALUES ($1, $2, $3, $4)", self.EMAIL, start, expired, seen)
+
+        async def check(active, expires):
+            self.assertEqual((await bot.get_unlock_status(self.MUSER))["is_unlocked"], active)
+            self.assertEqual((await bot.ensure_web_user(self.EMAIL))["is_unlocked"], active)
+            async with pool.acquire() as conn:
+                telegram = await conn.fetchrow(
+                    "SELECT last_seen_at, unlock_expires_at FROM users WHERE user_id=$1", self.MUSER)
+                web = await conn.fetchrow(
+                    "SELECT last_seen_at, unlock_until FROM web_users WHERE email=$1", self.EMAIL)
+            for timestamp, deadline in (telegram, web):
+                self.assertEqual(deadline, expires)
+                if active:
+                    self.assertGreater(timestamp, seen)
+                else:
+                    self.assertEqual(timestamp, seen)
+
+        await check(False, expired)
+        renewed = now + timedelta(hours=12)
+        async with pool.acquire() as conn:
+            await conn.execute("UPDATE users SET unlocked_at=$2, unlock_expires_at=$3 WHERE user_id=$1",
+                               self.MUSER, now, renewed)
+            await conn.execute("UPDATE web_users SET unlock_until=$2 WHERE email=$1", self.EMAIL, renewed)
+        await check(True, renewed)
+
     async def test_miniapp_correct_unlocks_12h_in_users(self):
         await bot.ensure_telegram_user(self.MUSER, "miniappuser")
         status = await bot.get_unlock_status(self.MUSER)
@@ -944,6 +1048,10 @@ class PgMiniAppWebTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(status["is_unlocked"])
         self.assertGreater(status["remaining"], timedelta(hours=11))
         self.assertLessEqual(status["remaining"], timedelta(hours=12, minutes=1))
+
+        from api import index as admin
+        members = await admin._fetch_admin_members()
+        self.assertEqual(sum(m["user_id"] == self.MUSER for m in members), 1)
 
     async def test_miniapp_wrong_rotates_to_different_link(self):
         question = await bot.issue_quiz_question(self.MUSER, "miniappuser")
@@ -974,6 +1082,10 @@ class PgMiniAppWebTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(status["is_unlocked"])
         self.assertGreater(status["remaining"], timedelta(hours=11))
         self.assertLessEqual(status["remaining"], timedelta(hours=12, minutes=1))
+
+        from api import index as admin
+        members = await admin._fetch_admin_members()
+        self.assertEqual(sum(m["email"] == self.EMAIL for m in members), 1)
 
     async def test_web_wrong_rotates_and_stays_locked(self):
         await bot.ensure_web_user(self.EMAIL)

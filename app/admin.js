@@ -17,7 +17,7 @@ const ACOPY = {
     loadError: 'Data belum bisa dimuat. Silakan masuk ulang atau coba sebentar lagi.',
     backUser: 'Kembali ke tampilan user',
     memberTitle: 'Daftar User',
-    memberLead: 'Gabungan user Telegram dan web yang pernah menyelesaikan kuis akses, lengkap dengan label sumbernya.',
+    memberLead: 'Pengguna Telegram dan web yang pernah menjawab kuis dengan benar dan mendapat akses.',
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Tulis pesan sekali, pilih target penerima, lalu cek pratinjaunya sebelum dikirim.',
     statsTitle: 'Statistik',
@@ -103,7 +103,7 @@ const ACOPY = {
     loadError: 'Could not load data. Please sign in again or try shortly.',
     backUser: 'Back to user view',
     memberTitle: 'Users',
-    memberLead: 'Combined list of Telegram and web users who completed the access quiz, labeled by source.',
+    memberLead: 'Telegram and web users who earned access by answering the quiz correctly.',
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Write your message once, choose the audience, and preview how it looks before sending.',
     statsTitle: 'Statistics',
@@ -224,7 +224,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         until: m.unlock_until ? Date.parse(m.unlock_until) : 0,
         lastHours: m.last_active_at
           ? Math.max(0, (Date.now() - Date.parse(m.last_active_at)) / 3600000)
-          : 9999,
+          : null,
       })));
       setSummary(memberPayload.summary);
       const splitTotal = Math.max(1, statsPayload.total_clicks);
@@ -276,7 +276,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date(ts)) + ' WITA';
 
-  const lastText = (h) => (h < 1 ? a.justNow : h < 48 ? tr('hoursAgo', { n: num(h) }) : tr('daysAgo', { n: num(Math.round(h / 24)) }));
+  const lastText = (h) => (h == null ? '—' : h < 1 ? a.justNow : h < 48 ? tr('hoursAgo', { n: num(h) }) : tr('daysAgo', { n: num(Math.round(h / 24)) }));
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

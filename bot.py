@@ -680,13 +680,15 @@ async def get_unlock_status(
     db_path: Path = DB_PATH,
     username: str | None = None,
 ) -> dict[str, Any]:
-    """Catat interaksi bot/Mini App dan ambil status tanpa memperpanjang akses."""
+    """Catat interaksi bot/Mini App hanya selama akses masih berlaku."""
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             """WITH activity AS (
                    UPDATE users SET last_seen_at = now()
-                   WHERE user_id = $1 AND (last_seen_at IS NULL OR last_seen_at < now())
+                   WHERE user_id = $1 AND unlock_expires_at > now()
+                     AND unlock_expires_at > unlocked_at
+                     AND (last_seen_at IS NULL OR last_seen_at < now())
                )
                SELECT u.user_id, u.username, u.unlocked_at, u.unlock_expires_at,
                       (SELECT COUNT(*) FROM click_logs WHERE user_id = $1) AS total_clicks
@@ -1593,7 +1595,10 @@ async def ensure_web_user(email: str) -> dict[str, Any]:
             row = await conn.fetchrow(
                 """
                 INSERT INTO web_users (email) VALUES ($1)
-                ON CONFLICT(email) DO UPDATE SET last_seen_at = now()
+                ON CONFLICT(email) DO UPDATE SET last_seen_at = CASE
+                    WHEN web_users.unlock_until > now() THEN now()
+                    ELSE web_users.last_seen_at
+                END
                 RETURNING email, unlock_until, created_at, last_seen_at
                 """,
                 email,

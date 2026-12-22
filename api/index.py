@@ -1565,7 +1565,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
                 source_badge,
                 badge_class,
                 status,
-                html.escape(_admin_time_wita(u.get("last_active_at") or u["unlocked_at"])),
+                html.escape(_admin_time_wita(u.get("last_active_at", u["unlocked_at"]))),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
@@ -2169,7 +2169,7 @@ def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
 _ADMIN_SPA_JS = r"""
 (function(){
 var META={
-  member:{title:"Daftar pengguna",lead:"Pantau akun Telegram dan web yang pernah membuka akses katalog."},
+  member:{title:"Daftar pengguna",lead:"Pengguna Telegram dan web yang pernah menjawab kuis dengan benar dan mendapat akses."},
   broadcast:{title:"Broadcast",lead:"Siapkan pengumuman dan periksa tampilannya sebelum mengirim."},
   stats:{title:"Statistik",lead:"Bandingkan klik repo, tutorial, marketplace, dan menu Prompt AI dari web, Mini App, dan bot."}
 };
@@ -2274,7 +2274,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
                 source_badge,
                 badge_class,
                 status,
-                html.escape(_admin_time_wita(u.get("last_active_at") or u["unlocked_at"])),
+                html.escape(_admin_time_wita(u.get("last_active_at", u["unlocked_at"]))),
                 html.escape(_admin_time_wita(u["unlock_expires_at"])),
             )
         )
@@ -2345,7 +2345,7 @@ def _admin_spa_html(
     headings = {
         "member": (
             "Daftar pengguna",
-            "Pantau akun Telegram dan web yang pernah membuka akses katalog.",
+            "Pengguna Telegram dan web yang pernah menjawab kuis dengan benar dan mendapat akses.",
         ),
         "broadcast": (
             "Broadcast",
@@ -2522,31 +2522,22 @@ def _admin_broadcast_error_html(message: str) -> str:
 # Mini App + web email + admin API — state di DB Neon yang sama (16 Des 2026)
 # ---------------------------------------------------------------------------
 
-# Aturan hitungan user (Sky, 16 Des 2026): user dihitung hanya kalau
-# PERNAH berhasil jawab kuis / dapat akses. Yang cuma /start, cuma buka
-# Mini App, atau cuma login web tanpa pernah unlock TIDAK dihitung.
-# Yang sudah kadaluarsa TETAP terhitung.
-# Telegram: baris placeholder Mini App (ensure_telegram_user) punya
-# unlocked_at = unlock_expires_at dan tidak punya bukti unlock, jadi
-# dikecualikan; bukti pernah unlock = masa akses nyata
-# (unlock_expires_at > unlocked_at) ATAU ada click_logs ATAU jawaban
-# kuis benar. Web: unlock_until terisi (walau sudah lewat) ATAU jawaban
-# kuis web benar.
+# Satu aturan untuk daftar, total pengguna dan penerima broadcast.
+# Akses boleh sudah habis, tetapi harus pernah diberikan setelah kuis benar.
 _EVER_UNLOCKED_TG_WHERE = (
     "(u.unlock_expires_at > u.unlocked_at "
-    "OR EXISTS (SELECT 1 FROM click_logs c WHERE c.user_id = u.user_id) "
-    "OR EXISTS (SELECT 1 FROM quiz_answers q "
-    "WHERE q.user_id = u.user_id AND q.correct = 1))"
+    "AND EXISTS (SELECT 1 FROM quiz_answers q WHERE q.user_id = u.user_id "
+    "AND q.correct = 1 AND q.answered_at <= u.unlocked_at))"
 )
 _EVER_UNLOCKED_WEB_WHERE = (
     "(w.unlock_until IS NOT NULL "
-    "OR EXISTS (SELECT 1 FROM web_quiz_answers q "
-    "WHERE q.email = w.email AND q.correct = 1))"
+    "AND EXISTS (SELECT 1 FROM web_quiz_answers q WHERE q.email = w.email "
+    "AND q.correct = 1 AND q.answered_at < w.unlock_until))"
 )
 
 
 async def _fetch_admin_members() -> list[dict[str, Any]]:
-    """User gabungan Telegram + web email yang pernah dapat akses."""
+    """Pengguna yang pernah membuka akses lewat kuis, termasuk yang sudah kedaluwarsa."""
     await bot_module.init_db_pg()
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
@@ -2555,26 +2546,35 @@ async def _fetch_admin_members() -> list[dict[str, Any]]:
             "FROM users u WHERE " + _EVER_UNLOCKED_TG_WHERE
         )
         web_rows = await conn.fetch(
-            "SELECT w.email, w.unlock_until, w.created_at, w.last_seen_at "
-            "FROM web_users w WHERE " + _EVER_UNLOCKED_WEB_WHERE
+            """SELECT w.email, w.unlock_until, w.last_seen_at, MAX(q.answered_at) AS last_unlock
+               FROM web_users w
+               JOIN web_quiz_answers q ON q.email = w.email
+               WHERE q.correct = 1 AND q.answered_at < w.unlock_until
+               GROUP BY w.email, w.unlock_until, w.last_seen_at"""
         )
     members: list[dict[str, Any]] = []
+    # Versi lama mencatat kunjungan setelah akses habis. Gunakan waktu
+    # unlock yang terkonfirmasi jika kunjungan itu menimpa aktivitas sah.
     for r in tg_rows:
         members.append({
             "source": "telegram", "user_id": int(r["user_id"]),
             "username": r["username"] or "", "email": None,
             "unlocked_at": r["unlocked_at"],
             "unlock_expires_at": r["unlock_expires_at"],
-            "last_active_at": max(r["unlocked_at"], r["last_seen_at"] or r["unlocked_at"]),
+            "last_active_at": r["last_seen_at"],
         })
     for r in web_rows:
         members.append({
             "source": "web", "user_id": None, "username": "",
             "email": r["email"],
-            "unlocked_at": r["created_at"],
+            "unlocked_at": r["last_unlock"],
             "unlock_expires_at": r["unlock_until"],
-            "last_active_at": max(r["created_at"], r["last_seen_at"] or r["created_at"]),
+            "last_active_at": r["last_seen_at"],
         })
+    for member in members:
+        seen = member["last_active_at"]
+        if not seen or not member["unlocked_at"] <= seen < member["unlock_expires_at"]:
+            member["last_active_at"] = member["unlocked_at"]
     members.sort(
         key=lambda m: (m["last_active_at"], m["unlocked_at"], m["user_id"] or 0, m["email"] or ""),
         reverse=True,

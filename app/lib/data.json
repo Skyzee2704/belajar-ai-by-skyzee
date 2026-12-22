@@ -3814,6 +3814,7 @@
  "tutorials": [
   {
    "id": "muse-account",
+   "added": "2026-12-16",
    "title": {
     "id": "Cara Membuat Akun Muse",
     "en": "How to Create a Muse Account"
@@ -3830,6 +3831,7 @@
   },
   {
    "id": "muse-free-3b-tokens",
+   "added": "2026-12-16",
    "title": {
     "id": "Cara Mendapatkan 3B Token Muse Gratis",
     "en": "How to Claim 3B Free Muse Tokens"
@@ -3846,6 +3848,7 @@
   },
   {
    "id": "cdp-tanpa-mcp",
+   "added": "2026-12-16",
    "title": {
     "id": "Chrome DevTools Protocol Tanpa MCP",
     "en": "Chrome DevTools Protocol Without MCP"
@@ -3870,6 +3873,7 @@
  "marketplaces": [
   {
    "id": "agensi",
+   "added": "2026-12-19",
    "name": "Agensi",
    "url": "https://www.agensi.io/sell",
    "share": {
@@ -3906,6 +3910,7 @@
   },
   {
    "id": "skillsync",
+   "added": "2026-12-19",
    "name": "Skillsync",
    "url": "https://skillsync.com",
    "share": {
@@ -3938,6 +3943,7 @@
   },
   {
    "id": "sigrix",
+   "added": "2026-12-19",
    "name": "Sigrix",
    "url": "https://sigrix.io/sell",
    "share": {
@@ -3970,6 +3976,7 @@
   },
   {
    "id": "n8n-creators",
+   "added": "2026-12-19",
    "name": "n8n Creator Hub",
    "url": "https://n8n.io/creators",
    "share": {
@@ -4002,6 +4009,7 @@
   },
   {
    "id": "gumroad",
+   "added": "2026-12-19",
    "name": "Gumroad",
    "url": "https://gumroad.com",
    "share": {
@@ -4038,6 +4046,7 @@
   },
   {
    "id": "whop",
+   "added": "2026-12-19",
    "name": "Whop",
    "url": "https://whop.com",
    "share": {
@@ -4078,6 +4087,7 @@
   },
   {
    "id": "lemonsqueezy",
+   "added": "2026-12-19",
    "name": "Lemon Squeezy",
    "url": "https://lemonsqueezy.com",
    "share": {
@@ -4114,6 +4124,7 @@
   },
   {
    "id": "promptbase",
+   "added": "2026-12-19",
    "name": "PromptBase",
    "url": "https://promptbase.com",
    "bonus": true,
@@ -4192,6 +4203,7 @@
    "themes": [
     {
      "slug": "try-on",
+     "added": "2026-12-22",
      "title": {
       "id": "Try-on fashion & aksesori",
       "en": "Fashion & accessory try-on"
@@ -4235,10 +4247,30 @@
      "voice": {
       "id": "Sebut satu detail gaya yang terlihat. Tutup dengan “Suka tampilannya? Cek detailnya di halaman produk.”",
       "en": "Mention one visible styling detail. Close with “Like the look? Check the product page for details.”"
-     }
+     },
+     "tags": [
+      "tryon",
+      "outfit",
+      "ootd",
+      "fashion",
+      "pakaian",
+      "baju",
+      "celana",
+      "topi",
+      "sepatu",
+      "tas",
+      "hijab",
+      "dress",
+      "kaos",
+      "jaket",
+      "clothing",
+      "shoes",
+      "bag"
+     ]
     },
     {
      "slug": "unboxing",
+     "added": "2026-12-22",
      "title": {
       "id": "Baru buka paket",
       "en": "First unboxing"
@@ -4272,10 +4304,19 @@
      "voice": {
       "id": "Sorot detail yang paling menarik. Tutup dengan “Mau lihat lebih dekat? Cek detail produknya.”",
       "en": "Highlight one visible detail. Close with “Want a closer look? Check out the product details.”"
-     }
+     },
+     "tags": [
+      "unboxing",
+      "unbox",
+      "buka paket",
+      "bongkar paket",
+      "kesan pertama",
+      "first impression"
+     ]
     },
     {
      "slug": "solusi",
+     "added": "2026-12-22",
      "title": {
       "id": "Masalah sehari-hari",
       "en": "Everyday fix"
@@ -4309,10 +4350,20 @@
      "voice": {
       "id": "Tanya “Pernah repot kayak gini?” Jelaskan cara pakainya dan ajak penonton cek detail produk.",
       "en": "Ask “Ever had this problem?” Explain the step and invite viewers to check the product details."
-     }
+     },
+     "tags": [
+      "solusi",
+      "masalah",
+      "problem solution",
+      "demo produk",
+      "cara pakai",
+      "life hack",
+      "tutorial produk"
+     ]
     },
     {
      "slug": "rutinitas",
+     "added": "2026-12-22",
      "title": {
       "id": "Ikut rutinitasku",
       "en": "Part of my day"
@@ -4346,10 +4397,20 @@
      "voice": {
       "id": "Jelaskan kapan produk ini berguna, lalu ajak penonton cek detail produk kalau cocok dengan rutinitas mereka.",
       "en": "Explain when the item fits into a routine. Invite viewers to check the product details if it suits theirs."
-     }
+     },
+     "tags": [
+      "rutinitas",
+      "daily routine",
+      "daily vlog",
+      "keseharian",
+      "sehari hari",
+      "grwm",
+      "get ready with me"
+     ]
     },
     {
      "slug": "tanya-jawab",
+     "added": "2026-12-22",
      "title": {
       "id": "Jawab pertanyaan pembeli",
       "en": "Buyer Q&A"
@@ -4383,10 +4444,20 @@
      "voice": {
       "id": "Jawab satu pertanyaan berdasarkan yang terlihat. Ajak penonton cek spesifikasi di halaman produk.",
       "en": "Answer one question using visible details. Invite viewers to check the specs on the product page."
-     }
+     },
+     "tags": [
+      "faq",
+      "q&a",
+      "qna",
+      "tanya jawab",
+      "pertanyaan pembeli",
+      "balas komentar",
+      "reply comment"
+     ]
     },
     {
      "slug": "asmr",
+     "added": "2026-12-22",
      "title": {
       "id": "Tanpa bicara · ASMR",
       "en": "No talking · ASMR"
@@ -4416,10 +4487,21 @@
        "id": "Tarik kamera perlahan untuk memperlihatkan produk utuh.",
        "en": "Pull back slowly to show the whole item."
       }
+     ],
+     "tags": [
+      "asmr",
+      "tanpa suara",
+      "tanpa narasi",
+      "tanpa bicara",
+      "suara produk",
+      "tekstur",
+      "no talking",
+      "no voiceover"
      ]
     },
     {
      "slug": "perbandingan",
+     "added": "2026-12-22",
      "title": {
       "id": "Dua cara, satu tugas",
       "en": "Two ways, one task"
@@ -4453,10 +4535,21 @@
      "voice": {
       "id": "Sebut satu perbedaan cara pakai. Tutup dengan “Kalau cocok, cek detail produknya, ya.”",
       "en": "Point out one difference in use. Close with “If that suits you, check the product details.”"
-     }
+     },
+     "tags": [
+      "perbandingan",
+      "bandingkan",
+      "komparasi",
+      "vs",
+      "versus",
+      "compare",
+      "comparison",
+      "dua cara"
+     ]
     },
     {
      "slug": "beauty",
+     "added": "2026-12-22",
      "title": {
       "id": "Skincare & kecantikan",
       "en": "Skincare & beauty"
@@ -4500,7 +4593,20 @@
      "voice": {
       "id": "Jelaskan langkahnya tanpa menjanjikan hasil. Ajak penonton cek petunjuk pemakaian di halaman produk.",
       "en": "Explain the step without promising results. Invite viewers to check the directions on the product page."
-     }
+     },
+     "tags": [
+      "skincare",
+      "skin care",
+      "makeup",
+      "make up",
+      "beauty",
+      "kecantikan",
+      "kosmetik",
+      "serum",
+      "lipstik",
+      "sunscreen",
+      "perawatan kulit"
+     ]
     }
    ],
    "ratios": [
@@ -4552,7 +4658,19 @@
    "summary": {
     "id": "Bikin video promosi dari foto produkmu, mulai dari unboxing dan demo pemakaian sampai try-on.",
     "en": "Turn a product photo into an affiliate video, from unboxings and demos to try-ons."
-   }
+   },
+   "tags": [
+    "prompt",
+    "ugc",
+    "affiliate",
+    "afiliasi",
+    "jualan",
+    "promosi",
+    "review produk",
+    "video pendek",
+    "short video",
+    "product review"
+   ]
   }
  ]
 }

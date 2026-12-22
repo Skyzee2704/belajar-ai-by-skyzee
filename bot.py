@@ -39,7 +39,7 @@ from typing import Any
 from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 import asyncpg
-from catalog_bot import Catalog, button
+from catalog_bot import Catalog, button, category_icon
 from dotenv import load_dotenv
 from telegram import (
     BotCommand,
@@ -941,9 +941,9 @@ async def record_content_event(
     fingerprint: str | None = None,
     source: str | None = None,
 ) -> bool:
-    """Catat 1 event klik/baca untuk Tutorial atau Marketplace AI di repo_events."""
-    if kind not in ("tutorial", "marketplace"):
-        raise ValueError("kind harus tutorial atau marketplace.")
+    """Catat klik konten dan menu di repo_events."""
+    if kind not in ("tutorial", "marketplace", "prompt_menu"):
+        raise ValueError("Jenis klik tidak dikenal.")
     clean_id = (item_id or "").strip()
     if not clean_id:
         return False
@@ -2023,8 +2023,8 @@ def build_main_menu_text(
 
 def build_main_menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🔎 Cari", callback_data="menu:cari"), button("🧭 Jelajahi", "categories")],
-        [button("📚 Tutorial", "tutorial"), button("🛍 Marketplace", "market")],
+        [InlineKeyboardButton("🔎 Cari", callback_data="menu:cari"), button("🧰 Skill & Tool", "categories")],
+        [button("📚 Tutorial", "tutorial"), button("🛍️ Market AI", "market")],
         [button("💬 Prompt AI", "prompts"), button("♥ Favorit", "saved")],
         [button("✨ Terbaru", "new"), button("🔥 Terpopuler 7 Hari", "popular")],
         [button("🎲 Acak", "random"), InlineKeyboardButton("⏱ Status akses", callback_data="menu:status")],
@@ -2222,6 +2222,14 @@ CATALOG = Catalog(APP_DATA, _telegram_html, skill_redirect_url, marketplace_redi
 
 
 async def catalog_screen(user_id: int, route: str, search: str | None = None):
+    if route == "prompts":
+        try:
+            await record_content_event(
+                "prompt_menu", "prompts", source="bot",
+                fingerprint=hashlib.sha256(f"tg:{user_id}:prompts".encode()).hexdigest(),
+            )
+        except Exception:
+            logger.exception("Gagal mencatat klik menu Prompt AI")
     if route.split(":")[0] == "popular":
         try:
             ranking = await fetch_weekly_ranking()
@@ -2380,7 +2388,7 @@ def build_categories_menu() -> tuple[str, InlineKeyboardMarkup]:
     rows: list[list[InlineKeyboardButton]] = []
     for cat in FALLBACK_CATEGORIES:
         count_part = f" ({cat['count']})" if cat.get("count") is not None else ""
-        label = f"📁 {cat['name']}{count_part}"
+        label = f"{category_icon(cat['id'])} {cat['name']}{count_part}"
         rows.append([InlineKeyboardButton(label, callback_data=f"cat:{cat['id']}:0")])
     rows.append([InlineKeyboardButton("⬅️ Back", callback_data="menu:main")])
     return text, InlineKeyboardMarkup(rows)
@@ -2410,7 +2418,7 @@ def build_category_skills_page(
     page = max(0, min(int(page), total_pages - 1))
     page_repos = cat_repos[page * CATEGORY_PAGE_SIZE:(page + 1) * CATEGORY_PAGE_SIZE]
 
-    header = f"📂 <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo"
+    header = f"{category_icon(cat_id)} <b>{html.escape(cat_name)}</b> — {len(cat_repos)} repo"
     if total_pages > 1:
         header += f" — Halaman {page + 1} dari {total_pages}"
     header += "\n"

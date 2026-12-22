@@ -21,7 +21,7 @@ const ACOPY = {
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Tulis pesan sekali, pilih target penerima, lalu cek pratinjaunya sebelum dikirim.',
     statsTitle: 'Statistik',
-    statsLead: 'Statistik repo yang paling sering dibuka dari bot Telegram, Mini App, dan web.',
+    statsLead: 'Klik repo, tutorial, marketplace, dan menu Prompt AI dari bot Telegram, Mini App, dan web.',
     tabMember: 'User',
     tabBroadcast: 'Broadcast',
     tabStats: 'Statistik',
@@ -81,6 +81,7 @@ const ACOPY = {
     topMarketplaces: 'Marketplace AI Terpopuler',
     tutorialClicks: 'Klik Tutorial',
     marketplaceClicks: 'Klik Marketplace',
+    promptClicks: 'Klik Prompt AI',
     noStatsData: 'Belum ada data klik tercatat.',
     clicks: '{n} klik',
     sourceSplit: 'Distribusi Sumber Klik',
@@ -106,7 +107,7 @@ const ACOPY = {
     broadcastTitle: 'Broadcast',
     broadcastLead: 'Write your message once, choose the audience, and preview how it looks before sending.',
     statsTitle: 'Statistics',
-    statsLead: 'Most opened catalog repos across the Telegram bot, Mini App, and web.',
+    statsLead: 'Clicks on repos, tutorials, marketplaces and the AI Prompts menu across Telegram, Mini App and web.',
     tabMember: 'Users',
     tabBroadcast: 'Broadcast',
     tabStats: 'Statistics',
@@ -166,6 +167,7 @@ const ACOPY = {
     topMarketplaces: 'Most Popular AI Marketplaces',
     tutorialClicks: 'Tutorial Clicks',
     marketplaceClicks: 'Marketplace Clicks',
+    promptClicks: 'AI Prompt Menu Clicks',
     noStatsData: 'No click data recorded yet.',
     clicks: '{n} clicks',
     sourceSplit: 'Clicks by Source',
@@ -246,6 +248,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
           ['viaWeb', statsPayload.source_split.web || 0],
         ].map(([key, n]) => ({ key, pct: Math.round((n / splitTotal) * 100) })),
         tutorials: statsPayload.tutorials || { total_clicks: 0, clicks_7d: 0, all: [] },
+        prompts: statsPayload.prompts || { total_clicks: 0, clicks_7d: 0 },
         marketplaces: statsPayload.marketplaces || { total_clicks: 0, clicks_7d: 0, all: [] },
       });
       setLoadState('ready');
@@ -716,12 +719,13 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
 
       {view === 'admin-stats' && (
         <>
-          <div className="admin-summary">
+          <div className="admin-summary stats-summary">
             {stats && [
               [stats.total, a.totalClicks, true],
               [stats.tutorials.total_clicks || 0, a.tutorialClicks, false],
               [stats.marketplaces.total_clicks || 0, a.marketplaceClicks, false],
-              [stats.last7 + (stats.tutorials.clicks_7d || 0) + (stats.marketplaces.clicks_7d || 0), a.clicks7, false],
+              [stats.prompts.total_clicks || 0, a.promptClicks, false],
+              [stats.last7 + (stats.prompts.clicks_7d || 0) + (stats.tutorials.clicks_7d || 0) + (stats.marketplaces.clicks_7d || 0), a.clicks7, false],
             ].map(([n, label, hot], i) => (
               <Reveal key={label} delay={i * 80}>
                 <div className={`admin-stat${hot ? ' hot' : ''}`}>

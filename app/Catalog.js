@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import PromptLibrary from './PromptLibrary';
+import { catalogPath, migrateCatalogHash, parseCatalogRoute } from './lib/routes.mjs';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { House, Compass, BookOpen, Store, MessageSquareText, Heart, Search, ArrowRight,
   ArrowLeft, ChevronRight, Star, X, Sparkles, Lightbulb,
@@ -14,7 +15,7 @@ import { catalogPage, indexCatalog, title, search, sortItems, popularRepos } fro
 import { localPreview as preview } from './lib/preview';
 import './catalog.css';
 
-const {resources, tutorials, all} = indexCatalog(data);
+const {resources, tutorials, all, newest} = indexCatalog(data);
 const sections = [
   ['home',House,'Beranda','Home'],['explore',Compass,'Jelajahi','Explore'],
   ['tutorial',BookOpen,'Tutorial','Tutorials'],['prompts',MessageSquareText,'Prompt AI','AI Prompts'],
@@ -26,7 +27,7 @@ const goals = [
   [Presentation, 'Bikin presentasi', 'Create a presentation', 'PowerPoint', '#f6c463'],
   [Box, 'Bikin model 3D', 'Model in 3D', 'Blender', '#66d4b1'],
 ];
-const byId = new Map(all.map(x=>[x.id,x]));
+const byId = new Map(all.filter(x=>!x.promptRoute).map(x=>[x.id,x]));
 const types = [...new Set(all.map(x=>x.type))];
 const labels = new Map(data.categories.map(c=>[c.name,c.label]));
 const isGuide = item=>item.type==='Tutorial';
@@ -38,18 +39,6 @@ function readList(key) {
     if (Array.isArray(ids)) return ids.filter(id => byId.has(id));
   } catch {}
   return [];
-}
-
-function readRoute() {
-  const params = new URLSearchParams(location.hash.slice(1));
-  const route = {};
-  for (const key of ['tab','id','cat','q','group','type','page','sort','list','theme']) {
-    if (params.has(key)) route[key] = params.get(key);
-  }
-  if (![...sections.map(([key])=>key),'profile','saved','new','popular'].includes(route.tab)) {
-    route.tab = 'home';
-  }
-  return route;
 }
 
 export default function Catalog({lang, changeLang, mode, identity, accountKey, logout, stars, countdown, lifetime, support, renderBody}) {
@@ -110,7 +99,8 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
   useEffect(()=>{
     const restore=()=>{
       restoreY.current = history.state?.skyY ?? null;
-      const next = readRoute();
+      migrateCatalogHash();
+      const next = parseCatalogRoute(location, data.categories);
       setRoute(next);
       setInput(next.q||'');
       setCopied(false);
@@ -161,15 +151,23 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
 
   function go(next,replace=false,scroll=true) {
     const clean = Object.fromEntries(Object.entries(next).filter(([,v])=>v));
-    const url = '#'+new URLSearchParams(clean);
-    if(location.hash!==url) {
+    const url = catalogPath(clean, location.search);
+    if(location.pathname + location.search !== url) {
       const depth = history.state?.skyDepth || 0;
       if (!replace) history.replaceState({skyDepth:depth, skyY:window.scrollY}, '', location.href);
       const state={skyDepth:depth+(replace?0:1)};
+      if (clean.theme) state.promptOrigin=tab;
       history[replace?'replaceState':'pushState'](state,'',url);
     }
     setRoute(clean); setInput(clean.q||''); setCopied(false); setMessage('');
     if(scroll) window.scrollTo({top:0,behavior:'instant'});
+  }
+  function openMenu(key) {
+    if (key === 'prompts') {
+      const source = mode === 'telegram' ? 'miniapp' : 'web';
+      fetch('/api/prompt-click?src=' + source, {method:'POST', keepalive:true}).catch(()=>{});
+    }
+    go({tab:key});
   }
   function back(){
     if(history.state?.skyDepth) history.back();
@@ -191,8 +189,12 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     const tip=active?tr('Hapus dari favorit','Remove favorite'):tr('Simpan ke favorit','Save favorite');
     return <button type="button" className="v-heart" aria-label={tip+' · '+title(entry,lang)} title={tip} onClick={()=>favorite(entry)} aria-pressed={active}><Heart fill={active?'currentColor':'none'}/></button>;
   }
-  function open(entry){go({...route,id:entry.id});}
+  function detailRoute(entry) {
+    return {tab:isGuide(entry)?'tutorial':isShop(entry)?'market':'explore', id:entry.id};
+  }
+  function open(entry){go(entry.promptRoute || detailRoute(entry));}
   function iconFor(entry){
+    if (entry.promptRoute) return [MessageSquareText,'#ff9950'];
     return categories[entry.category] || (isGuide(entry)?[BookOpen,'#efae66']:[Store,'#66d4b1']);
   }
   function card(entry){
@@ -200,7 +202,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     return <article key={entry.id} className="v-card" style={{'--tint':tint}}>
       <button className="v-hit" aria-label={title(entry,lang)} onClick={()=>open(entry)}/>
       <div className="v-icon"><Glyph/></div>
-      {favoriteButton(entry)}
+      {!entry.promptRoute && favoriteButton(entry)}
       <div className="v-info">
         <h3>{title(entry,lang)}</h3>
         <p>{entry.desc[lang]}</p>
@@ -264,7 +266,6 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       </nav>
     </>;
   }
-  const newest=sortItems(resources,'new',lang,stars);
   const popular=popularRepos(resources,weekly || []);
   const clicks = n => n.toLocaleString(en?'en-GB':'id-ID') + tr(' klik',n===1?' click':' clicks');
   const weeklyNotice = !popular.length && <div className="v-weekly-empty" role="status">
@@ -344,7 +345,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       <h1>{title(entry,lang)}</h1>
       <p>{entry.desc[lang]}</p>
       {entry.details?.[lang] && <p className="v-explanation">{entry.details[lang]}</p>}
-      {entry.documentation && <a className="v-doc" href={entry.documentation} target="_blank" rel="noopener noreferrer">
+      {entry.documentation?.endsWith('/SKILL.md') && <a className="v-doc" href={entry.documentation} target="_blank" rel="noopener noreferrer">
         {tr('Lihat panduan asli', 'Read the original guide')}<ArrowUpRight aria-hidden="true"/>
       </a>}
       {entry.whenToUse && <div className="v-usage">
@@ -352,7 +353,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
         <p>{entry.whenToUse[lang]}</p>
       </div>}
       <div className="v-tags">
-        {entry.author&&<span>@{entry.author}</span>}
+        {entry.author&&<span>{entry.author.replace(/^@+/, '')}</span>}
         {stars(entry)>0&&<span><Star/>{stars(entry).toLocaleString()} GitHub</span>}
         {entry.license&&<span>{entry.license==='NOASSERTION'?tr('Cek izin pakai di sumber asli','Check license at source'):entry.license}</span>}
         {entry.added&&<span>{tr('Ditambahkan','Added')} {entry.added}</span>}
@@ -362,8 +363,8 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       {isShop(entry)&&<><h3>{tr('Biaya','Fees')}</h3><p>{entry.fee[lang]}</p><h3>{tr('Pencairan','Payout')}</h3><p>{entry.payout[lang]}</p>
         <div className="v-tags">{entry.payout_methods?.map(method=><span key={method.id}>{method[lang]}</span>)}</div>
         <p>{tr('Sebelum mulai jualan, cek lagi biaya dan aturannya di situs resminya.','Verify current terms on the platform website.')}</p></>}
-      <div className="v-actions">{entry.url&&<a className="v-primary" href={link(entry)} target="_blank" rel="noopener noreferrer">{tr('Buka','Open')} {new URL(entry.url).hostname.replace('www.','')}<ArrowUpRight/></a>}
-        <button className="v-secondary" onClick={()=>copy(location.origin+location.pathname+'#'+new URLSearchParams({tab:isGuide(entry)?'tutorial':isShop(entry)?'market':'explore',id:entry.id}),true)}>{copied?<Check/>:<Share2/>}{tr('Salin tautan','Copy link')}</button>
+      <div className="v-actions">{entry.url&&<a className="v-primary" href={link(entry)} target="_blank" rel="noopener noreferrer">{isShop(entry) ? tr('Buka','Open')+' '+new URL(entry.url).hostname.replace('www.','') : tr('Buka Repository','Open Repository')}<ArrowUpRight/></a>}
+        <button className="v-secondary" onClick={()=>copy(location.origin+catalogPath(detailRoute(entry)),true)}>{copied?<Check/>:<Share2/>}{tr('Salin tautan','Copy link')}</button>
       </div>
       {skills?.length>0&&<><h3>{tr('Skill di dalamnya','Included skills')}</h3><div className="v-tags">{skills.map(x=><span key={x}>{x}</span>)}</div></>}
       {entry.body&&<div className="tut-body" onClick={e=>{if(e.target.closest('button[data-copy]')) copy(e.target.closest('pre').querySelector('code').textContent);}}>{renderBody(entry.body[lang])}</div>}
@@ -395,7 +396,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       <div className="v-columns">{['new','popular'].map(key=><section key={key}>{legend(names[key],collections[key].length ? {tab:key} : null)}{key==='popular' && weeklyNotice}
         {collections[key].slice(0,4).map(entry=>{
           const [Glyph,tint]=iconFor(entry);
-          return <button className="v-row" key={entry.id} style={{'--tint':tint}} onClick={()=>open(entry)}><span className="v-icon"><Glyph/></span><strong>{entry.name}</strong><small>{key==='popular'?clicks(entry.weeklyClicks):label(entry.category)}</small><ChevronRight/></button>;
+          return <button className="v-row" key={entry.id} style={{'--tint':tint}} onClick={()=>open(entry)}><span className="v-icon"><Glyph/></span><strong>{title(entry,lang)}</strong><small>{key==='popular'?clicks(entry.weeklyClicks):label(entry.category)||entry.type}</small><ChevronRight/></button>;
         })}
       </section>)}</div>
       <section>{legend(tr('Tutorial buat dicoba','Hands-on tutorials'),{tab:'tutorial'})}{grid(tutorials)}</section>
@@ -405,7 +406,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     <div className="v-head"><div className="v-inner">
       <button className="v-brand" onClick={()=>go({tab:'home'})}><img src="/logo/BelajarAI.png" width="42" height="42" alt=""/><span>Belajar <b>AI</b><small>{tr('oleh Skyzee','by Skyzee')}</small></span></button>
       <nav aria-label={tr('Menu utama','Main menu')}>{sections.map(([key,Glyph,idName,enName])=>
-        <button key={key} aria-current={(tab===key||(['new','popular'].includes(tab)&&key==='explore'))?'page':undefined} onClick={()=>go({tab:key})}><Glyph/>{en?enName:idName}</button>)}</nav>
+        <button key={key} aria-current={(tab===key||(['new','popular'].includes(tab)&&key==='explore'))?'page':undefined} onClick={()=>openMenu(key)}><Glyph/>{en?enName:idName}</button>)}</nav>
       <div className="v-tools">
         <button className="v-lang" onClick={()=>changeLang(en?'id':'en')}><Globe/>{lang.toUpperCase()}</button>
         <button aria-label={tr('Favorit','Favorites')} aria-current={tab==='saved'?'page':undefined} onClick={()=>go({tab:'saved'})}><Heart/></button>
@@ -414,7 +415,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     </div></div>
     <main className="v-inner">{item?details(item):home?start():tab==='explore'?browse():tab==='profile'?profile():tab==='prompts'?
       <PromptLibrary groups={data.promptGroups} lang={lang} category={cat} themeId={route.theme}
-        go={go} back={back} notify={setMessage}/>:<>
+        go={go} back={back} notify={setMessage} origin={history.state?.promptOrigin}/>:<>
       {names[tab]&&backButton}<h1>{names[tab]||current?.[en?3:2]}</h1>
       {tab==='popular'&&<p>{tr('Di sini kamu bisa lihat hingga 10 link yang paling sering dibuka dari web, Mini App, dan bot selama 7 hari terakhir.','Top 10 resources by source link clicks from the web, Mini App and bot over the last 7 days.')}</p>}
       {tab==='market'&&<p>{tr('Mau jualan di mana? Pilih salah satu untuk cek biaya dan cara menerima pembayaran.','Select a platform for fees and payouts. Verify the latest terms at the source.')}</p>}

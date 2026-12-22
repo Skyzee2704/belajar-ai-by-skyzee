@@ -5,6 +5,7 @@ import data from './lib/data.json';
 import dynamic from 'next/dynamic';
 import { LOGO_SRC } from './lib/logo.js';
 import Catalog from './Catalog';
+import { catalogPath, migrateCatalogHash } from './lib/routes.mjs';
 import Landing from './Landing';
 import './access.css';
 import { localPreview } from './lib/preview';
@@ -439,6 +440,7 @@ export default function Page() {
       const saved = localStorage.getItem('belajarai.language');
       if (saved === 'en' || saved === 'id') setLang(saved);
     } catch {}
+    migrateCatalogHash();
     const params = new URLSearchParams(window.location.search);
     if (localPreview) {
       if (params.get('admin') === '1') {
@@ -770,7 +772,7 @@ export default function Page() {
     setPicked('');
     setDemoFromUrl(false);
     if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', localPreview ? '/?access=1' : window.location.pathname);
+      window.history.replaceState({}, '', localPreview ? '/?access=1' : '/');
     }
     go('landing');
   }
@@ -1103,7 +1105,11 @@ export default function Page() {
     if (brand === SHOPEE[linkIdx].brand) {
       const until = Date.now() + 12 * 3600 * 1000;
       setQuizAlert({ kind: 'ok', key: 'correct' });
-      if (localPreview) window.history.replaceState({}, '', '/' + window.location.hash);
+      if (localPreview) {
+        const target = new URL(window.location.href);
+        target.searchParams.delete('access');
+        window.history.replaceState({}, '', target);
+      }
       setUnlockUntil(until);
       setNow(Date.now());
       if (mode === 'web' && !localPreview) {
@@ -1127,7 +1133,7 @@ export default function Page() {
     .join(':');
 
   function selectPreview(route) {
-    window.location.hash = new URLSearchParams(route).toString();
+    window.history.replaceState({}, '', catalogPath(route, window.location.search));
     const field = document.getElementById('emailInput');
     field?.focus({preventScroll: true});
     field?.scrollIntoView({behavior: 'smooth', block: 'center'});

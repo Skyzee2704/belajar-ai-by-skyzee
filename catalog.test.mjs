@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {catalogPath, menuPaths, parseCatalogRoute} from './app/lib/routes.mjs';
 import {buildPrompt} from './app/lib/prompts.mjs';
 import data from './app/lib/data.json' with {type:'json'};
 import {catalogPage, indexCatalog, search, sortItems, popularRepos} from './app/lib/catalog.mjs';
 
 const {resources,all} = indexCatalog(data);
 const stars = item=>item.stars;
+test('URL menu, kategori, item dan tema bisa dibuka kembali tanpa fragmen',()=>{
+  const routes = [
+    ...Object.keys(menuPaths).map(tab=>({tab})),
+    ...data.categories.map(c=>({tab:'explore',cat:c.name})),
+    ...all.map(item=>item.promptRoute || {
+      tab:item.type==='Tutorial'?'tutorial':item.type==='Marketplace'?'market':'explore',id:item.id
+    }),
+    {tab:'explore',q:'prompt #1 & tips',group:'design',type:'Prompt AI',page:'2',sort:'az'},
+    {tab:'prompts',cat:'review-produk'},
+  ];
+  for (const route of routes) {
+    const target=new URL(catalogPath(route,'?tg=1&q=sebelum'), 'https://example.org/');
+    assert.equal(target.hash,'');
+    assert.equal(target.searchParams.get('tg'),'1');
+    assert.deepEqual(parseCatalogRoute(target,data.categories),route,target.href);
+  }
+  assert.equal(catalogPath({tab:'prompts',cat:'review-produk',theme:'try-on'}),'/prompt-ai/review-produk/try-on');
+  assert.equal(catalogPath({tab:'explore',id:'xlsx'}),'/jelajahi/xlsx');
+});
+
 test('ID katalog unik dan semua referensi valid',()=>{
   assert.equal(new Set(all.map(x=>x.id)).size,all.length);
   for (const x of all) assert.ok(x.id && x.type && x.desc.id && x.desc.en);
@@ -18,6 +39,17 @@ test('ID katalog unik dan semua referensi valid',()=>{
     }
   }
 });
+test('Terbaru mencakup semua jenis konten berdasarkan tanggal penambahan',()=>{
+  const {newest} = indexCatalog(data);
+  assert.equal(newest.length,resources.length + data.tutorials.length + data.marketplaces.length +
+    data.promptGroups.reduce((n,g)=>n+g.themes.length,0));
+  assert.deepEqual(new Set(newest.map(x=>x.id)),new Set(all.map(x=>x.id)));
+  for (const [i,item] of newest.entries()) {
+    assert.match(item.added,/^\d{4}-\d{2}-\d{2}$/);
+    if (i) assert.ok(newest[i-1].added >= item.added);
+  }
+  for (const item of newest.filter(x=>x.promptRoute)) assert.ok(item.title.id && item.title.en);
+});
 test('Pencarian meliputi tutorial, marketplace, dan istilah sehari-hari',()=>{
   for (const [query,id] of Object.entries({Excel:'xlsx',PowerPoint:'pptx',CDP:'cdp-tanpa-mcp',
     'bikin web':'frontend-design',Muse:'muse-account',n8n:'n8n-creators'})) {
@@ -25,6 +57,23 @@ test('Pencarian meliputi tutorial, marketplace, dan istilah sehari-hari',()=>{
   }
   assert.deepEqual(search(all,'xxxx_no_hits_xxxx','id'),[]);
 });
+test('Jelajahi menemukan tema prompt dan membuka tema di kategori yang tepat',()=>{
+  const themes = data.promptGroups.flatMap(g=>g.themes);
+  for (const query of ['prompt','prompt AI','ugc','video affiliate','afiliasi']) {
+    const hits = search(all,query,'id').filter(item=>item.promptRoute);
+    assert.equal(hits.length,themes.length,query);
+  }
+  for (const [query,slug] of Object.entries({
+    'prompt baju':'try-on','tryon':'try-on','review skincare':'beauty','buka paket':'unboxing',
+    'demo produk':'solusi','daily vlog':'rutinitas','faq produk':'tanya-jawab',
+    'video ASMR':'asmr','prompt perbandingan':'perbandingan',
+  })) {
+    const hit = search(all,query,'id')[0];
+    assert.equal(hit?.type,'Prompt AI',query);
+    assert.deepEqual(hit.promptRoute,{tab:'prompts',cat:'review-produk',theme:slug},query);
+  }
+});
+
 test('Setiap repo menjelaskan fungsi, situasi, dan dua contoh di kedua bahasa',()=>{
   for (const lang of ['id','en']) {
     for (const item of resources) {

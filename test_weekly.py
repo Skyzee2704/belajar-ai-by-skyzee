@@ -38,6 +38,29 @@ class WeeklyPreviewTests(TestCase):
             self.assertEqual(board["marketplaces"]["clicks_7d"], 1)
             self.assertEqual(board["source_split"], {"web": 1, "bot": 1, "miniapp": 1})
 
+    def test_prompt_menu_clicks_are_separate_from_theme_navigation(self):
+        with patch.object(stats.time, "time", return_value=2_000_000):
+            stats.record("prompt_menu", "prompts", "web")
+            stats.record("prompt_menu", "prompts", "web")
+            stats.record("prompt_menu", "prompts", "miniapp")
+            menu = screen({"action": "v2:prompts"})
+        with patch.object(stats.time, "time", return_value=2_000_010):
+            themes = screen({"action": menu["rows"][0][0]["action"]})
+            screen({"action": themes["rows"][0][0]["action"]})
+            screen({"action": themes["rows"][-1][0]["action"]})
+            board = stats.dashboard()
+            self.assertEqual(board["total_clicks"], 0)
+            self.assertEqual(board["prompts"]["total_clicks"], 3)
+            self.assertEqual(board["prompts"]["clicks_7d"], 3)
+            self.assertEqual(board["prompts"]["source_split"], {"bot": 1, "web": 1, "miniapp": 1})
+            page = admin._admin_spa_html([], board, "stats")
+            self.assertIn("<b>3</b><span>Klik Prompt AI</span>", page)
+            self.assertIn("<b>3</b><span>Total 7 Hari</span>", page)
+            self.assertIn('data-stats-kind="prompts"', page)
+        with patch.object(stats.time, "time", return_value=2_000_001 + stats.WEEK):
+            self.assertEqual(stats.dashboard()["prompts"]["clicks_7d"], 0)
+            self.assertEqual(stats.dashboard()["prompts"]["total_clicks"], 3)
+
     def test_dedup_and_top_ten(self):
         names = sorted(stats.NAMES["click"])[:14]
         with patch.object(stats.time, "time", return_value=200):
@@ -85,6 +108,47 @@ class SharedRankingTests(TestCase):
         self.assertIn("interval '7 days'", query)
         self.assertIn("ORDER BY clicks DESC, repo_name ASC LIMIT 10", query)
         self.assertEqual(set(names), set(stats.NAMES["click"]))
+
+    def test_prompt_menu_post_and_rewrite(self):
+        handler = object.__new__(admin.handler)
+        handler.client_address = ("127.0.0.1", 1234)
+        handler.headers = {"User-Agent": "Safari"}
+        handler.rfile = MagicMock()
+        handler._send_json = MagicMock()
+        with patch.object(bot, "record_content_event", AsyncMock()) as record, patch.object(admin, "_run", asyncio.run):
+            for path, source in [("/api/prompt-click?src=web", "web"),
+                                 ("/api/index.py?prompt_click=1&src=miniapp", "miniapp")]:
+                handler.path = path
+                handler.do_POST()
+                handler._send_json.assert_called_with(200, {"ok": True})
+                self.assertEqual(record.await_args.args, ("prompt_menu", "prompts"))
+                self.assertEqual(record.await_args.kwargs["source"], source)
+            handler.path = "/api/prompt-click?src=bot"
+            handler.do_POST()
+            self.assertEqual(handler._send_json.call_args.args[0], 400)
+            handler.path = "/api/prompt-click?src=web"
+            handler.headers["User-Agent"] = "crawler"
+            handler.do_POST()
+            self.assertEqual(record.await_count, 2)
+            asyncio.run(bot.catalog_screen(42, "prompts"))
+            asyncio.run(bot.catalog_screen(42, "prompt-categories"))
+            self.assertEqual(record.await_count, 3)
+            self.assertEqual(record.await_args.kwargs["source"], "bot")
+
+    def test_admin_prompt_totals(self):
+        pool = MagicMock()
+        conn = AsyncMock()
+        pool.acquire.return_value.__aenter__.return_value = conn
+        conn.fetchrow.return_value = dict(total=7, week=5, unique_clickers=2)
+        conn.fetch.side_effect = [[], [dict(source="web", total=10, week=3), dict(source="bot", total=1, week=1)]]
+        with patch.object(bot, "get_pool", AsyncMock(return_value=pool)), \
+                patch.object(admin, "_fetch_top_repos", AsyncMock(return_value=dict(all=[], week=[]))), \
+                patch.object(admin, "_fetch_content_stats", AsyncMock(return_value={})):
+            result = asyncio.run(admin._fetch_admin_stats())
+        self.assertIn("event_type = 'prompt_menu'", conn.fetch.await_args.args[0])
+        self.assertEqual(result["total_clicks"], 7)
+        self.assertEqual(result["prompts"], {"total_clicks": 11, "clicks_7d": 4,
+                         "source_split": {"web": 10, "bot": 1, "miniapp": 0}})
 
     def test_public_route_and_rewrite(self):
         rows = [{"repo_name": "xlsx", "clicks": 2}]

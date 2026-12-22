@@ -28,6 +28,11 @@ main.app {padding-block:32px 64px}
 .admin-tabs a.active {color:#ff984c;background:#fc82231c}
 .admin-tabs svg {width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
 .admin-summary {margin-bottom:24px}
+.stats-summary {grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:980px){
+  .stats-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats-summary > :last-child {grid-column:1/-1}
+}
 .admin-stat,.table-card,.card,.login-card,.stats-block {background:var(--surface);border:1px solid var(--line-soft);box-shadow:none;border-radius:var(--radius)}
 .admin-stat {display:flex;flex-direction:column-reverse;gap:12px;padding:20px 22px;align-items:flex-start}
 .admin-stat:hover,.rank-item:hover {transform:none}

@@ -1390,8 +1390,8 @@ def _admin_header(active: str = "") -> str:
     )
 
 
-def _admin_heading(active: str, title: str, lead: str, *, spa: bool = False) -> str:
-    """Judul halaman admin + tab navigasi (mendukung #hash tanpa reload)."""
+def _admin_heading(active: str, title: str, lead: str) -> str:
+    """Judul halaman admin + tab navigasi (berpindah halaman tanpa reload)."""
     links = []
     icons = {
         "member": "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M16 3a4 4 0 0 1 0 8",
@@ -1400,7 +1400,7 @@ def _admin_heading(active: str, title: str, lead: str, *, spa: bool = False) -> 
     }
     for page, label in _ADMIN_NAV_ITEMS:
         cls = "active" if page == active else ""
-        href = f"#{page}" if spa else f"/admin/{page}"
+        href = f"/admin/{page}"
         links.append(
             f'<a class="{cls}" href="{href}" data-admin-tab="{page}">'
             f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{icons[page]}"/></svg>{label}</a>'
@@ -1573,7 +1573,7 @@ def _admin_list_html(users: list[dict[str, Any]], page: int = 1) -> str:
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
-            return (f'<a class="{cls}" href="/admin/member?page={n}#member">'
+            return (f'<a class="{cls}" href="/admin/member?page={n}">'
                     f'{label}</a>')
         nums = "".join(
             '<span class="pager-ellipsis" aria-hidden="true">…</span>'
@@ -2031,6 +2031,7 @@ def _admin_stats_block_html(
     label_key: str,
     data: dict[str, Any] | None,
     extra_note: str = "",
+    show_rankings: bool = True,
 ) -> str:
     def _fmt_n(n: int) -> str:
         return f"{int(n):,}".replace(",", ".")
@@ -2074,33 +2075,38 @@ def _admin_stats_block_html(
         f'<div class="stats-total-pill hot"><small>7 Hari Terakhir</small><b>{_fmt_n(clicks_7d)}</b></div>'
         '</div></div>'
         + src_panel
-        + '<div class="rank-cols">'
-        + _admin_ranking_table(rows_week, "Terpopuler 7 Hari", col_label=col_label, label_key=label_key)
-        + _admin_ranking_table(rows_all, "Sepanjang waktu", col_label=col_label, label_key=label_key)
-        + '</div></section>'
+        + (('<div class="rank-cols">'
+            + _admin_ranking_table(rows_week, "Terpopuler 7 Hari", col_label=col_label, label_key=label_key)
+            + _admin_ranking_table(rows_all, "Sepanjang waktu", col_label=col_label, label_key=label_key)
+            + '</div>') if show_rankings else '')
+        + '</section>'
     )
 
 
 def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
-    """Seksi statistik lengkap: Repo Terpopuler (Top 10), Tutorial, dan Marketplace AI."""
+    """Ringkasan klik, distribusi sumber, dan peringkat konten."""
     def _fmt_n(n: int) -> str:
         return f"{int(n):,}".replace(",", ".")
 
     t_data = (top or {}).get("tutorials") or {}
     m_data = (top or {}).get("marketplaces") or {}
+    p_data = (top or {}).get("prompts") or {}
     total_7d = (
         int((top or {}).get("clicks_7d", 0))
         + int(t_data.get("clicks_7d", 0))
         + int(m_data.get("clicks_7d", 0))
+        + int(p_data.get("clicks_7d", 0))
     )
     kpi = (
-        '<div class="admin-summary">'
+        '<div class="admin-summary stats-summary">'
         '<div class="admin-stat"><b>' + _fmt_n((top or {}).get("total_clicks", 0)) + '</b>'
         '<span>Klik Repo</span></div>'
         '<div class="admin-stat"><b>' + _fmt_n(t_data.get("total_clicks", 0)) + '</b>'
         '<span>Klik Tutorial</span></div>'
         '<div class="admin-stat"><b>' + _fmt_n(m_data.get("total_clicks", 0)) + '</b>'
         '<span>Klik Marketplace</span></div>'
+        '<div class="admin-stat"><b>' + _fmt_n(p_data.get("total_clicks", 0)) + '</b>'
+        '<span>Klik Prompt AI</span></div>'
         '<div class="admin-stat hot"><b>' + _fmt_n(total_7d) + '</b>'
         '<span>Total 7 Hari</span></div></div>'
     )
@@ -2110,6 +2116,7 @@ def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
         '<button type="button" data-stats-filter="repo">Repo</button>'
         '<button type="button" data-stats-filter="tutorial">Tutorial</button>'
         '<button type="button" data-stats-filter="marketplace">Marketplace AI</button>'
+        '<button type="button" data-stats-filter="prompts">Prompt AI</button>'
         '</div>'
     )
     repo_card = _admin_stats_block_html(
@@ -2137,7 +2144,13 @@ def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
         "label",
         m_data,
     )
-    return kpi + subtabs + repo_card + tut_card + mp_card
+    prompt_card = _admin_stats_block_html(
+        "prompts", "Klik menu Prompt AI",
+        "Dihitung saat pengguna menekan menu Prompt AI di web, Mini App, atau bot Telegram.",
+        "", "", p_data, extra_note="Klik berulang dalam 1 detik dihitung sekali.",
+        show_rankings=False,
+    )
+    return kpi + subtabs + repo_card + tut_card + mp_card + prompt_card
 
 
 def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
@@ -2147,7 +2160,7 @@ def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
         _admin_header("stats")
         + _admin_heading(
             "stats", "Statistik",
-            "Ringkasan klik repo, tutorial, dan Marketplace AI.",
+            "Ringkasan klik repo, tutorial, Marketplace AI, dan menu Prompt AI.",
         )
         + _admin_top_repos_html(top) + '</main>',
     )
@@ -2158,13 +2171,13 @@ _ADMIN_SPA_JS = r"""
 var META={
   member:{title:"Daftar pengguna",lead:"Pantau akun Telegram dan web yang pernah membuka akses katalog."},
   broadcast:{title:"Broadcast",lead:"Siapkan pengumuman dan periksa tampilannya sebelum mengirim."},
-  stats:{title:"Statistik",lead:"Bandingkan klik sumber, tutorial, dan marketplace dari web, Mini App, dan bot."}
+  stats:{title:"Statistik",lead:"Bandingkan klik repo, tutorial, marketplace, dan menu Prompt AI dari web, Mini App, dan bot."}
 };
 var hTitle=document.getElementById("admin-page-title");
 var hLead=document.getElementById("admin-page-lead");
 var tabs=document.querySelectorAll("[data-admin-tab]");
 var panels=document.querySelectorAll("[data-panel]");
-function activate(name,updateHash){
+function activate(name){
   if(!META[name])name="member";
   for(var i=0;i<tabs.length;i++){
     var selected=tabs[i].getAttribute("data-admin-tab")===name;
@@ -2178,23 +2191,28 @@ function activate(name,updateHash){
   if(hTitle)hTitle.textContent=META[name].title;
   if(hLead)hLead.textContent=META[name].lead;
   document.title="Admin | "+META[name].title;
-  if(updateHash&&window.location.hash!=="#"+name){
-    if(history.replaceState){history.replaceState(null,"","#"+name);}
-    else{window.location.hash=name;}
+}
+var initialTab=document.querySelector("[data-admin-tab].active").dataset.adminTab;
+function restoreTab(){
+  var legacy=location.hash.slice(1);
+  var name=location.pathname.split("/")[2];
+  if(Object.hasOwn(META,legacy)){
+    name=legacy;
+    history.replaceState(null,"","/admin/"+name+(name==="member"?location.search:""));
   }
+  activate(Object.hasOwn(META,name)?name:initialTab);
 }
 for(var i=0;i<tabs.length;i++){
   tabs[i].addEventListener("click",function(ev){
+    if(ev.button!==0||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
     ev.preventDefault();
-    activate(this.getAttribute("data-admin-tab"),true);
+    if(location.pathname!==this.pathname)history.pushState(null,"",this.href);
+    activate(this.dataset.adminTab);
   });
 }
-window.addEventListener("hashchange",function(){
-  var h=(window.location.hash||"").replace(/^#/,"");
-  if(META[h])activate(h,false);
-});
-var initHash=(window.location.hash||"").replace(/^#/,"");
-activate(META[initHash]?initHash:document.querySelector("[data-admin-tab].active").dataset.adminTab,false);
+window.addEventListener("popstate",restoreTab);
+window.addEventListener("hashchange",restoreTab);
+restoreTab();
 
 var sBtns=document.querySelectorAll("[data-stats-filter]");
 var sBlocks=document.querySelectorAll("[data-stats-kind]");
@@ -2217,7 +2235,7 @@ for(var k=0;k<sBtns.length;k++){
 
 
 def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
-    """Isi panel #member untuk halaman admin terpadu 1-halaman."""
+    """Isi panel member untuk halaman admin terpadu 1-halaman."""
     now = datetime.now(timezone.utc)
     summary_counts = _members_summary(users)
     active_count = summary_counts["active"]
@@ -2264,7 +2282,7 @@ def _admin_member_panel_html(users: list[dict[str, Any]], page: int = 1) -> str:
         rows.append('<tr><td colspan="5" class="empty-state">Belum ada pengguna yang membuka akses.</td></tr>')
     if pages > 1:
         def _pager_link(n: int, label: str, cls: str = "") -> str:
-            return f'<a class="{cls}" href="/admin/member?page={n}#member">{label}</a>'
+            return f'<a class="{cls}" href="/admin/member?page={n}">{label}</a>'
         nums = "".join(
             '<span class="pager-ellipsis" aria-hidden="true">…</span>'
             if n == "…" else
@@ -2321,7 +2339,7 @@ def _admin_spa_html(
     page: int = 1,
     *, preview: bool = False,
 ) -> str:
-    """Satu halaman admin terpadu (#member, #broadcast, #stats) tanpa reload pindah tab."""
+    """Satu halaman admin terpadu (member, broadcast, stats) tanpa reload pindah tab."""
     if initial_tab not in ("member", "broadcast", "stats"):
         initial_tab = "member"
     headings = {
@@ -2335,7 +2353,7 @@ def _admin_spa_html(
         ),
         "stats": (
             "Statistik",
-            "Bandingkan klik sumber, tutorial, dan marketplace dari web, Mini App, dan bot.",
+            "Bandingkan klik repo, tutorial, marketplace, dan menu Prompt AI dari web, Mini App, dan bot.",
         ),
     }
     title, lead = headings[initial_tab]
@@ -2348,12 +2366,13 @@ def _admin_spa_html(
         "source_split": (stats or {}).get("source_split") or {},
         "tutorials": (stats or {}).get("tutorials") or {},
         "marketplaces": (stats or {}).get("marketplaces") or {},
+        "prompts": (stats or {}).get("prompts") or {},
     }
     return _admin_page(
         f"Admin | {title}",
         _admin_header(initial_tab)
         + ('<div class="admin-demo">Demo lokal · Hanya klik di perangkat ini. Pengiriman pesan nonaktif.</div>' if preview else '')
-        + _admin_heading(initial_tab, title, lead, spa=True)
+        + _admin_heading(initial_tab, title, lead)
         + f'<div id="panel-member" class="admin-panel{" active" if initial_tab == "member" else ""}" data-panel="member">'
         + _admin_member_panel_html(users, page=page)
         + '</div>'
@@ -2702,7 +2721,7 @@ async def _fetch_public_total_users() -> int:
 
 
 async def _fetch_admin_stats() -> dict[str, Any]:
-    """Statistik klik asli dari repo_events untuk Repo, Tutorial, dan Marketplace AI."""
+    """Agregat klik katalog per jenis dan sumber untuk admin."""
     top = await _fetch_top_repos()
     pool = await bot_module.get_pool()
     async with pool.acquire() as conn:
@@ -2716,6 +2735,15 @@ async def _fetch_admin_stats() -> dict[str, Any]:
             "SELECT COALESCE(source, 'bot') AS source, COUNT(*) AS clicks "
             "FROM repo_events WHERE event_type = 'click' GROUP BY source"
         )
+        prompt_rows = await conn.fetch(
+            "SELECT source, COUNT(*) AS total, "
+            "COUNT(*) FILTER (WHERE created_at >= now() - interval '7 days') AS week "
+            "FROM repo_events WHERE event_type = 'prompt_menu' AND repo_name = 'prompts' "
+            "GROUP BY source"
+        )
+    prompt_split = {"bot": 0, "miniapp": 0, "web": 0}
+    for r in prompt_rows:
+        prompt_split[r["source"]] = int(r["total"])
     split = {"bot": 0, "miniapp": 0, "web": 0}
     for r in split_rows:
         src = r["source"] if r["source"] in ("miniapp", "web") else "bot"
@@ -2735,6 +2763,11 @@ async def _fetch_admin_stats() -> dict[str, Any]:
         "source_split": split,
         "tutorials": tut_stats,
         "marketplaces": mp_stats,
+        "prompts": {
+            "total_clicks": sum(prompt_split.values()),
+            "clicks_7d": sum(int(r["week"]) for r in prompt_rows),
+            "source_split": prompt_split,
+        },
     }
 
 
@@ -2937,7 +2970,7 @@ class handler(BaseHTTPRequestHandler):
         return self.client_address[0]
 
     def _render_admin_spa(self, initial_tab: str) -> None:
-        """Render 1 halaman admin terpadu (#member, #broadcast, #stats)."""
+        """Render 1 halaman admin terpadu (member, broadcast, stats)."""
         if not _is_admin_request(self.headers):
             current_email = _verify_web_session_cookie(self.headers)
             status = 403 if current_email else 200
@@ -2971,15 +3004,15 @@ class handler(BaseHTTPRequestHandler):
         self._render_admin_spa("member")
 
     def _handle_admin_member_get(self) -> None:
-        """GET /admin/member: halaman admin terpadu dengan tab #member aktif."""
+        """GET /admin/member: halaman admin terpadu dengan tab member aktif."""
         self._render_admin_spa("member")
 
     def _handle_admin_broadcast_get(self) -> None:
-        """GET /admin/broadcast: halaman admin terpadu dengan tab #broadcast aktif."""
+        """GET /admin/broadcast: halaman admin terpadu dengan tab broadcast aktif."""
         self._render_admin_spa("broadcast")
 
     def _handle_admin_stats_get(self) -> None:
-        """GET /admin/stats: halaman admin terpadu dengan tab #stats aktif."""
+        """GET /admin/stats: halaman admin terpadu dengan tab stats aktif."""
         self._render_admin_spa("stats")
 
     def _handle_admin_broadcast(self, raw: bytes) -> None:
@@ -3532,6 +3565,24 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def _handle_prompt_click(self, params: dict[str, list[str]]) -> None:
+        source = (params.get("src") or [""])[0]
+        if source not in ("miniapp", "web"):
+            self._send_json(400, {"ok": False, "error": "invalid source"})
+            return
+        ua = self.headers.get("User-Agent") or ""
+        if not _REPO_AUTOMATED_UA.search(ua):
+            try:
+                _run(bot_module.record_content_event(
+                    "prompt_menu", "prompts", source=source,
+                    fingerprint=_repo_click_fingerprint(source + ":" + self._client_ip(), ua),
+                ))
+            except Exception:
+                bot_module.logger.exception("Gagal mencatat klik menu Prompt AI")
+                self._send_json(503, {"ok": False})
+                return
+        self._send_json(200, {"ok": True})
+
     def _handle_tutorial_track(self, query: str, path: str = "") -> None:
         """POST /t/<id>: catat 1 klik baca tutorial dari Web atau Mini App."""
         params = parse_qs(query, keep_blank_values=True)
@@ -3752,6 +3803,11 @@ class handler(BaseHTTPRequestHandler):
         split = urlsplit(self.path)
         path = self._route_path(self.path)
         post_params = parse_qs(split.query, keep_blank_values=True)
+        if path == "/api/prompt-click" or (
+            path == "/api/index.py" and post_params.get("prompt_click") == ["1"]
+        ):
+            self._handle_prompt_click(post_params)
+            return
         if path.startswith("/t/") or (
             path == "/api/index.py" and "t" in post_params
         ):

@@ -9,6 +9,7 @@ import bot
 DB = Path(__file__).with_name("preview-clicks.db")
 WEEK = 7 * 24 * 3600
 NAMES = {
+    "prompt_menu": {"prompts": "Prompt AI"},
     "click": {r["name"]: r["name"] for r in bot.REPO_INDEX},
     "tutorial": {t["id"]: t["title"] for t in bot.TUTORIALS},
     "marketplace": {m["id"]: m["name"] for m in bot.SKILL_MARKETPLACES},
@@ -30,8 +31,9 @@ def record(kind, name, source):
         db.execute("BEGIN IMMEDIATE")
         now = time.time()
         db.execute("""INSERT INTO clicks SELECT ?, ?, ?, ?
-            WHERE NOT EXISTS (SELECT 1 FROM clicks WHERE kind=? AND name=? AND created>?)""",
-            (kind, name, source, now, kind, name, now - 1))
+            WHERE NOT EXISTS (SELECT 1 FROM clicks WHERE kind=? AND name=? AND created>?
+            AND (kind!='prompt_menu' OR source=?))""",
+            (kind, name, source, now, kind, name, now - 1, source))
 
 
 def summary(kind):
@@ -63,5 +65,6 @@ def dashboard():
     stats["top"] = stats.pop("all")
     stats["top_week"] = stats.pop("week")
     stats["tutorials"] = summary("tutorial")
+    stats["prompts"] = summary("prompt_menu")
     stats["marketplaces"] = summary("marketplace")
     return stats

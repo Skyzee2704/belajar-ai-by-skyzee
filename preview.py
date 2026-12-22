@@ -35,6 +35,8 @@ def screen(payload):
             text, kb = bot.CATALOG.render(route, {"weekly": preview_stats.summary("click")["week"]})
         else:
             text, kb = bot.CATALOG.render(route, state)
+            if route == "prompts":
+                preview_stats.record("prompt_menu", "prompts", "bot")
             if route.startswith("open:"):
                 item = bot.CATALOG.items.get(route.split(":")[1], {})
                 if item.get("type") == "Tutorial":
@@ -100,6 +102,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlsplit(self.path)
+        if url.path == "/api/prompt-click":
+            source = parse_qs(url.query).get("src", [""])[0]
+            if source not in ("web", "miniapp"):
+                return self.send_error(400)
+            preview_stats.record("prompt_menu", "prompts", source)
+            return self.reply('{"ok":true}')
         if url.path.startswith("/t/"):
             preview_stats.record("tutorial", unquote(url.path[3:]), parse_qs(url.query).get("src", ["web"])[0])
             return self.reply('{"ok":true}')

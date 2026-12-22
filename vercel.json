@@ -31,6 +31,10 @@
       "destination": "/api/index.py?public_api=stats"
     },
     {
+      "source": "/api/prompt-click",
+      "destination": "/api/index.py?prompt_click=1"
+    },
+    {
       "source": "/api/popular",
       "destination": "/api/index.py?public_api=popular"
     },

@@ -44,11 +44,10 @@ async function copyPrompt(text) {
   }
 }
 
-export default function PromptLibrary({groups, category, themeId, lang, go, back, notify}) {
+export default function PromptLibrary({groups, category, themeId, lang, go, back, notify, origin}) {
   const tr = (id, en) => lang === 'id' ? id : en;
   const group = groups.find(g => g.slug === category);
   if (!group) return <div className="ugc">
-    <button className="v-back" onClick={back}><ArrowLeft/>{tr('Kembali','Back')}</button>
     <h1>{tr('Prompt AI','AI Prompts')}</h1>
     <p>{tr('Pilih kategori untuk melihat tema prompt yang tersedia.', 'Choose a category to browse its prompts.')}</p>
     <div className="ugc-categories">{groups.map(g=>
@@ -61,16 +60,21 @@ export default function PromptLibrary({groups, category, themeId, lang, go, back
       </button>
     )}</div>
   </div>;
-  return <PromptGroup key={group.slug} {...{group, themeId, lang, go, back, notify, tr}}/>;
+  return <PromptGroup key={group.slug} {...{group, themeId, lang, go, back, notify, tr, origin}}/>;
 }
 
-function PromptGroup({group, themeId, lang, go, back, notify, tr}) {
+function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   const theme = group.themes.find(t => t.slug === themeId);
   const [duration, setDuration] = useState(String(group.duration));
   const [ratio, setRatio] = useState(group.ratios[0].value);
   const [copied, setCopied] = useState('');
+  const originLabel = {
+    explore: tr('Kembali ke Jelajahi', 'Back to Explore'),
+    new: tr('Kembali ke Terbaru', 'Back to Latest'),
+    home: tr('Kembali ke Beranda', 'Back to Home'),
+  }[origin];
   const returnButton = <button className="v-back" onClick={back}>
-    <ArrowLeft/>{theme ? tr('Semua tema', 'All themes') : tr('Semua kategori','All categories')}
+    <ArrowLeft/>{originLabel || (theme ? tr('Semua tema', 'All themes') : tr('Semua kategori','All categories'))}
   </button>;
 
   if (!theme) return <div className="ugc">

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from catalog_bot import PAGE
 from preview import bot, screen
 
 catalog = bot.CATALOG
@@ -43,12 +44,18 @@ class BotCatalogTests(TestCase):
             if "category" not in item:
                 continue
             with self.subTest(item=item["name"]):
-                text, _ = catalog.detail(item, {}, "new")
+                text, kb = catalog.detail(item, {}, "new")
                 for field in ("desc", "details", "whenToUse"):
                     self.assertIn(html.escape(item[field]["id"]), text)
                 for example in item["useCases"]["id"]:
                     self.assertNotIn(html.escape(example), text)
-                if item.get("documentation"):
+                self.assertIn("Buka Repository", kb.inline_keyboard[0][0].text)
+                self.assertNotIn("Baca README", text)
+                if item.get("author"):
+                    author = html.escape(item["author"].lstrip("@"))
+                    self.assertIn(author, text)
+                    self.assertNotIn("@" + author, text)
+                if (item.get("documentation") or "").endswith("/SKILL.md"):
                     self.assertIn(html.escape(item["documentation"], quote=True), text)
                 self.assertIn("<b>Kapan dipakai?</b>\n" + html.escape(item["whenToUse"]["id"]), text)
                 self.assertNotIn("Contoh penggunaan", text)
@@ -69,7 +76,7 @@ class BotCatalogTests(TestCase):
                         self.assertLessEqual(len(action.encode()), 64)
                         if btn.text.startswith("Selanjutnya"):
                             route = action[3:]
-                        if action.startswith("v2:open:"):
+                        if action.startswith(("v2:open:", "v2:fresh:")):
                             ids.append(action.split(":")[2])
                             detail, buttons = catalog.render(action[3:], {})
                             self.assertLessEqual(len(detail.encode("utf-16-le")) // 2, 4096)
@@ -94,13 +101,16 @@ class BotCatalogTests(TestCase):
         self.assertIn("v2:prompts", actions)
         self.assertNotIn("v2:recent", actions)
         self.assertNotIn("v2:picks", actions)
-        view = screen({"action": "v2:prompts"})
-        self.assertEqual("Video UGC Affiliate", view["rows"][0][0]["label"])
+        with patch("preview.preview_stats.record"):
+            view = screen({"action": "v2:prompts"})
+        self.assertEqual("🛍️ Video UGC Affiliate", view["rows"][0][0]["label"])
         root = view["rows"][0][0]["action"]
         menu = screen({"action": root})
         group = catalog.data["promptGroups"][0]
         for theme, row in zip(group["themes"], menu["rows"]):
-            self.assertEqual(row[0]["label"], theme["title"]["id"])
+            icon, title = row[0]["label"].split(" ", 1)
+            self.assertFalse(icon.isascii())
+            self.assertEqual(title, theme["title"]["id"])
             path = row[0]["action"]
             for mode, ratio in [("h", "16:9"), ("v", "9:16")]:
                 for seconds in [1, 8, 17, 30, 60, 120]:
@@ -120,6 +130,31 @@ class BotCatalogTests(TestCase):
                             self.assertLessEqual(len(btn["action"].encode()),64)
                     self.assertEqual(detail["rows"][-1][0]["action"],root)
 
+    def test_latest_items_and_prompt_back(self):
+        data = catalog.data
+        keys = catalog.collection("new", {})[1]
+        expected = len(catalog.resources) + len(data["tutorials"]) + len(data["marketplaces"])
+        expected += sum(len(group["themes"]) for group in data["promptGroups"])
+        self.assertEqual(len(keys), expected)
+        dates = [catalog.latest_items[k]["added"] for k in keys]
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        for key in keys:
+            item = catalog.latest_items[key]
+            if item["type"] != "Prompt AI":
+                continue
+            page = 1 + keys.index(key) // PAGE
+            _, kb = catalog.render(f"new:{page}", {})
+            action = next(a for a in callbacks(kb) if key in a)
+            text, kb = catalog.render(action[3:], {})
+            self.assertIn(html.escape(item["name"]), text)
+            self.assertIn("<pre>", text)
+            for label in ["16:9", "Atur durasi sendiri", "4", "7", "Pakai 47 detik"]:
+                action = next(b.callback_data for row in kb.inline_keyboard for b in row if label in b.text)
+                self.assertLessEqual(len(action.encode()), 64)
+                text, kb = catalog.render(action[3:], {})
+            self.assertIn("16:9 · 47 detik", text)
+            self.assertIn(f"v2:new:{page}", callbacks(kb))
+
     def test_prompt_duration_keypad(self):
         view = screen({"action":"v2:ugc:review-produk:unboxing:h:30"})
         for label in ["Atur durasi sendiri", "4", "9", "⌫", "7", "Pakai 47 detik"]:
@@ -135,7 +170,11 @@ class BotCatalogTests(TestCase):
         labels = {row[0].callback_data: row[0].text for row in kb.inline_keyboard}
         for c in bot.APP_DATA["categories"]:
             slug = bot._category_slug(c["name"])
-            self.assertIn(c["label"]["id"], labels["v2:" + slug])
+            icon = bot.category_icon(slug)
+            self.assertNotEqual(icon, "📁")
+            self.assertEqual(labels["v2:" + slug], f"{icon} {c['label']['id']} · {len(c['repos'])}")
+            text, _ = catalog.render(slug, {})
+            self.assertIn(f"{icon} {html.escape(c['label']['id'])}", text)
             self.assertEqual(bot.CATEGORY_REPOS[slug]["name"], c["label"]["id"])
             for term in [c["name"], *c["label"].values()]:
                 self.assertTrue(catalog.search(term))

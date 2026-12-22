@@ -18,7 +18,14 @@ export function indexCatalog(data) {
     examples: skillExamples(item)
   })));
   const tutorials = data.tutorials.map(t => ({ ...t, desc: t.summary }));
-  return { resources, tutorials, all: [...resources, ...tutorials, ...data.marketplaces] };
+  const prompts = (data.promptGroups || []).flatMap(group => group.themes.map(theme => ({
+    id: `prompt:${group.slug}:${theme.slug}`, type: 'Prompt AI',
+    title: theme.title, desc: theme.summary, added: theme.added, labels: group.title,
+    tags: [...(group.tags || []), ...(theme.tags || [])],
+    promptRoute: {tab: 'prompts', cat: group.slug, theme: theme.slug}
+  })));
+  const all = [...resources, ...tutorials, ...data.marketplaces, ...prompts];
+  return { resources, tutorials, all, newest: sortItems(all, 'new') };
 }
 
 export function title(item, lang) {

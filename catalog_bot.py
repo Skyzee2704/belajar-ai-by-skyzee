@@ -92,22 +92,11 @@ def rank(item, query):
 
 
 def video_prompt(group, theme, frame, seconds):
-    """Build a single prompt for use with an attached product photo."""
-    intro = group["intro"]["id"].format(seconds=seconds)
-    framing = theme.get("framing", {}).get(frame["value"], frame["cue"])
-    start = intro + " " + framing["id"]
-    scenes = [group["longCue"], theme["setting"]] if seconds >= 60 else [theme["setting"]]
-    if seconds < 8:
-        scenes.append(theme["short"])
-    else:
-        scenes.extend(shot for shot in theme["shots"] if seconds >= shot["from"])
-
-    audio = group["sound"]["id"]
-    if "voice" in theme and seconds >= 8:
-        voice = group["shortVoice"] if seconds < 15 else theme["voice"]
-        audio = group["speech"]["id"] + " " + voice["id"]
-    action = " ".join(scene["id"] for scene in scenes)
-    return "\n\n".join([start, action, audio, group["continuity"]["id"]])
+    intro = group["intro"]["id"].format(seconds=seconds, ratio=frame["value"])
+    scene = theme["short"] if seconds < 15 else theme["scene"]
+    audio = group["sound"] if seconds < 8 else group["shortSpeech"] if seconds < 15 else group["speech"]
+    sections = (group["character"], group["product"], scene, audio, group["continuity"])
+    return "\n\n".join([intro, *(section["id"] for section in sections)])
 
 
 class Catalog:
@@ -276,7 +265,7 @@ class Catalog:
         frame = group["ratios"][ratio]
         prompt = video_prompt(group, theme, frame, seconds)
         text = (f'<b>{title}</b> · {frame["value"]} · {seconds} detik\n\n'
-                'Salin prompt ini ke AI pembuat video, lalu lampirkan foto produkmu.\n\n'
+                'Salin prompt ini ke AI pembuat video, lalu lampirkan foto karakter dan foto produk.\n\n'
                 f'<pre>{html.escape(prompt)}</pre>')
         rows = [[button(("✓ " if i==ratio else "") + r["label"]["id"] + " " + r["value"],
                         f"{path}:{code}:{seconds}") for i,(code,r) in enumerate(zip(("v","h"),group["ratios"]))],

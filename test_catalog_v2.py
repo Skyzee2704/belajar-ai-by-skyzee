@@ -115,25 +115,15 @@ class BotCatalogTests(TestCase):
             for mode, ratio in [("h", "16:9"), ("v", "9:16")]:
                 for seconds in [1, 7, 8, 14, 15, 29, 30, 59, 60, 120]:
                     detail = screen({"action": f"{path}:{mode}:{seconds}"})
-                    self.assertIn(f"berdurasi {seconds} detik", detail["text"])
+                    self.assertIn(f"tepat {seconds} detik", detail["text"])
                     self.assertIn(ratio, detail["text"])
-                    if "framing" in theme:
-                        self.assertIn(theme["framing"][ratio]["id"], detail["text"])
                     self.assertEqual(detail["text"].count("<pre>"), 1)
-                    self.assertIn("Semua detail produk harus 100% persis dengan gambar terlampir", detail["text"].split("<pre>")[1])
                     prompt = html.unescape(detail["text"].split("<pre>")[1].split("</pre>")[0])
-                    self.assertIn(theme["setting"]["id"], prompt)
+                    self.assertIn(group["character"]["id"], prompt)
+                    self.assertIn(group["product"]["id"], prompt)
+                    self.assertIn(theme["short" if seconds < 15 else "scene"]["id"], prompt)
                     self.assertIn(group["continuity"]["id"], prompt)
-                    self.assertEqual("cek di keranjang ya" in prompt.lower(), seconds >= 8 and theme["slug"] != "asmr")
-                    self.assertEqual(theme["short"]["id"] in prompt, seconds < 8)
-                    for shot in theme["shots"]:
-                        self.assertEqual(shot["id"] in prompt, seconds >= shot["from"])
-                    self.assertEqual(group["longCue"]["id"] in prompt, seconds >= 60)
-                    if seconds < 8 or theme["slug"] == "asmr":
-                        self.assertIn(group["sound"]["id"], prompt)
-                    else:
-                        voice = group["shortVoice"] if seconds < 15 else theme["voice"]
-                        self.assertIn(voice["id"], prompt)
+                    self.assertEqual("Pengen juga? Cek di keranjang ya." in prompt, seconds >= 8)
                     self.assertNotIn("contoh produk", detail["text"])
                     self.assertNotIn("{demo}", detail["text"])
                     self.assertLessEqual(len(detail["text"].encode("utf-16-le")) // 2, 4096)
@@ -174,8 +164,8 @@ class BotCatalogTests(TestCase):
             self.assertTrue(all(len(v.encode()) <= 64 for v in choices.values()))
             view = screen({"action":choices[label]})
         self.assertIn("16:9 · 47 detik",view["text"])
-        self.assertIn("berdurasi 47 detik",view["text"])
-        self.assertNotIn("berdurasi 30 detik",view["text"])
+        self.assertIn("tepat 47 detik",view["text"])
+        self.assertNotIn("tepat 30 detik",view["text"])
 
     def test_category_labels_and_legacy_keys(self):
         _, kb = catalog.categories()

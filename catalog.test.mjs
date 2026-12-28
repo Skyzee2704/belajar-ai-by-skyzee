@@ -145,52 +145,29 @@ test('Nomor halaman di luar jangkauan dan daftar pendek',()=>{
   assert.deepEqual(catalogPage([],1).entries,[]);
 });
 
-test('Setiap tema menghasilkan satu prompt video utuh sesuai rasio, bahasa, dan durasi',()=>{
-  for (const group of data.promptGroups) {
-    assert.equal(new Set(group.themes.map(t=>t.slug)).size,group.themes.length);
-    for (const theme of group.themes) for (const lang of ['id','en']) {
-      const generate = (ratio,seconds)=>buildPrompt(group,theme,lang,ratio,seconds);
-      assert.ok(!theme.sample && !group.fields);
-      for (const ratio of ['16:9','9:16']) for (const n of [1,7,8,14,15,29,30,59,60,120]) {
-        const result = generate(ratio,n);
-        const spoken = theme.slug !== 'asmr' && n >= 8;
-        assert.ok(result.includes(lang==='id'?n+' detik':n+'-second'));
-        assert.ok(result.includes(ratio) && !result.includes(ratio==='16:9'?'9:16':'16:9'));
-        assert.ok(result.includes(lang==='id'?'Semua detail produk harus 100% persis dengan gambar terlampir':'Every product detail must match the attached image 100%'));
-        if (theme.framing) assert.ok(result.includes(theme.framing[ratio][lang]));
-        assert.ok(result.includes(theme.setting[lang]));
-        assert.match(result, lang==='id' ? /ukuran relatif.*tekstur.*logo/ : /relative size.*texture.*logos/);
-        assert.match(result, lang==='id' ? /identitas kreator.*pakaian.*lokasi.*pencahayaan/ : /creator.*outfit.*location.*lighting/);
-        assert.ok(result.includes('watermark'));
-        if (spoken) {
-          assert.ok(result.includes(group.speech[lang]));
-          assert.match(result, lang==='id' ? /cek di keranjang ya/i : /check the shopping cart/i);
-          assert.ok(result.includes(n<15 ? group.shortVoice[lang] : theme.voice[lang]));
-          if (n<15) assert.ok(!result.includes(theme.voice[lang]));
-          if (theme.slug==='try-on' && n>=15 && lang==='id') {
-            assert.ok(result.includes('Ceritakan kelebihan produk yang terlihat secara natural, seperti sedang merekomendasikannya kepada teman. Tutup dengan “Pengen juga? Cek di keranjang ya.”'));
-          }
-        } else {
-          assert.ok(result.includes(group.sound[lang]));
-          assert.ok(!result.includes(group.speech[lang]));
-          assert.doesNotMatch(result,/cek di keranjang|check the shopping cart/i);
-        }
-        if (theme.slug !== 'unboxing') assert.doesNotMatch(result,/unbox|paket|parcel|pembungkus|wrapping/i);
-        if (theme.slug === 'try-on') {
-          assert.match(result,/sejak detik pertama.*sudah memakai.*sampai akhir|already wearing.*first frame.*throughout/i);
-        }
-        if (theme.slug === 'beauty') {
-          assert.match(result,/belum diaplikasikan.*baru setelah itu|before any product is applied.*only then/i);
-        }
-        assert.equal(result.includes(theme.short[lang]), n<8);
-        for (const shot of theme.shots) assert.equal(result.includes(shot[lang]), n>=shot.from);
-        assert.equal(result.includes(group.longCue[lang]), n>=60);
-        if (theme.slug==='beauty' && n>=30) {
-          assert.ok(result.indexOf(theme.shots[0][lang]) < result.indexOf(theme.shots.find(s=>s.from===8)[lang]));
-        }
-        assert.doesNotMatch(result,/\{(seconds|product|demo)\}|undefined|NaN/);
-      }
-      for(const n of [0,-1,NaN,2.5]) assert.equal(generate('9:16',n),'');
+test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()=>{
+  const group = data.promptGroups.find(g=>g.slug==='review-produk');
+  assert.deepEqual(group.themes.map(t=>t.slug), [
+    'try-on','unboxing','solusi','rutinitas','tanya-jawab','asmr','perbandingan','beauty',
+  ]);
+  for (const lang of ['id','en']) {
+    const scenes = new Set();
+    for (const theme of group.themes) {
+      const result = buildPrompt(group,theme,lang);
+      scenes.add(theme.scene[lang]);
+      assert.ok(result.includes(theme.scene[lang]));
+      assert.match(result,/Shopee.*(tepat 30 detik|exactly 30 seconds)/);
+      assert.match(result,/9:16.*iPhone handheld|9:16.*handheld iPhone/);
+      assert.match(result,/wolfcut.*wing eyeliner.*(kupu-kupu|butterfly).*hijab/i);
+      assert.match(result,/100%.*(ukuran relatif|relative size).*(tekstur|texture).*logo/);
+      assert.match(result,/Indonesi.*Jir\.\.\..*Jujurly.*Aku kira bakal biasa aja, ternyata/);
+      assert.equal(result.split('Pengen juga? Cek di keranjang ya.').length,2);
+      assert.match(result,/(Dilarang membuka|Never open).*Bestie.*Hai guys.*Halo teman-teman/);
+      assert.match(result,/morphing.*subtitle.*watermark/);
+      assert.doesNotMatch(result,/16:9|[{}\[\]]|undefined|\bNaN\b/i);
+      if (theme.slug==='try-on') assert.match(result,/frame pertama.*full body.*menunjuk ke bawah|first frame.*full-body.*pointing down/i);
+      if (theme.slug==='beauty') assert.match(result,/belum diaplikasikan.*baru setelah itu|before application.*only then/i);
     }
+    assert.equal(scenes.size,8);
   }
 });

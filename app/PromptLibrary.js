@@ -80,8 +80,8 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   if (!theme) return <div className="ugc">
     {returnButton}
     <h1>{group.title[lang]}</h1>
-    <p>{tr('Pilih tema, atur rasio dan durasi, lalu salin prompt ke AI pembuat video bersama foto produkmu.',
-      'Pick a theme, aspect ratio and duration. Paste the prompt into your video generator and attach your product photo.')}</p>
+    <p>{tr('Pilih tema, atur rasio dan durasi, lalu salin prompt ke AI pembuat video bersama foto karakter dan foto produk.',
+      'Pick a theme, aspect ratio and duration. Paste the prompt into your video generator and attach the character and product photos.')}</p>
     <div className="v-heading"><h2>{tr('Pilih tema','Choose a theme')}</h2>
       <span>{group.themes.length} {tr('tema','themes')}</span></div>
     <div className="v-grid">{group.themes.map(t=>{
@@ -148,7 +148,7 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
         <button className="v-primary" onClick={copy} disabled={!prompt}>
           {prompt && copied===prompt?<><Check/>{tr('Tersalin','Copied')}</>:<><Copy/>{tr('Salin prompt lengkap','Copy full prompt')}</>}
         </button>
-        <small>{tr('Tempel prompt di AI pembuat video, lalu lampirkan foto produkmu.', 'Paste the prompt into your video generator and attach your product photo.')}</small>
+        <small>{tr('Tempel prompt di AI pembuat video, lalu lampirkan foto karakter dan foto produk.', 'Paste the prompt into your video generator and attach the character and product photos.')}</small>
       </div>
     </div>
   </div>;

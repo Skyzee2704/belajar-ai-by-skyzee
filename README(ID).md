@@ -27,7 +27,7 @@ Temukan alat, skill agen, tutorial praktis, dan prompt siap salin di **Web App**
   <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/Python-Serverless-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python Serverless" />
   <img src="https://img.shields.io/badge/Database-Neon_Postgres-00E599?style=flat-square&logo=postgresql&logoColor=0a0908" alt="Neon Postgres" />
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-PolyForm_Strict_1.0.0-d97706?style=flat-square" alt="PolyForm Strict 1.0.0" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-d97706?style=flat-square" alt="MIT License" /></a>
 </p>
 
 </div>
@@ -47,7 +47,7 @@ Temukan alat, skill agen, tutorial praktis, dan prompt siap salin di **Web App**
 **Belajar AI oleh Skyzee** menghubungkan **91 sumber dalam 11 kategori**, **41 tema prompt dalam 7 kategori**, **3 tutorial**, dan **8 marketplace** dalam satu katalog. Web dan Mini App dibuka dalam bahasa Indonesia dan mengingat pilihan jika kamu beralih ke bahasa Inggris.
 
 > [!NOTE]
-> Kode sumber tersedia untuk ditinjau sesuai ketentuan [PolyForm Strict License 1.0.0](./LICENSE).
+> Kode sumber dibuka dengan [Lisensi MIT](./LICENSE).
 
 ---
 
@@ -198,7 +198,7 @@ Jalankan tes Postgres dan webhook yang menulis data hanya pada database lokal te
 
 ## Lisensi
 
-Kode sumber tersedia dengan ketentuan [PolyForm Strict License 1.0.0](./LICENSE). Proyek pihak ketiga yang ditautkan dari katalog mengikuti lisensi masing-masing.
+Kode sumber tersedia dengan ketentuan [Lisensi MIT](./LICENSE). Proyek pihak ketiga yang ditautkan dari katalog mengikuti lisensi masing-masing.
 
 ---
 

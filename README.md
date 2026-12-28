@@ -27,7 +27,7 @@ Find tools, agent skills, practical tutorials, and copy-ready prompts on the **W
   <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/Python-Serverless-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python Serverless" />
   <img src="https://img.shields.io/badge/Database-Neon_Postgres-00E599?style=flat-square&logo=postgresql&logoColor=0a0908" alt="Neon Postgres" />
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-PolyForm_Strict_1.0.0-d97706?style=flat-square" alt="PolyForm Strict 1.0.0" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-d97706?style=flat-square" alt="MIT License" /></a>
 </p>
 
 </div>
@@ -47,7 +47,7 @@ Find tools, agent skills, practical tutorials, and copy-ready prompts on the **W
 **Belajar AI by Skyzee** brings together **91 resources across 11 categories**, **41 prompt themes across 7 categories**, **3 tutorials**, and **8 marketplaces** in one catalog. The web and Mini App default to Indonesian and remember your choice when you switch to English.
 
 > [!NOTE]
-> The source is available for review under the [PolyForm Strict License 1.0.0](./LICENSE).
+> The source code is open source under the [MIT License](./LICENSE).
 
 ---
 
@@ -198,7 +198,7 @@ Run PostgreSQL and webhook tests that write data only against an isolated local 
 
 ## License
 
-The source is available under the [PolyForm Strict License 1.0.0](./LICENSE). Third-party projects linked from the catalog retain their own licenses.
+The source is available under the [MIT License](./LICENSE). Third-party projects linked from the catalog retain their own licenses.
 
 ---
 

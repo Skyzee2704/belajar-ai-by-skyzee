@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import PromptLibrary from './PromptLibrary';
+import CreatorLinks from './CreatorLinks';
 import { catalogPath, migrateCatalogHash, parseCatalogRoute } from './lib/routes.mjs';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { House, Compass, BookOpen, Store, MessageSquareText, Heart, Search, ArrowRight,
@@ -494,7 +495,18 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       {tab==='market'&&<section>{legend(tr('Tips sebelum jualan','Selling tips'))}<ul>{data.marketplace_tips[lang].map(tip=><li key={tip}>{tip}</li>)}</ul></section>}
       </>}
     </>}</main>
-    <div className="v-foot v-inner">Belajar AI · Skyzee {preview&&<><a href="/admin">Admin</a><a href="/bot-preview">Simulator bot</a><a href={mode==='telegram'?'/':'/?tg=1'}>{mode==='telegram'?'Web':'Mini App'}</a><a href="/?access=1">{tr('Demo akses','Access demo')}</a></>}</div>
+    <footer className="v-foot v-inner">
+      <span>Belajar AI · Skyzee</span>
+      <div className="v-foot-actions">
+        <button type="button" className="v-secondary v-foot-support" onClick={support}>
+          <Heart aria-hidden="true"/>{tr('Support Saya','Support Me')}
+        </button>
+        <div className="v-foot-creator" role="group" aria-label={tr('Akun kreator','Creator accounts')}>
+          <CreatorLinks/>
+        </div>
+      </div>
+      {preview&&<><a href="/admin">Admin</a><a href="/bot-preview">Simulator bot</a><a href={mode==='telegram'?'/':'/?tg=1'}>{mode==='telegram'?'Web':'Mini App'}</a><a href="/?access=1">{tr('Demo akses','Access demo')}</a></>}
+    </footer>
     {message&&<div role="status" className="v-toast">{message}</div>}
   </div>;
 }

@@ -133,6 +133,16 @@
 .v-profile button:hover {color:var(--hot)}
 .v-profile svg:last-child {margin-left:auto}
 .v-foot {padding:25px 0;gap:20px;flex-wrap:wrap;color:var(--muted2);border-top:1px solid var(--edge);font-size:13px}
+.v-foot-actions,.v-foot-creator {display:flex;align-items:center;gap:8px}
+.v-foot-actions {margin-inline-start:auto}
+.v-foot .v-foot-support {min-height:36px;padding:6px 10px;font-size:13px}
+.v-foot-creator .creator-link {display:grid;place-items:center;width:36px;height:36px;color:var(--muted2,var(--muted))}
+.v-foot-creator .creator-link:hover .brand-icon {color:inherit}
+.v-foot-creator .creator-link:active .brand-icon {color:var(--hot,var(--orange))}
+@media(max-width:420px) {
+  .v-foot-actions {margin-inline-start:0}
+}
+
 .v-toast {position:fixed;z-index:30;bottom:90px;left:50%;transform:translateX(-50%);background:#f7ead8;color:#2e1e11;border-radius:14px;padding:13px 22px;box-shadow:0 10px 30px #0006;max-width:90%;width:max-content}
 @media(max-width:1150px){
   .v-cats {grid-template-columns:repeat(3,minmax(0,1fr))}

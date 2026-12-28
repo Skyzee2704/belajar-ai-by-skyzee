@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {catalogPath, menuPaths, parseCatalogRoute} from './app/lib/routes.mjs';
-import {buildPrompt} from './app/lib/prompts.mjs';
-import data from './app/lib/data.json' with {type:'json'};
-import {catalogPage, indexCatalog, search, sortItems, popularRepos} from './app/lib/catalog.mjs';
+import {catalogPath, menuPaths, parseCatalogRoute} from '../app/lib/routes.mjs';
+import {buildPrompt} from '../app/lib/prompts.mjs';
+import data from '../app/lib/data.json' with {type:'json'};
+import {catalogPage, indexCatalog, search, sortItems, popularRepos} from '../app/lib/catalog.mjs';
 
 const {resources,all} = indexCatalog(data);
 const stars = item=>item.stars;

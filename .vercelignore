@@ -3,6 +3,5 @@ app/bot-preview/
 preview.py
 preview_stats.py
 Buka-V2.cmd
-test_*.py
-catalog.test.mjs
+tests/
 *.db

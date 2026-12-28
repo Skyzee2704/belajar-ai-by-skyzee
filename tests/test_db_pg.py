@@ -1,6 +1,6 @@
 """Test DB Postgres (Neon via asyncpg) untuk bot BelajarAI_SkyBOT.
 
-Jalankan:  venv/bin/python test_db_pg.py   atau   pytest test_db_pg.py -v
+Jalankan dari root: python -m unittest tests.test_db_pg
 
 DATABASE_URL diambil dari env; kalau tidak diset, default ke Postgres lokal
 (pgserver, 127.0.0.1:5433). Test ini memakai user_id khusus (USER) dan
@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 os.environ.setdefault("DATABASE_URL", "postgresql://postgres@127.0.0.1:5433/postgres")
 

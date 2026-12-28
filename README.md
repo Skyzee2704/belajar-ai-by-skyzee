@@ -89,7 +89,7 @@ All three platforms share the same catalog data. The web uses email sign-in, and
 | Games & 3D Graphics | 8 |
 | make.fun Projects | 2 |
 
-The active catalog lives in [`app/lib/data.json`](./app/lib/data.json). The [catalog archive](./ORIGINAL-REPOS-CATALOG.md) documents the previous layout.
+The active catalog lives in [`app/lib/data.json`](./app/lib/data.json).
 
 | AI Prompt category | Themes |
 | :--- | :--- |
@@ -142,7 +142,7 @@ flowchart LR
 | `api/index.py` | Web, Mini App, admin, and Telegram webhook endpoints. |
 | `bot.py`, `catalog_bot.py` | Bot logic, catalog navigation, and database operations. |
 | `public/`, `vercel.json` | Public assets and production routing configuration. |
-| `test_*.py`, `catalog.test.mjs` | Catalog, statistics, feedback quota, PostgreSQL, and webhook tests. |
+| [`tests/`](./tests/) | Catalog, statistics, feedback quota, PostgreSQL, and webhook tests. |
 
 </details>
 
@@ -162,12 +162,12 @@ npm run preview:local
 Open <http://127.0.0.1:3010>. The preview can run without production credentials. On macOS or Linux, use `.venv/bin/python` for pip and to run `preview.py`.
 
 ```powershell
-node --test catalog.test.mjs
-.venv\Scripts\python.exe -m unittest test_catalog_v2 test_public_stats test_weekly
+node --test tests/catalog.test.mjs
+.venv\Scripts\python.exe -m unittest tests.test_catalog_v2 tests.test_public_stats tests.test_weekly
 npm run build
 ```
 
-Run PostgreSQL and webhook tests that write data only against an isolated local database. `test_feedback.py` uses `FEEDBACK_TEST_PORT` for local PostgreSQL.
+Run PostgreSQL and webhook tests that write data only against an isolated local database. `tests/test_feedback.py` uses `FEEDBACK_TEST_PORT` for local PostgreSQL.
 
 ### Deployment
 

@@ -89,7 +89,7 @@ Ketiga platform memakai sumber data katalog yang sama. Web menggunakan login ema
 | Game & Grafis 3D | 8 |
 | Proyek make.fun | 2 |
 
-Data aktif ada di [`app/lib/data.json`](./app/lib/data.json). [Arsip katalog](./ORIGINAL-REPOS-CATALOG.md) mendokumentasikan susunan sebelumnya.
+Data aktif ada di [`app/lib/data.json`](./app/lib/data.json).
 
 | Kategori Prompt AI | Tema |
 | :--- | :--- |
@@ -142,7 +142,7 @@ flowchart LR
 | `api/index.py` | Endpoint web, Mini App, panel admin, dan webhook Telegram. |
 | `bot.py`, `catalog_bot.py` | Logika bot, navigasi katalog, dan operasi database. |
 | `public/`, `vercel.json` | Aset publik dan konfigurasi rute produksi. |
-| `test_*.py`, `catalog.test.mjs` | Tes katalog, statistik, kuota masukan, Postgres, dan webhook. |
+| [`tests/`](./tests/) | Tes katalog, statistik, kuota masukan, Postgres, dan webhook. |
 
 </details>
 
@@ -162,12 +162,12 @@ npm run preview:local
 Buka <http://127.0.0.1:3010>. Pratinjau dapat berjalan tanpa kredensial layanan produksi. Di macOS atau Linux, gunakan `.venv/bin/python` untuk pip dan menjalankan `preview.py`.
 
 ```powershell
-node --test catalog.test.mjs
-.venv\Scripts\python.exe -m unittest test_catalog_v2 test_public_stats test_weekly
+node --test tests/catalog.test.mjs
+.venv\Scripts\python.exe -m unittest tests.test_catalog_v2 tests.test_public_stats tests.test_weekly
 npm run build
 ```
 
-Jalankan tes Postgres dan webhook yang menulis data hanya pada database lokal terisolasi. `test_feedback.py` menggunakan `FEEDBACK_TEST_PORT` untuk Postgres lokal.
+Jalankan tes Postgres dan webhook yang menulis data hanya pada database lokal terisolasi. `tests/test_feedback.py` menggunakan `FEEDBACK_TEST_PORT` untuk Postgres lokal.
 
 ### Penerapan
 

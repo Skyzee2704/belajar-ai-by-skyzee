@@ -175,7 +175,7 @@ test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()
 test('Foto Produk dan Naskah Jualan siap disalin dalam dua bahasa',()=>{
   for (const kind of ['image','text']) {
     const group = data.promptGroups.find(g=>g.kind===kind);
-    assert.equal(group.themes.length,3);
+    assert.equal(group.themes.length,kind==='image' ? 3 : 2);
     for (const theme of group.themes) for (const lang of ['id','en']) {
       assert.equal(buildPrompt(group,theme,lang),group.intro[lang]+'\n\n'+theme.prompt[lang]);
       const hit = search(all,theme.title[lang],lang)[0];

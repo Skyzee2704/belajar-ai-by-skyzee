@@ -4623,8 +4623,8 @@
     "sales copy"
    ],
    "summary": {
-    "id": "Tulis deskripsi produk, skrip live, dan balasan chat pembeli.",
-    "en": "Write listings, livestream scripts and replies to shoppers."
+    "id": "Tulis deskripsi produk dan skrip live Shopee.",
+    "en": "Write Shopee product listings and livestream scripts."
    },
    "hint": {
     "id": "Salin ke AI, lampirkan foto produk dan sertakan informasi yang tersedia.",
@@ -4673,26 +4673,6 @@
      "prompt": {
       "id": "Tulis skrip Shopee Live sekitar 30 detik untuk satu host. Mulai dengan pertanyaan singkat, beri arahan dalam kurung siku untuk mendekatkan satu detail produk ke kamera, lalu tulis ucapan host tentang detail itu. Tutup dengan ajakan bertanya di chat dan melihat produk di keranjang.",
       "en": "Write a roughly 30-second Shopee Live script for one host. Open with a short question. Include a bracketed direction to bring one product detail close to the camera, followed by a spoken line about it. Invite viewers to ask questions in chat and check the basket."
-     }
-    },
-    {
-     "slug": "chat",
-     "added": "2026-12-28",
-     "title": {
-      "id": "Balasan Chat Pembeli",
-      "en": "Buyer Chat Reply"
-     },
-     "summary": {
-      "id": "Jawab pertanyaan pembeli dengan singkat dan akurat.",
-      "en": "Answer a shopper’s question clearly and briefly."
-     },
-     "tags": [
-      "customer service",
-      "balas chat"
-     ],
-     "prompt": {
-      "id": "Jika pesan pembeli belum ada, minta saya mengirimkannya. Jika sudah ada, tulis satu balasan siap kirim maksimal tiga kalimat. Jawab inti pertanyaan lebih dulu. Bila fakta belum terkonfirmasi, sampaikan bahwa detail itu perlu dicek tanpa menjanjikan hasil atau waktu.",
-      "en": "If the buyer’s message is missing, ask me for it. Otherwise write one ready-to-send reply in up to three sentences. Address the main question first. If a fact is unconfirmed, say it needs checking without promising an outcome or timeframe."
      }
     }
    ]

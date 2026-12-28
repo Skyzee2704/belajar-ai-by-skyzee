@@ -1222,7 +1222,7 @@ export default function Page() {
           <div className="v-foot-creator">
             <CreatorLinks/>
           </div>
-          <button type="button" className="support-btn" onClick={() => setSupportOpen(true)}>
+          <button type="button" className="support-btn v-foot-support" onClick={() => setSupportOpen(true)}>
             {lang === 'id' ? 'Support Saya' : 'Support Me'}
           </button>
         </div>

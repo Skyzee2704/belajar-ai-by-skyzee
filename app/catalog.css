@@ -137,8 +137,26 @@
 .v-foot-actions {margin-inline-start:auto}
 .v-foot .v-foot-support {min-height:36px;padding:6px 10px;font-size:13px}
 .v-foot-creator .creator-link {display:grid;place-items:center;width:36px;height:36px;color:var(--muted2,var(--muted))}
-.v-foot-creator .creator-link:hover .brand-icon {color:inherit}
-.v-foot-creator .creator-link:active .brand-icon {color:var(--hot,var(--orange))}
+/* Keep the social glow on the logos and give the support button its own glow. */
+:is(.v-foot,.footer-col) .v-foot-support {
+  transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;
+}
+:is(.v-foot,.footer-col) .v-foot-support:is(:hover,:focus-visible,:active) {
+  background:#ffb479;color:#211005;border-color:#ffd2ae;
+  box-shadow:0 0 12px #ff9e6199,0 0 24px #ff8b394d;
+  transform:scale(1.08);
+}
+.v-foot-creator .creator-link:is(:hover,:focus-visible,:active) {transform:none}
+.v-foot-creator .brand-icon {transition:color .18s ease,filter .18s ease,transform .18s ease}
+.v-foot-creator .creator-link:is(:hover,:focus-visible,:active) .brand-icon {
+  color:#ffe3cc;filter:drop-shadow(0 0 6px #ff8b39);transform:scale(1.22);
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.v-foot,.footer-col) .v-foot-support:is(:hover,:focus-visible,:active),
+  .v-foot-creator .creator-link:is(:hover,:focus-visible,:active) .brand-icon {
+    transition:none;transform:none;
+  }
+}
 @media(max-width:420px) {
   .v-foot-actions {margin-inline-start:0}
 }

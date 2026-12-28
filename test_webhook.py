@@ -2464,13 +2464,9 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bot.skill_redirect_url("autoclip"), tool_text)
         self.assertIn("google-one-multiline", tool_text)
         self.assertIn(bot.skill_redirect_url("google-one-multiline"), tool_text)
-        self.assertIn("google-ai-pro", tool_text)
-        self.assertIn(bot.skill_redirect_url("google-ai-pro"), tool_text)
+        self.assertNotIn("google-ai-pro", tool_text)
         self.assertIn("chrome-devtools-mcp", tool_text)
         self.assertIn(bot.skill_redirect_url("chrome-devtools-mcp"), tool_text)
-        # Label tautan mengikuti host: file Drive -> Google Drive,
-        # entri GitHub (penthera) tetap berlabel GitHub.
-        self.assertIn("🔗 Google Drive", tool_text)
         self.assertIn("🔗 GitHub", tool_text)
         anim_text, _ = bot.build_category_skills_page("animation", bot.REPO_INDEX, 0)
         self.assertIn("claude-shorts-skills", anim_text)
@@ -2616,11 +2612,7 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
             upd3.effective_message.reply_text.call_args.args[0],
         )
 
-    async def test_skill_google_ai_pro_drive_link_label(self):
-        """Entri file Drive (google-ai-pro): label tautan '🔗 Google Drive'
-        di halaman kategori, hasil pencarian, dan kartu detail /skill;
-        helper _link_label: Drive -> Google Drive, GitHub -> GitHub,
-        host lain -> Link."""
+    def test_skill_link_labels_by_host(self):
         self.assertEqual(
             bot._link_label("https://drive.google.com/file/d/xyz/view"),
             "🔗 Google Drive",
@@ -2630,31 +2622,6 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(bot._link_label("https://example.com/x"), "🔗 Link")
 
-        # /skill google-ai-pro -> kartu detail exact match, label Drive
-        await bot.record_unlock_click(BUTTON_USER, "tester")
-        ctx = _make_context()
-        ctx.args = ["google-ai-pro"]
-        upd = _make_message_update(BUTTON_USER, "/skill google-ai-pro")
-        await bot.cmd_skill(upd, ctx)
-        upd.effective_message.reply_text.assert_awaited_once()
-        detail = upd.effective_message.reply_text.call_args.args[0]
-        for value in (
-            "google-ai-pro",
-            "Tool",
-            bot.skill_redirect_url("google-ai-pro"),
-            "🔗 Google Drive",
-        ):
-            self.assertIn(value, detail)
-        self.assertNotIn("GitHub", detail)
-        self.assertNotIn("drive.google.com", detail)
-
-        # Hasil pencarian multi juga memakai label Drive
-        results = bot.build_search_results_text(
-            "google-ai", bot.search_skills(bot.REPO_INDEX, "google-ai")
-        )
-        self.assertIn("google-ai-pro", results)
-        self.assertIn("🔗 Google Drive", results)
-
     async def test_repo_links_use_redirect_with_same_labels(self):
         """Semua link repo di pesan bot memakai redirect /r/<nama>, label
         tetap mengikuti host URL asli (GitHub / Google Drive / Link)."""
@@ -2663,10 +2630,6 @@ class ButtonFlowTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(bot.skill_redirect_url("penthera"), penthera)
         self.assertIn("🔗 GitHub", penthera)
         self.assertNotIn("https://github.com/danoszz/penthera", penthera)
-        drive = bot._format_skill_link_line(repos["google-ai-pro"])
-        self.assertIn(bot.skill_redirect_url("google-ai-pro"), drive)
-        self.assertIn("🔗 Google Drive", drive)
-        self.assertNotIn("drive.google.com", drive)
         self.assertEqual(
             bot.skill_redirect_url("Claude-BugHunter"),
             "https://sky-belajar-ai-bot.vercel.app/r/Claude-BugHunter?src=bot",

@@ -3359,39 +3359,6 @@
       "en": "The documentation describes an old experiment involving multiple subscription items in Google Play Billing. The README opens with a closure notice. The reference remains available to put older tutorials in context."
      },
      "documentation": "https://github.com/florianjsun/google-one-multiline#readme"
-    },
-    {
-     "name": "google-ai-pro",
-     "author": "",
-     "url": "https://drive.google.com/file/d/1_RfrkS_jLr3KbH-l1Ggti6Hft-I4Tb3W/view",
-     "license": "NOASSERTION",
-     "stars": 0,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Tautan ini mengarah ke file ZIP di Google Drive. Isinya belum terverifikasi.",
-      "en": "This catalog entry links to an unverified ZIP file on Google Drive."
-     },
-     "type": "Tool",
-     "added": "2026-12-16",
-     "whenToUse": {
-      "id": "Ketika kamu mengecek rekomendasi lama tentang Google AI Pro, cukup jadikan halaman ini sebagai catatan. Isi dan asal file belum terverifikasi, jadi penggunaannya belum bisa disarankan.",
-      "en": "When checking an old recommendation, treat this entry as a notice that the file is unverified. There is no confirmed use to recommend."
-     },
-     "useCases": {
-      "id": [
-       "Kalau ada yang merekomendasikannya, minta halaman resmi pembuat dan penjelasan isi file sebelum memasukkannya ke daftar alat yang kamu pakai.",
-       "Kalau kamu ingin tahu fitur apa saja yang didapat dari Google AI Pro, lihat rincian paket di akun Google milikmu."
-      ],
-      "en": [
-       "Mark this listing as unverified in a reading list. Ask the contributor for a project page, publisher and description before considering a recommendation.",
-       "To compare Google AI Pro benefits, read the official Google plan details. An archive name alone cannot establish its contents or entitlements."
-      ]
-     },
-     "details": {
-      "id": "“Google AI Pro” adalah nama yang dipakai di katalog. Dari halaman file saja, kita belum bisa memastikan siapa pembuatnya, apa isinya, atau apakah ada hubungannya dengan Google.",
-      "en": "“Google AI Pro” is the catalog label. The file page does not establish who published it, what it contains or any connection to Google."
-     }
     }
    ],
    "group": "tools",

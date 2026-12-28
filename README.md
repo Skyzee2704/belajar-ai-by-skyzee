@@ -1,28 +1,28 @@
 <div align="center">
 
-<a href="https://sky-belajar-ai-bot.vercel.app">
-  <img src="./public/logo/BelajarAI.png" alt="Belajar AI oleh Skyzee" width="76" height="76" />
+<a href="https://www.belajar-ai.tech">
+  <img src="./public/logo/BelajarAI.png" alt="Belajar AI by Skyzee" width="76" height="76" />
 </a>
 
-# Belajar AI oleh Skyzee
+# Belajar AI by Skyzee
 
-**Bangun lebih cepat dengan skill AI pilihan.**<br />
-Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis yang tersinkron di **Web App**, **Telegram Mini App**, dan **Bot Telegram**.
+**A curated AI catalog for learning and creating.**<br />
+Find tools, agent skills, practical tutorials, and copy-ready prompts on the **Web App**, **Telegram Mini App**, and **Telegram Bot**.
+
+**English** · [Bahasa Indonesia](./README%28ID%29.md)
 
 <p align="center">
-  <a href="https://sky-belajar-ai-bot.vercel.app"><strong>Web App</strong></a>
+  <a href="https://www.belajar-ai.tech"><strong>Web App</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://t.me/BelajarAI_SkyBOT"><strong>Bot Telegram</strong></a>
+  <a href="https://t.me/BelajarAI_SkyBOT"><strong>Telegram Bot</strong></a>
   &nbsp;·&nbsp;
-  <a href="./ORIGINAL-REPOS-CATALOG.md"><strong>Katalog Lengkap</strong></a>
+  <a href="https://www.belajar-ai.tech/prompt-ai"><strong>Prompt AI</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Skyzee2704/sky-belajar-ai-bot/issues"><strong>Laporkan Bug</strong></a>
-  &nbsp;·&nbsp;
-  <a href="#keamanan--privasi"><strong>Audit Keamanan</strong></a>
+  <a href="https://www.belajar-ai.tech/masukan"><strong>Feedback</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://sky-belajar-ai-bot.vercel.app"><img src="https://img.shields.io/badge/Web_App-Live-ff7326?style=flat-square&logo=vercel&logoColor=white" alt="Web App Live" /></a>
+  <a href="https://www.belajar-ai.tech"><img src="https://img.shields.io/badge/Web_App-Live-ff7326?style=flat-square&logo=vercel&logoColor=white" alt="Web App Live" /></a>
   <a href="https://t.me/BelajarAI_SkyBOT"><img src="https://img.shields.io/badge/Telegram-@BelajarAI__SkyBOT-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram Bot" /></a>
   <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/Python-Serverless-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python Serverless" />
@@ -35,170 +35,177 @@ Platform kurasi skill AI, repositori GitHub pilihan, dan tutorial praktis yang t
 <br />
 
 <div align="center">
-  <a href="https://sky-belajar-ai-bot.vercel.app">
-    <img src="./public/og-preview.png" alt="Pratinjau Belajar AI oleh Skyzee" width="100%" />
+  <a href="https://www.belajar-ai.tech">
+    <img src="./public/og-preview.png" alt="Belajar AI by Skyzee preview" width="100%" />
   </a>
 </div>
 
 <br />
 
-## Ringkasan
+## Overview
 
-**Belajar AI oleh Skyzee** mengumpulkan **91 repositori & skill AI** dalam **12 kategori**, **3 tutorial langkah demi langkah**, serta direktori **Marketplace Karya AI** ke dalam satu pengalaman yang cepat, bersih, dan langsung siap dipakai untuk coding agent maupun workflow AI harian.
+**Belajar AI by Skyzee** brings together **91 resources across 11 categories**, **41 prompt themes across 7 categories**, **3 tutorials**, and **8 marketplaces** in one catalog. The web and Mini App default to Indonesian and remember your choice when you switch to English.
 
 > [!NOTE]
-> **Source-Available (Audit & Bug Report Only):** Repositori ini dibuka ke publik agar siapa pun dapat meninjau transparansi kode, melakukan audit keamanan, dan melaporkan bug di bawah lisensi resmi **[PolyForm Strict 1.0.0](./LICENSE)**. Mendistribusikan ulang, memodifikasi untuk membuat aplikasi tiruan/turunan, atau penggunaan komersial **tidak diizinkan**.
+> The source is available for review under the [PolyForm Strict License 1.0.0](./LICENSE).
 
 ---
 
-## Tiga Platform, Satu Ekosistem
+## Three Platforms, One Catalog
 
-Seluruh platform terhubung ke backend dan database Neon Postgres yang sama sehingga status akses pengguna tetap sinkron.
+All three platforms share the same catalog data. The web uses email sign-in, and the Mini App and bot use your Telegram account.
 
-| Platform | Akses | Pengalaman Utama |
+| Platform | Access | Main experience |
 | :--- | :--- | :--- |
-| **Web App** | [sky-belajar-ai-bot.vercel.app](https://sky-belajar-ai-bot.vercel.app) | Antarmuka modern dwibahasa (**ID / EN**), pencarian instan, paginasi rapi, pembaca tutorial rich-text, dan login **Email OTP (Privy)** yang persisten per perangkat. |
-| **Telegram Mini App** | Buka via [@BelajarAI_SkyBOT](https://t.me/BelajarAI_SkyBOT) | Katalog visual lengkap langsung di dalam Telegram dengan verifikasi identitas `initData` HMAC-SHA256 resmi Telegram. |
-| **Bot Telegram** | [@BelajarAI_SkyBOT](https://t.me/BelajarAI_SkyBOT) | Navigasi cepat **1-bubble** (edit pesan di tempat tanpa spam chat) dengan menu `/start`, `/kategori`, `/skill`, `/status`, dan tutorial inline. |
+| **Web App** | [www.belajar-ai.tech](https://www.belajar-ai.tech) | Bilingual catalog, search, favorites, and email sign-in. |
+| **Telegram Mini App** | [@BelajarAI_SkyBOT](https://t.me/BelajarAI_SkyBOT) | Visual catalog inside Telegram. Launch it from the bot menu. |
+| **Telegram Bot** | [@BelajarAI_SkyBOT](https://t.me/BelajarAI_SkyBOT) | Catalog search and navigation in chat. Start with `/start`. |
 
 ---
 
-## Fitur Utama
+## Key Features
 
-- **Katalog Link-Only Terkurasi:** Menghimpun 91 repositori dalam 12 kategori lengkap dengan deskripsi ringkas dan kredit pembuat asli. Isi repositori pihak ketiga tidak disalin; setiap tautan mengarah langsung ke repositori sumbernya.
-- **Tutorial Langkah demi Langkah:** Panduan terstruktur yang mudah diikuti dengan format kode, tautan otomatis, dan dukungan bahasa Indonesia & Inggris di Web maupun Mini App.
-- **Marketplace Karya AI:** Direktori 7+ marketplace aktif (Agensi, Skillsync, Sigrix, n8n Creator Hub, Gumroad, Whop, Lemon Squeezy, dan PromptBase) untuk menjual agent skill, prompt, workflow, template, hingga produk digital AI lengkap dengan info fee/share serta tips mulai.
-- **Akses Gratis Berbasis Kuis Singkat:** Pengguna membuka seluruh katalog gratis lewat satu pertanyaan brand singkat (4 pilihan acak). Durasi akses tercatat di database dan tersinkron lintas platform.
-- **Autentikasi Modern Tanpa Password:** Login Web memakai Email OTP via **Privy** (cooldown 1 menit per email, verifikasi JWT ES256 di backend, dan cookie sesi `HttpOnly; Secure; SameSite=Lax` bertanda tangan HMAC).
-- **Panel Admin Terintegrasi:** Manajemen member gabungan (Telegram & Web), analitik klik agregat per repositori & sumber, serta sistem broadcast Telegram berformat HTML resmi dengan pengiriman *chunked batching* (`30 pesan / 2 detik`, `120 user / batch`) dan progres real-time anti-timeout.
+- **Curated catalog** — Search, filter, and save favorite resources. Links open the original sources.
+- **Copy-ready prompts** — Use prompts for video, visuals, research, and presentations. UGC and Short Films support adjustable duration and aspect ratio.
+- **Tutorials and marketplaces** — Read in-app guides and compare platforms for selling digital AI work.
+- **Catalog access** — Answer a short quiz to unlock free access. The app shows your access status and remaining time.
+- **Admin panel** — View users, read feedback, review per-theme click statistics, and prepare Telegram broadcasts.
 
 ---
 
-## Katalog & Tutorial
+## Catalog, Prompts & Tutorials
 
-| Kategori | Repo | Ringkasan Cakupan |
-| :--- | :---: | :--- |
-| **Bug Bounty** | 9 | Skill hunting, audit keamanan, triage, dan pelaporan |
-| **Animation** | 18 | Motion graphics, animasi 2D/3D web, GSAP, dan animasi pendek |
-| **Video & Audio** | 9 | Remotion, HyperFrames, ComfyUI, FFmpeg, AutoClip, AudioCraft, dan Librosa |
-| **Design** | 13 | UI/UX, desain visual, media terbuka, dan styling antarmuka |
-| **Dokumen** | 5 | Pengolahan Word, PowerPoint, spreadsheet, dan PDF |
-| **Marketing** | 5 | Copywriting, SEO, CRO, email, dan konten sosial |
-| **Development** | 8 | Perencanaan, TDD, debugging, testing, dan code review |
-| **AI Agent & MCP** | 6 | Server MCP (Chrome DevTools, Blender), sinkronisasi & pembuatan skill, Nuwa |
-| **Riset & Data** | 4 | Riset tren 30 hari, web scraping (Scrapling), dan data pasar prediksi |
-| **Tool** | 4 | Utilitas keamanan offline, humanizer teks, dan otomatisasi harian |
-| **Games Building** | 8 | Pengembangan game, Three.js, React Three Fiber, Godot, dan Blender |
-| **Make Fun** | 2 | Repositori eksperimen dan utilitas dari Skyzee |
+| Catalog category | Resources |
+| :--- | :--- |
+| Cybersecurity & Bug Bounty | 9 |
+| Video, Animation & Audio | 28 |
+| Graphic Design & UI/UX | 13 |
+| Documents & Office | 5 |
+| Marketing & SEO | 5 |
+| Coding & Testing | 8 |
+| AI Agents & MCP | 6 |
+| Trend Research & Data | 4 |
+| Tools & Automation | 3 |
+| Games & 3D Graphics | 8 |
+| make.fun Projects | 2 |
 
-Lihat daftar lengkap seluruh repositori beserta kredit dan lisensi pembuat aslinya di [ORIGINAL-REPOS-CATALOG.md](./ORIGINAL-REPOS-CATALOG.md).
+The active catalog lives in [`app/lib/data.json`](./app/lib/data.json). The [catalog archive](./ORIGINAL-REPOS-CATALOG.md) documents the previous layout.
+
+| AI Prompt category | Themes |
+| :--- | :--- |
+| UGC Affiliate Videos | 8 |
+| Product Photography | 3 |
+| Sales Copy | 2 |
+| Image to Video | 3 |
+| AI Short Films | 7 |
+| Research & Document Analysis | 9 |
+| Presentations & Infographics | 9 |
 
 <details>
-<summary><strong>Lihat daftar tutorial di dalam aplikasi (3 panduan)</strong></summary>
+<summary><strong>View the in-app tutorials</strong></summary>
 
-1. **Cara Membuat Akun Muse:** Panduan langkah demi langkah pendaftaran akun Muse dengan VPN & referral.
-2. **Cara Mendapatkan 3B Token Muse Gratis:** Panduan klaim bonus 3B token Muse gratis lewat bot Telegram dengan kode referral akun Muse.
-3. **Chrome DevTools Protocol Tanpa MCP:** Mengendalikan Chrome langsung lewat WebSocket CDP dengan contoh Python.
+1. How to Create a Muse Account
+2. How to Claim 3B Free Muse Tokens
+3. Chrome DevTools Protocol Without MCP
 
 </details>
 
 ---
 
-## Arsitektur Sistem
+## System Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Client Surfaces"]
-        WEB["Web App<br/>(Browser)"]
-        MINI["Telegram Mini App<br/>(?tg=1)"]
-        TG["Telegram Bot<br/>(@BelajarAI_SkyBOT)"]
-    end
-
-    subgraph Edge["Vercel Platform (sin1)"]
-        NEXT["Next.js 16 App Router<br/>React 19 + Privy SDK"]
-        API["Python Serverless<br/>api/index.py + bot.py"]
-    end
-
-    subgraph Services["Data & Identity"]
-        DB[("Neon Postgres<br/>(asyncpg)")]
-        PRIVY["Privy Auth<br/>(Email OTP / ES256)"]
-        TGAPI["Telegram Bot API"]
-    end
-
-    WEB --> NEXT
-    MINI --> NEXT
-    NEXT -->|"HMAC Cookie / initData"| API
-    WEB -.->|"OTP Login"| PRIVY
-    TG -->|"Webhook + Secret Header"| API
-    API -->|"Verify JWT"| PRIVY
-    API --> DB
-    API --> TGAPI
+    WEB["Web App"] --> NEXT["Next.js 16 · React 19"]
+    MINI["Telegram Mini App"] --> NEXT
+    TG["Telegram Bot"] -->|Webhook| API["Python · Vercel Functions"]
+    NEXT --> API
+    WEB -.-> PRIVY["Privy"]
+    API --> DB[("Neon PostgreSQL")]
+    API --> TGAPI["Telegram Bot API"]
 ```
 
-### Tech Stack
+### Technology Stack
 
-| Lapisan | Teknologi |
+| Layer | Technology |
 | :--- | :--- |
-| **Frontend (Web & Mini App)** | ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB) |
-| **Backend & Bot** | ![Python](https://img.shields.io/badge/Python_3-3776AB?style=flat-square&logo=python&logoColor=white) ![Telegram](https://img.shields.io/badge/python--telegram--bot-26A5E4?style=flat-square&logo=telegram&logoColor=white) |
-| **Database** | ![PostgreSQL](https://img.shields.io/badge/Neon_Postgres-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![asyncpg](https://img.shields.io/badge/asyncpg-1f2937?style=flat-square) |
-| **Autentikasi & Hosting** | ![Privy](https://img.shields.io/badge/Privy_OTP-6366F1?style=flat-square) ![Vercel](https://img.shields.io/badge/Vercel_Serverless-000000?style=flat-square&logo=vercel&logoColor=white) |
+| Web / Mini App | Next.js 16, React 19, Privy |
+| Backend / bot | Python, python-telegram-bot, Vercel Functions |
+| Database | Neon PostgreSQL, asyncpg |
 
 <details>
-<summary><strong>Lihat struktur repositori (untuk peninjauan & audit)</strong></summary>
+<summary><strong>View repository structure</strong></summary>
 
-| Path | Deskripsi |
+| Path | Description |
 | :--- | :--- |
-| `app/` | Frontend Next.js 16: katalog Web/Mini App (`page.js`), Privy provider (`providers.js`), antarmuka admin (`admin.js`), styling (`globals.css`), metadata & OG (`layout.js`), serta sumber data tunggal katalog, tutorial, dan Marketplace AI (`lib/data.json`). |
-| `api/index.py` | Entrypoint serverless Vercel: webhook Telegram, endpoint `/web/*`, `/miniapp/*`, `/admin/*`, `/admin/api/*`, redirect analitik `/r/<repo>`, dan pengiriman broadcast batch. |
-| `bot.py` | Logika inti Bot Telegram: handler menu inline 1-bubble, sistem kuis acak 4 pilihan, pencarian, tutorial, Marketplace AI, dan seluruh query database Neon Postgres (membaca langsung dari `app/lib/data.json`). |
-| `ORIGINAL-REPOS-CATALOG.md` | Daftar katalog yang mudah dibaca beserta tautan & kredit author asli. |
-| `public/` | Aset publik (logo aplikasi dan gambar Open Graph preview `og-preview.png`). |
-| `vercel.json` | Konfigurasi routing rewrite dan durasi fungsi serverless Vercel (`sin1`). |
-| `test_db_pg.py`, `test_webhook.py` | Suite pengujian unit dan integrasi untuk database, webhook, dan endpoint backend. |
+| `app/` | Next.js interface and shared catalog data. |
+| `api/index.py` | Web, Mini App, admin, and Telegram webhook endpoints. |
+| `bot.py`, `catalog_bot.py` | Bot logic, catalog navigation, and database operations. |
+| `public/`, `vercel.json` | Public assets and production routing configuration. |
+| `test_*.py`, `catalog.test.mjs` | Catalog, statistics, feedback quota, PostgreSQL, and webhook tests. |
 
 </details>
 
 ---
 
-## Keamanan & Privasi
+## Local Preview & Testing
 
-Repositori ini dipublikasikan agar arsitektur keamanan dan penanganan datanya dapat diaudit secara terbuka:
+Use Node.js 22, npm, and Python 3.11 or 3.12. Run these commands from the repository root in PowerShell.
 
-| Area | Mekanisme Implementasi |
+```powershell
+npm ci
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm run preview:local
+```
+
+Open <http://127.0.0.1:3010>. The preview can run without production credentials. On macOS or Linux, use `.venv/bin/python` for pip and to run `preview.py`.
+
+```powershell
+node --test catalog.test.mjs
+.venv\Scripts\python.exe -m unittest test_catalog_v2 test_public_stats test_weekly
+npm run build
+```
+
+Run PostgreSQL and webhook tests that write data only against an isolated local database. `test_feedback.py` uses `FEEDBACK_TEST_PORT` for local PostgreSQL.
+
+### Deployment
+
+1. For an authorized deployment, import the repository into Vercel using the routes in [`vercel.json`](./vercel.json).
+2. Configure PostgreSQL, Privy, and Telegram using the [example configuration](./.env.example). Keep credentials in the server environment settings.
+3. Check `/health`, then point the Telegram webhook to `/api/telegram/webhook` on the deployment's HTTPS domain.
+
+---
+
+## Security & Privacy
+
+| Area | Implementation |
 | :--- | :--- |
-| **Manajemen Secret** | Seluruh kredensial (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `DATABASE_URL`, `PRIVY_APP_SECRET`) hanya dibaca dari Environment Variables server (*fail-closed* bila kosong). Tidak ada secret yang disimpan di repositori. |
-| **Autentikasi Web** | Token akses Privy diverifikasi dengan kunci publik **ES256**, lalu ditukar menjadi cookie sesi `web_session` (`HttpOnly; Secure; SameSite=Lax`) bertanda tangan **HMAC-SHA256**. |
-| **Autentikasi Mini App** | Identitas pengguna Telegram diverifikasi di server menggunakan validasi tanda tangan HMAC-SHA256 `initData` resmi Telegram. |
-| **Webhook Telegram** | Setiap request webhook wajib cocok dengan header `X-Telegram-Bot-Api-Secret-Token` menggunakan `hmac.compare_digest`. |
-| **Proteksi Panel Admin** | `/admin` dan `/admin/api/*` tidak memakai password statis maupun token URL; akses dibatasi ketat hanya untuk sesi email admin terverifikasi (cookie `web_session` HMAC atau Bearer JWT ES256 Privy). |
-| **Privasi Analitik** | Endpoint `/r/<repo>` hanya mencatat hitungan klik agregat per repositori dan sumber (dengan filter bot/preview & deduplikasi), tanpa menyimpan riwayat klik per individu. |
+| Web sign-in | Email sign-in through Privy and session cookies on HTTPS deployments. |
+| Telegram | The backend validates Mini App authentication data and the bot webhook secret. |
+| Admin | Admin pages and APIs require an authorized email account. |
+| Analytics and feedback | Admins see aggregate click statistics. Feedback stores the message and sender account identity, with a limit of two submissions per rolling seven days. |
 
 ---
 
-## Melaporkan Bug & Kerentanan
+## Feedback & Reporting
 
-Kontribusi berupa laporan bug, saran peningkatan, dan pengungkapan kerentanan keamanan sangat dihargai:
-
-- **Bug Fungsional / UI:** Buka [GitHub Issues](https://github.com/Skyzee2704/sky-belajar-ai-bot/issues) dengan deskripsi singkat, perangkat/browser yang dipakai, dan langkah reproduksi.
-- **Kerentanan Keamanan:** Mohon **tidak** mempublikasikan celah keamanan di Issue terbuka. Laporkan secara privat ke Skyzee melalui [X (@SkyzeeReal)](https://x.com/SkyzeeReal) atau [Threads (@rizianazubistra)](https://threads.com/@rizianazubistra) agar dapat segera ditindaklanjuti.
+- For general feedback or broken links, open [Feedback](https://www.belajar-ai.tech/masukan) in the app.
+- For code bugs, open [GitHub Issues](https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues) and describe the expected and actual behavior.
+- Report security issues privately to Skyzee through [X](https://x.com/SkyzeeReal) or [Threads](https://www.threads.net/@rizianazubistra).
 
 ---
 
-## Lisensi
+## License
 
-Proyek ini dirilis di bawah **[PolyForm Strict License 1.0.0](./LICENSE)** (`https://polyformproject.org/licenses/strict/1.0.0`).
-
-- **Diizinkan:** melihat, mempelajari, mengaudit kode sumber, dan menguji untuk keperluan pribadi atau riset non-komersial (termasuk melaporkan bug dan kerentanan keamanan).
-- **Tidak diizinkan:** mendistribusikan ulang, mengubah atau membuat aplikasi turunan/klon dari kode sumber ini, maupun penggunaan komersial tanpa izin tertulis dari pemegang hak cipta.
-- **Karya Pihak Ketiga:** seluruh repositori eksternal yang tercantum dalam katalog tetap tunduk pada hak cipta dan lisensi masing-masing pemilik aslinya.
+The source is available under the [PolyForm Strict License 1.0.0](./LICENSE). Third-party projects linked from the catalog retain their own licenses.
 
 ---
 
 <div align="center">
-  Dibuat oleh <strong>Skyzee</strong><br />
-  <a href="https://sky-belajar-ai-bot.vercel.app">Web App</a> ·
+  Built by <strong>Skyzee</strong><br />
+  <a href="https://www.belajar-ai.tech">Web App</a> ·
   <a href="https://t.me/BelajarAI_SkyBOT">Telegram Bot</a> ·
-  <a href="https://x.com/SkyzeeReal">X (@SkyzeeReal)</a> ·
-  <a href="https://threads.com/@rizianazubistra">Threads (@rizianazubistra)</a>
+  <a href="https://x.com/SkyzeeReal">X</a> ·
+  <a href="https://www.threads.net/@rizianazubistra">Threads</a>
 </div>

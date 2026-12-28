@@ -283,6 +283,37 @@ class SharedRankingTests(TestCase):
         self.assertIn("Tema Contoh", page)
         self.assertIn('data-stats-kind="prompts" aria-labelledby="stats-prompt-themes-title"', page)
 
+    def test_admin_email_gate_and_retired_login_routes(self):
+        handler = object.__new__(admin.handler)
+        handler.headers = {}
+        handler.rfile = MagicMock()
+        handler._send_html = MagicMock()
+        handler._send_json = MagicMock()
+        with patch.object(admin, "_is_admin_request", return_value=False), \
+                patch.object(admin, "_verify_web_session_cookie", return_value=None) as email:
+            for path in ("/admin", "/admin/login", "/admin/member", "/admin/broadcast",
+                         "/admin/stats", "/admin/feedback", "/api/index.py?admin_page=login"):
+                with self.subTest(path=path):
+                    handler.path = path
+                    handler.do_GET()
+                    status, body = handler._send_html.call_args.args[:2]
+                    self.assertEqual(status, 200)
+                    self.assertIn("Login dengan Email Admin", body)
+                    self.assertNotIn('type="password"', body)
+            email.return_value = "reader@example.org"
+            handler.path = "/admin/member"
+            handler.do_GET()
+            self.assertEqual(handler._send_html.call_args.args[0], 403)
+
+        for path in ("/admin/" + "a" * 64, "/api/index.py?admin_token=" + "a" * 64):
+            with self.subTest(path=path):
+                handler.path = path
+                handler.do_GET()
+                handler._send_json.assert_called_with(404, {"ok": False, "error": "not found"})
+        handler.path = "/admin/login"
+        handler.do_POST()
+        handler._send_json.assert_called_with(404, {"ok": False, "error": "not found"})
+
     def test_public_route_and_rewrite(self):
         rows = [{"repo_name": "xlsx", "clicks": 2}]
         with patch.object(bot, "fetch_weekly_ranking", AsyncMock(return_value=rows)), patch.object(admin, "_run", asyncio.run):

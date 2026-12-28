@@ -115,8 +115,6 @@ BUTTON_USER = 999777666
 # WebhookTest jalan (token asli TIDAK PERNAH ada di tes / repo).
 TEST_ADMIN_TOKEN = "a" * 64
 TEST_ADMIN_PATH = f"/admin/{TEST_ADMIN_TOKEN}"
-TEST_ADMIN_IP_WRONG = "203.0.113.50"
-TEST_ADMIN_IP_LOCKOUT = "203.0.113.99"
 
 # NOTE: entities bot_command WAJIB ada — Telegram asli selalu mengirimnya
 # untuk /start, dan CommandHandler PTB mengabaikan perintah tanpa entity itu.
@@ -139,12 +137,6 @@ async def _cleanup_user(user_id: int) -> None:
         for table in ("quiz_state", "quiz_answers", "click_logs", "shopee_clicks", "users"):
             await conn.execute(f"DELETE FROM {table} WHERE user_id = $1", user_id)
 
-
-async def _cleanup_admin_ip(ip: str) -> None:
-    await bot.init_db_pg()
-    pool = await bot.get_pool()
-    async with pool.acquire() as conn:
-        await conn.execute("DELETE FROM admin_login_attempts WHERE ip = $1", ip)
 
 
 async def _seed_broadcast_users(user_ids: list[int]) -> None:
@@ -740,29 +732,7 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(status, 200, f"respons: {data}")
         self.assertTrue(data.get("ok"))
 
-    # --- /admin: secret path + login form + rate limit + daftar user ---
-    # (hash-only, tanpa password/token plaintext; token tes di-patch di atas)
-
-    def test_admin_get_clean_login_form(self):
-        """GET /admin dan /admin/login (tanpa sesi) -> 200 form login."""
-        for path in ("/admin", "/admin/login"):
-            with self.subTest(path=path):
-                status, _, body = self._req_raw("GET", path)
-                self.assertEqual(status, 200)
-                self.assertIn("<form", body)
-                self.assertIn('type="password"', body)
-                self.assertIn('<form method="post">', body)
-                self.assertNotIn(self._test_admin_password, body)
-                self.assertNotIn(TEST_ADMIN_TOKEN, body)
-                self.assertNotIn("admin_session=", body)
-                self.assertNotIn("Daftar User", body)
-
-    def test_admin_get_clean_login_via_rewrite_query(self):
-        """Simulasi rewrite Vercel: /api/index.py?admin_page=login."""
-        status, _, body = self._req_raw("GET", "/api/index.py?admin_page=login")
-        self.assertEqual(status, 200)
-        self.assertIn("<form", body)
-        self.assertIn('type="password"', body)
+    # --- Admin routing and member views ---
 
     def test_admin_get_unknown_subpath_404(self):
         """Path /admin yang bukan halaman bersih & bukan token -> 404."""
@@ -793,130 +763,12 @@ class WebhookTest(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertNotIn("<form", body)
 
-    def test_admin_get_via_rewrite_query_token_shows_login_form(self):
-        """Simulasi rewrite Vercel /admin/:token -> /api/index.py?admin_token=:token."""
-        status, _, body = self._req_raw(
-            "GET", f"/api/index.py?admin_token={TEST_ADMIN_TOKEN}"
-        )
-        self.assertEqual(status, 200)
-        self.assertIn("<form", body)
-        self.assertNotIn(TEST_ADMIN_TOKEN, body)
-        self.assertIn('<form method="post">', body)
-        self.assertNotIn(self._test_admin_password, body)
-
     def test_admin_get_via_rewrite_wrong_query_token_404(self):
         status, _, body = self._req_raw(
             "GET", "/api/index.py?admin_token=" + "b" * 64
         )
         self.assertEqual(status, 404)
         self.assertNotIn("<form", body)
-
-    def test_admin_get_without_session_shows_login_form(self):
-        status, headers, body = self._req_raw("GET", TEST_ADMIN_PATH)
-        self.assertEqual(status, 200)
-        self.assertIn("text/html", headers.get("content-type", ""))
-        self.assertIn("<form", body)
-        self.assertIn('type="password"', body)
-        self.assertNotIn(TEST_ADMIN_TOKEN, body)
-        self.assertIn('<form method="post">', body)
-        # Tidak ada hash/digest di respons mana pun.
-        self.assertNotIn(self._test_admin_password, body)
-        self.assertNotIn(TEST_ADMIN_TOKEN, body)
-        self.assertNotIn("admin_session=", body)
-        self.assertNotIn("Daftar User", body)
-
-    def test_admin_get_with_invalid_session_shows_login_form(self):
-        status, _, body = self._req_raw(
-            "GET", TEST_ADMIN_PATH, headers={"Cookie": "admin_session=ngawur"},
-        )
-        self.assertEqual(status, 200)
-        self.assertIn("<form", body)
-        self.assertNotIn("Daftar User", body)
-
-    def test_admin_post_wrong_password_401(self):
-        try:
-            status, _, body = self._req_raw(
-                "POST", TEST_ADMIN_PATH, "password=salah123",
-                {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
-                },
-            )
-            self.assertEqual(status, 401)
-            self.assertIn("Password salah", body)
-            self.assertNotIn(self._test_admin_password, body)
-            self.assertNotIn("Daftar User", body)
-        finally:
-            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
-
-    def test_admin_post_record_failure_500(self):
-        """DB rate limit down -> 500 (fail closed), bukan 401 diam-diam."""
-        async def _raise(*args, **kwargs):
-            raise RuntimeError("db down (simulasi)")
-
-        try:
-            with patch.object(webhook, "_admin_record_failure", _raise):
-                status, _, body = self._req_raw(
-                    "POST", TEST_ADMIN_PATH, "password=salah123",
-                    {
-                        "Content-Type": "application/x-www-form-urlencoded",
-                        "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
-                    },
-                )
-            self.assertEqual(status, 500)
-            self.assertNotIn("Daftar User", body)
-        finally:
-            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
-
-    def test_admin_post_wrong_password_5x_locks_out_429(self):
-        """5x gagal dari 1 IP -> percobaan ke-6 kena 429 (lockout 15 menit)."""
-        headers = {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "X-Forwarded-For": TEST_ADMIN_IP_LOCKOUT,
-        }
-        try:
-            for i in range(5):
-                status, _, _ = self._req_raw(
-                    "POST", TEST_ADMIN_PATH, "password=salah123", headers,
-                )
-                self.assertEqual(status, 401, f"percobaan ke-{i + 1}")
-            status, _, body = self._req_raw(
-                "POST", TEST_ADMIN_PATH, "password=salah123", headers,
-            )
-            self.assertEqual(status, 429)
-            self.assertIn("Terlalu banyak", body)
-        finally:
-            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_LOCKOUT))
-
-    def test_admin_legacy_get_with_valid_session_redirects_to_member(self):
-        """GET /admin/<token> lama + cookie valid -> 303 /admin/member
-        + Set-Cookie sesi (Path=/admin). Pintu masuk lama tetap jalan."""
-        cookie = webhook._admin_session_value()
-        status, headers, body = self._req_raw(
-            "GET", TEST_ADMIN_PATH, headers={"Cookie": f"admin_session={cookie}"},
-        )
-        self.assertEqual(status, 303)
-        self.assertEqual(headers.get("location"), "/admin/member")
-        set_cookie = headers.get("set-cookie", "")
-        self.assertIn("admin_session=", set_cookie)
-        self.assertIn("Path=/admin", set_cookie)
-        self.assertNotIn(TEST_ADMIN_TOKEN, body)
-
-    def test_admin_clean_pages_without_session_redirect_to_login(self):
-        """Halaman bersih tanpa cookie -> 303 /admin/login."""
-        for path in ("/admin/member", "/admin/broadcast", "/admin/stats"):
-            with self.subTest(path=path):
-                status, headers, body = self._req_raw("GET", path)
-                self.assertEqual(status, 303)
-                self.assertEqual(headers.get("location"), "/admin/login")
-                self.assertNotIn("Daftar User", body)
-
-    def test_admin_clean_pages_with_invalid_session_redirect_to_login(self):
-        status, headers, _ = self._req_raw(
-            "GET", "/admin/member", headers={"Cookie": "admin_session=ngawur"},
-        )
-        self.assertEqual(status, 303)
-        self.assertEqual(headers.get("location"), "/admin/login")
 
     def test_admin_clean_pages_via_rewrite_query(self):
         """Simulasi rewrite Vercel: /api/index.py?admin_page=<halaman>."""
@@ -933,15 +785,6 @@ class WebhookTest(unittest.TestCase):
                 )
                 self.assertEqual(status, 200, body[:200])
                 self.assertIn(marker, body)
-
-    def test_admin_login_get_with_valid_session_redirects_to_member(self):
-        """GET /admin/login saat sudah login -> 303 /admin/member."""
-        cookie = webhook._admin_session_value()
-        status, headers, _ = self._req_raw(
-            "GET", "/admin/login", headers={"Cookie": f"admin_session={cookie}"},
-        )
-        self.assertEqual(status, 303)
-        self.assertEqual(headers.get("location"), "/admin/member")
 
     def test_admin_get_with_valid_session_shows_users(self):
         """GET /admin/member + cookie sesi valid -> 200 daftar user
@@ -989,50 +832,6 @@ class WebhookTest(unittest.TestCase):
             self.assertNotIn(TEST_ADMIN_TOKEN, body)
         finally:
             webhook._run(_cleanup_user(555444333))
-
-    def test_admin_login_post_correct_password_redirects_to_member(self):
-        """POST /admin/login password benar -> 303 /admin/member + cookie
-        sesi Path=/admin (menggunakan env ADMIN_PASSWORD khusus tes)."""
-        orig_password = os.environ.get("ADMIN_PASSWORD")
-        test_password = "tes-login-ok-123"
-        os.environ["ADMIN_PASSWORD"] = test_password
-        try:
-            status, headers, _ = self._req_raw(
-                "POST", "/admin/login",
-                f"password={test_password}",
-                {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-Forwarded-For": "203.0.113.77",
-                },
-            )
-            self.assertEqual(status, 303)
-            self.assertEqual(headers.get("location"), "/admin/member")
-            set_cookie = headers.get("set-cookie", "")
-            self.assertIn("admin_session=", set_cookie)
-            self.assertIn("Path=/admin", set_cookie)
-            self.assertIn("HttpOnly", set_cookie)
-        finally:
-            if orig_password is None:
-                os.environ.pop("ADMIN_PASSWORD", None)
-            else:
-                os.environ["ADMIN_PASSWORD"] = orig_password
-            webhook._run(_cleanup_admin_ip("203.0.113.77"))
-
-    def test_admin_login_post_wrong_password_401(self):
-        """POST /admin/login password salah -> 401 (lockout tetap berlaku)."""
-        try:
-            status, _, body = self._req_raw(
-                "POST", "/admin/login", "password=salah123",
-                {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-Forwarded-For": TEST_ADMIN_IP_WRONG,
-                },
-            )
-            self.assertEqual(status, 401)
-            self.assertIn("Password salah", body)
-            self.assertNotIn("Daftar User", body)
-        finally:
-            webhook._run(_cleanup_admin_ip(TEST_ADMIN_IP_WRONG))
 
     # --- Broadcast sekali-kirim (Sky, 5 Des 2026) ---
     _BROADCAST_USERS = [111222333, 222333444, 333444555]

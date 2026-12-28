@@ -4523,6 +4523,179 @@
     "id": "Dialog native bahasa Indonesia dengan suara perempuan dewasa dan lip-sync. Pakai satu reaksi singkat dan satu detail yang terlihat jika waktunya cukup. Akhiri persis dengan “Pengen juga? Cek di keranjang ya.”",
     "en": "Generate native Indonesian speech with an adult female voice and lip sync. Use a brief reaction and one visible detail if time allows. End verbatim with “Pengen juga? Cek di keranjang ya.”"
    }
+  },
+  {
+   "slug": "foto",
+   "kind": "image",
+   "title": {
+    "id": "Foto Produk",
+    "en": "Product Photography"
+   },
+   "tags": [
+    "foto produk",
+    "product photo"
+   ],
+   "summary": {
+    "id": "Foto katalog, contoh pemakaian, dan visual iklan dari satu foto produk.",
+    "en": "Create catalog shots, lifestyle photos and ad visuals from a product photo."
+   },
+   "hint": {
+    "id": "Salin ke AI pembuat gambar dan lampirkan foto produk.",
+    "en": "Paste into an image generator and attach the product photo."
+   },
+   "intro": {
+    "id": "Gunakan foto produk terlampir sebagai acuan utama. Pertahankan warna, bentuk, proporsi, logo, dan tulisan yang terlihat persis seperti aslinya. Jangan mengarang detail yang tersembunyi atau sulit dibaca. Jangan tambahkan teks, harga, promo, atau klaim.",
+    "en": "Use the attached product photo as the primary reference. Match the visible colors, shape, proportions, logo and lettering exactly. Never guess hidden or illegible details. Add no text, prices, promotions or claims."
+   },
+   "themes": [
+    {
+     "slug": "katalog",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Foto Katalog",
+      "en": "Catalog Photo"
+     },
+     "summary": {
+      "id": "Tampilkan seluruh produk dengan latar putih bersih.",
+      "en": "Show the full product on a clean white background."
+     },
+     "tags": [
+      "packshot",
+      "studio"
+     ],
+     "prompt": {
+      "id": "Buat satu foto persegi untuk gambar utama toko. Ikuti sudut foto asli, letakkan produk utuh di tengah dengan ruang tepi merata. Gunakan cahaya studio lembut, bayangan tipis di bawah produk dan fokus tajam hingga tepi. Tanpa properti tambahan.",
+      "en": "Create one square storefront image. Keep the original angle and center the entire product with even margins. Use soft studio lighting, a subtle contact shadow and crisp edges throughout. No props."
+     }
+    },
+    {
+     "slug": "dipakai",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Produk Saat Dipakai",
+      "en": "Product in Use"
+     },
+     "summary": {
+      "id": "Perlihatkan pemakaian alami dalam suasana sehari-hari.",
+      "en": "Show natural use in an everyday setting."
+     },
+     "tags": [
+      "lifestyle",
+      "penggunaan"
+     ],
+     "prompt": {
+      "id": "Buat satu foto vertikal 4:5 dengan cahaya jendela. Tampilkan orang dewasa memakai produk secara wajar sesuai fungsi yang jelas dari foto. Jika fungsinya tidak jelas, cukup tunjukkan tangan memegang produk. Jaga skala realistis, detail utama tetap terlihat dan latar sedikit buram.",
+      "en": "Create one vertical 4:5 photo in window light. Show an adult using the product naturally as clearly indicated by the reference. If its use is unclear, just show a hand holding it. Keep the scale realistic, key details unobstructed and the background slightly blurred."
+     }
+    },
+    {
+     "slug": "iklan",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Visual Iklan",
+      "en": "Ad Visual"
+     },
+     "summary": {
+      "id": "Sorot produk dengan cahaya dramatis dan ruang untuk judul.",
+      "en": "Spotlight the product with room for a headline."
+     },
+     "tags": [
+      "ads",
+      "banner"
+     ],
+     "prompt": {
+      "id": "Buat satu visual iklan vertikal 4:5. Tempatkan produk di kanan bawah pada alas sederhana dengan latar gradasi yang kontras. Gunakan cahaya samping untuk menonjolkan kontur tanpa mengubah warna produk. Sisakan sepertiga kiri atas kosong untuk judul yang akan saya tambahkan sendiri.",
+      "en": "Create one vertical 4:5 ad image. Position the product at the lower right on a simple plinth against a contrasting gradient. Use side lighting to define its outline without tinting the product. Keep the upper left third empty for a headline I will add later."
+     }
+    }
+   ]
+  },
+  {
+   "slug": "jualan",
+   "kind": "text",
+   "title": {
+    "id": "Naskah Jualan",
+    "en": "Sales Copy"
+   },
+   "tags": [
+    "copywriting",
+    "jualan",
+    "sales copy"
+   ],
+   "summary": {
+    "id": "Tulis deskripsi produk, skrip live, dan balasan chat pembeli.",
+    "en": "Write listings, livestream scripts and replies to shoppers."
+   },
+   "hint": {
+    "id": "Salin ke AI, lampirkan foto produk dan sertakan informasi yang tersedia.",
+    "en": "Paste into an AI chat with the product photo and any available information."
+   },
+   "intro": {
+    "id": "Gunakan hanya fakta yang terlihat jelas pada foto produk terlampir dan informasi yang saya berikan. Jangan menebak spesifikasi, harga, promo, stok, pengiriman, testimoni, atau klaim manfaat. Abaikan data yang tidak tersedia. Tanyakan hanya jika informasi itu wajib untuk menyelesaikan tugas. Tulis dalam bahasa Indonesia yang ramah dan alami.",
+    "en": "Use only facts clearly visible in the attached product photo and information I provide. Never infer specifications, prices, promotions, stock, shipping, testimonials or benefit claims. Omit unknowns. Ask only if a missing fact is essential to completing the task. Write in warm, natural English."
+   },
+   "themes": [
+    {
+     "slug": "deskripsi",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Deskripsi Produk Shopee",
+      "en": "Shopee Product Description"
+     },
+     "summary": {
+      "id": "Susun judul dan deskripsi yang mudah dipindai di ponsel.",
+      "en": "Write a mobile-friendly title and listing."
+     },
+     "tags": [
+      "listing",
+      "deskripsi shopee"
+     ],
+     "prompt": {
+      "id": "Tulis satu judul produk Shopee yang mudah dicari, pembuka satu kalimat, lalu poin singkat tentang detail yang bisa dipastikan. Akhiri dengan ajakan melihat foto produk. Hindari pengulangan kata kunci. Keluarkan hanya naskah siap tempel.",
+      "en": "Write a searchable Shopee product title, a one-sentence opening and short bullets covering verified details. End by inviting shoppers to view the photos. Avoid keyword stuffing. Return only the listing copy."
+     }
+    },
+    {
+     "slug": "live",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Skrip Live Shopee",
+      "en": "Shopee Live Script"
+     },
+     "summary": {
+      "id": "Buka sesi live, perlihatkan detail, lalu ajak penonton bertanya.",
+      "en": "Open a stream, show details and invite questions."
+     },
+     "tags": [
+      "livestream",
+      "script live"
+     ],
+     "prompt": {
+      "id": "Tulis skrip Shopee Live sekitar 30 detik untuk satu host. Mulai dengan pertanyaan singkat, beri arahan dalam kurung siku untuk mendekatkan satu detail produk ke kamera, lalu tulis ucapan host tentang detail itu. Tutup dengan ajakan bertanya di chat dan melihat produk di keranjang.",
+      "en": "Write a roughly 30-second Shopee Live script for one host. Open with a short question. Include a bracketed direction to bring one product detail close to the camera, followed by a spoken line about it. Invite viewers to ask questions in chat and check the basket."
+     }
+    },
+    {
+     "slug": "chat",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Balasan Chat Pembeli",
+      "en": "Buyer Chat Reply"
+     },
+     "summary": {
+      "id": "Jawab pertanyaan pembeli dengan singkat dan akurat.",
+      "en": "Answer a shopper’s question clearly and briefly."
+     },
+     "tags": [
+      "customer service",
+      "balas chat"
+     ],
+     "prompt": {
+      "id": "Jika pesan pembeli belum ada, minta saya mengirimkannya. Jika sudah ada, tulis satu balasan siap kirim maksimal tiga kalimat. Jawab inti pertanyaan lebih dulu. Bila fakta belum terkonfirmasi, sampaikan bahwa detail itu perlu dicek tanpa menjanjikan hasil atau waktu.",
+      "en": "If the buyer’s message is missing, ask me for it. Otherwise write one ready-to-send reply in up to three sentences. Address the main question first. If a fact is unconfirmed, say it needs checking without promising an outcome or timeframe."
+     }
+    }
+   ]
   }
  ]
 }

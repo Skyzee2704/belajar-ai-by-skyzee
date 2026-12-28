@@ -61,7 +61,7 @@ test('Jelajahi menemukan tema prompt dan membuka tema di kategori yang tepat',()
   const themes = data.promptGroups.flatMap(g=>g.themes);
   for (const query of ['prompt','prompt AI','ugc','video affiliate','afiliasi']) {
     const hits = search(all,query,'id').filter(item=>item.promptRoute);
-    assert.equal(hits.length,themes.length,query);
+    assert.equal(hits.length,query.startsWith("prompt") ? themes.length : 8,query);
   }
   for (const [query,slug] of Object.entries({
     'prompt baju':'try-on','tryon':'try-on','review skincare':'beauty','buka paket':'unboxing',
@@ -169,5 +169,17 @@ test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()
       if (theme.slug==='beauty') assert.match(result,/belum diaplikasikan.*baru setelah itu|before application.*only then/i);
     }
     assert.equal(scenes.size,8);
+  }
+});
+
+test('Foto Produk dan Naskah Jualan siap disalin dalam dua bahasa',()=>{
+  for (const kind of ['image','text']) {
+    const group = data.promptGroups.find(g=>g.kind===kind);
+    assert.equal(group.themes.length,3);
+    for (const theme of group.themes) for (const lang of ['id','en']) {
+      assert.equal(buildPrompt(group,theme,lang),group.intro[lang]+'\n\n'+theme.prompt[lang]);
+      const hit = search(all,theme.title[lang],lang)[0];
+      assert.deepEqual(hit.promptRoute,{tab:'prompts',cat:group.slug,theme:theme.slug});
+    }
   }
 });

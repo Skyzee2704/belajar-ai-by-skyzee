@@ -1,4 +1,5 @@
-export function buildPrompt(group, theme, lang, ratio = group.ratios[0].value, seconds = group.duration) {
+export function buildPrompt(group, theme, lang, ratio = group.ratios?.[0].value, seconds = group.duration) {
+  if (theme.prompt) return [group.intro[lang], theme.prompt[lang]].join("\n\n");
   if (!group.ratios.some(option => option.value === ratio) || !Number.isSafeInteger(seconds) || seconds < 1) return '';
 
   const intro = group.intro[lang].replace('{seconds}', seconds).replace('{ratio}', ratio);

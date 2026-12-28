@@ -1411,7 +1411,9 @@ def _admin_heading(active: str, title: str, lead: str) -> str:
         f'<h1 id="admin-page-title">{title}</h1><p class="lead" id="admin-page-lead">{lead}</p></div>'
         '<nav class="admin-nav" aria-label="Admin"><div class="admin-tabs">'
         + "".join(links)
-        + '</div><a class="admin-refresh" href="" onclick="location.reload();return false">↻ Perbarui data</a></nav>'
+        + '<a href="https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues" '
+        'target="_blank" rel="noopener noreferrer">Masukan ↗</a>'
+        '</div><a class="admin-refresh" href="" onclick="location.reload();return false">↻ Perbarui data</a></nav>'
     )
 
 

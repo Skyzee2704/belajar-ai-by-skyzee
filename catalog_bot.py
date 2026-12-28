@@ -3,6 +3,7 @@ import hashlib
 import html
 import random
 import re
+from urllib.parse import urlencode
 
 from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keyboard
 
@@ -21,6 +22,8 @@ CATEGORY_ICONS = {
 }
 
 THEME_ICONS = {
+    "katalog": "📷", "dipakai": "🖐️", "iklan": "📣",
+    "deskripsi": "📝", "live": "🎙️", "chat": "💬",
     "try-on": "👕", "unboxing": "📦", "solusi": "💡", "rutinitas": "🌅",
     "tanya-jawab": "💬", "asmr": "🎧", "perbandingan": "⚖️", "beauty": "💄",
 }
@@ -35,8 +38,15 @@ def theme_label(theme):
 
 
 def group_label(group):
-    icon = "🛍️" if group["slug"] == "review-produk" else "🎬"
+    icon = {"image": "📷", "text": "📝"}.get(group.get("kind"), "🛍️")
     return icon + " " + group["title"]["id"]
+
+
+FEEDBACK_ISSUES = "https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues"
+
+
+def feedback_url(title, body):
+    return f"{FEEDBACK_ISSUES}/new?" + urlencode({"title": title, "body": body})
 
 
 PAGE = 6
@@ -187,6 +197,11 @@ class Catalog:
                 url = self.repo_url(item["id"])
             action = "Buka Marketplace" if item["type"] == "Marketplace" else "Buka Repository"
             rows.append([Button(action + " ↗", url=url)])
+            report = feedback_url(
+                f"[Link rusak] {label(item)}",
+                f"Item: {label(item)}\nTautan: {item['url']}\n\nApa yang terjadi?",
+            )
+            rows.append([Button("Lapor link rusak · GitHub ↗", url=report)])
         saved = token in state.get("saved", [])
         rows.append([button("♥ Hapus dari favorit" if saved else "♡ Simpan ke favorit",
                             f"{'remove' if saved else 'save'}:{token}:{origin}")])
@@ -231,12 +246,18 @@ class Catalog:
             rows = [[button(theme_label(t), root + ":" + t["slug"])] for t in themes]
             rows.append([button("‹ Kategori", "prompt-categories"), HOME])
             return (f'<b>{html.escape(group_label(group))}</b> · {len(themes)} tema\n\n'
-                    "Pilih tema, lalu atur rasio dan durasi videomu.", Keyboard(rows))
+                    + (group["hint"]["id"] if "hint" in group else "Pilih tema, lalu atur rasio dan durasi videomu."), Keyboard(rows))
 
         path = root + ":" + theme["slug"]
         return self.prompt_detail(group, theme, options[1:], path, button("‹ Pilih tema", root))
 
     def prompt_detail(self, group, theme, options, path, back):
+        if "prompt" in theme:
+            prompt = group["intro"]["id"] + "\n\n" + theme["prompt"]["id"]
+            text = (f'<b>{html.escape(theme_label(theme))}</b>\n\n{html.escape(group["hint"]["id"])}\n\n'
+                    f'<pre>{html.escape(prompt)}</pre>')
+            return text, Keyboard([[back, HOME]])
+
         ratio = 1 if options[:1] == ["h"] else 0
         fmt = "h" if ratio else "v"
         digits = options[1] if len(options)>1 else str(group["duration"])
@@ -345,6 +366,12 @@ class Catalog:
             nav.append(button("Selanjutnya ›", f"{name}:{page+1}"))
         if nav:
             rows.append(nav)
+        if name == "tutorial":
+            request = feedback_url(
+                "[Permintaan Tutorial]",
+                "Topik yang ingin dipelajari:\n\nHasil yang ingin dibuat:",
+            )
+            rows.append([Button("Minta tutorial · GitHub ↗", url=request)])
         if name == "results":
             rows.append([Button("🔎 Cari lagi", callback_data="menu:cari"), HOME])
         elif name in self.groups:

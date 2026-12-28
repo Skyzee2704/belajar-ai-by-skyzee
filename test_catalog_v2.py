@@ -3,6 +3,7 @@ import html
 from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlparse
 
 from catalog_bot import PAGE
 from preview import bot, screen
@@ -50,6 +51,11 @@ class BotCatalogTests(TestCase):
                 for example in item["useCases"]["id"]:
                     self.assertNotIn(html.escape(example), text)
                 self.assertIn("Buka Repository", kb.inline_keyboard[0][0].text)
+                report = next(btn for row in kb.inline_keyboard for btn in row
+                              if btn.text.startswith("Lapor link rusak"))
+                fields = parse_qs(urlparse(report.url).query)
+                self.assertTrue(fields["title"][0].startswith("[Link rusak] "))
+                self.assertIn(item["url"], fields["body"][0])
                 self.assertNotIn("Baca README", text)
                 if item.get("author"):
                     author = html.escape(item["author"].lstrip("@"))
@@ -73,6 +79,14 @@ class BotCatalogTests(TestCase):
                 for row in kb.inline_keyboard:
                     for btn in row:
                         action = btn.callback_data
+                        if action is None:
+                            self.assertEqual(collection, "tutorial")
+                            self.assertTrue(btn.text.startswith("Minta tutorial"))
+                            destination = urlparse(btn.url)
+                            self.assertEqual(destination.netloc, "github.com")
+                            self.assertTrue(destination.path.endswith("/issues/new"))
+                            self.assertEqual(parse_qs(destination.query)["title"], ["[Permintaan Tutorial]"])
+                            continue
                         self.assertLessEqual(len(action.encode()), 64)
                         if btn.text.startswith("Selanjutnya"):
                             route = action[3:]
@@ -150,12 +164,30 @@ class BotCatalogTests(TestCase):
             text, kb = catalog.render(action[3:], {})
             self.assertIn(html.escape(item["name"]), text)
             self.assertIn("<pre>", text)
+            if "prompt" in item["theme"]:
+                self.assertIn(f"v2:new:{page}", callbacks(kb))
+                self.assertIn(html.escape(item["theme"]["prompt"]["id"]), text)
+                continue
             for label in ["16:9", "Atur durasi sendiri", "4", "7", "Pakai 47 detik"]:
                 action = next(b.callback_data for row in kb.inline_keyboard for b in row if label in b.text)
                 self.assertLessEqual(len(action.encode()), 64)
                 text, kb = catalog.render(action[3:], {})
             self.assertIn("16:9 · 47 detik", text)
             self.assertIn(f"v2:new:{page}", callbacks(kb))
+
+    def test_ready_prompts(self):
+        for group in catalog.data["promptGroups"][1:]:
+            root = "ugc:" + group["slug"]
+            _, menu = catalog.render(root, {})
+            for theme in group["themes"]:
+                path = root + ":" + theme["slug"]
+                self.assertIn("v2:" + path, callbacks(menu))
+                self.assertLessEqual(len(("v2:" + path).encode()), 64)
+                text, kb = catalog.render(path, {})
+                self.assertIn("v2:" + root, callbacks(kb))
+                self.assertEqual(html.unescape(text.split("<pre>")[1].split("</pre>")[0]),
+                                 group["intro"]["id"] + "\n\n" + theme["prompt"]["id"])
+                self.assertNotIn("9:16", text)
 
     def test_prompt_duration_keypad(self):
         view = screen({"action":"v2:ugc:review-produk:unboxing:h:30"})

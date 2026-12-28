@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, PackageOpen, Wrench, Sunrise, MessageCircleQuestion,
+  Camera, FileText, ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, PackageOpen, Wrench, Sunrise, MessageCircleQuestion,
   AudioLines, Columns2, Shirt, Sparkles, ShoppingBag, Clapperboard, RectangleVertical, RectangleHorizontal,
 } from 'lucide-react';
 import { buildPrompt } from './lib/prompts.mjs';
@@ -52,7 +52,7 @@ export default function PromptLibrary({groups, category, themeId, lang, go, back
     <p>{tr('Pilih kategori untuk melihat tema prompt yang tersedia.', 'Choose a category to browse its prompts.')}</p>
     <div className="ugc-categories">{groups.map(g=>
       <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
-        <span className="v-icon">{g.slug==='review-produk' ? <ShoppingBag/> : <Clapperboard/>}</span>
+        <span className="v-icon">{g.kind==='image' ? <Camera/> : g.kind==='text' ? <FileText/> : <ShoppingBag/>}</span>
         <strong>{g.title[lang]}</strong>
         <span className="ugc-count">{g.themes.length} {tr('tema','themes')}</span>
         <span className="ugc-summary">{g.summary[lang]}</span>
@@ -65,8 +65,10 @@ export default function PromptLibrary({groups, category, themeId, lang, go, back
 
 function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   const theme = group.themes.find(t => t.slug === themeId);
-  const [duration, setDuration] = useState(String(group.duration));
-  const [ratio, setRatio] = useState(group.ratios[0].value);
+  const video = !group.kind;
+  const GroupIcon = video ? Clapperboard : group.kind === "image" ? Camera : FileText;
+  const [duration, setDuration] = useState(String(group.duration ?? ''));
+  const [ratio, setRatio] = useState(group.ratios?.[0].value);
   const [copied, setCopied] = useState('');
   const originLabel = {
     explore: tr('Kembali ke Jelajahi', 'Back to Explore'),
@@ -80,12 +82,12 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   if (!theme) return <div className="ugc">
     {returnButton}
     <h1>{group.title[lang]}</h1>
-    <p>{tr('Pilih tema, atur rasio dan durasi, lalu salin prompt ke AI pembuat video bersama foto karakter dan foto produk.',
+    <p>{group.hint?.[lang] || tr('Pilih tema, atur rasio dan durasi, lalu salin prompt ke AI pembuat video bersama foto karakter dan foto produk.',
       'Pick a theme, aspect ratio and duration. Paste the prompt into your video generator and attach the character and product photos.')}</p>
     <div className="v-heading"><h2>{tr('Pilih tema','Choose a theme')}</h2>
       <span>{group.themes.length} {tr('tema','themes')}</span></div>
     <div className="v-grid">{group.themes.map(t=>{
-      const [Icon,color] = visuals[t.slug] || [Clapperboard,'#ff9950'];
+      const [Icon,color] = visuals[t.slug] || [GroupIcon,'#ff9950'];
       return <button key={t.slug} className="ugc-tile v-card" style={{'--tint':color}}
         onClick={()=>go({tab:'prompts',cat:group.slug,theme:t.slug})}>
         <span className="v-icon"><Icon/></span>
@@ -110,10 +112,11 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   }
   return <div className="ugc">
     {returnButton}
-    <div className="ugc-label"><Clapperboard/>{group.title[lang]}</div>
+    <div className="ugc-label"><GroupIcon/>{group.title[lang]}</div>
     <h1>{theme.title[lang]}</h1>
     <p>{theme.summary[lang]}</p>
-    <div className="ugc-editor">
+    <div className={video ? "ugc-editor" : undefined}>
+      {video && (
       <div className="ugc-panel">
         <h2>{tr('Atur video','Video settings')}</h2>
         <div className="ugc-field">
@@ -138,17 +141,17 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
           <small>{valid ? tr('Bisa ketik sendiri. Sesuaikan dengan batas AI yang kamu pakai.', 'Enter any whole number your generator supports.')
             : tr('Masukkan angka bulat mulai dari 1 detik.', 'Enter a whole number of seconds starting at 1.')}</small>
         </div>
-      </div>
+      </div>)}
       <div className="ugc-panel ugc-result">
         <div className="ugc-result-head">
-          <h2>{tr('Prompt video','Video prompt')}</h2>
-          <span>{ratio} · {valid?seconds:'–'} {tr('detik','sec')}</span>
+          <h2>{!video ? 'Prompt' : tr('Prompt video','Video prompt')}</h2>
+          {video && <span>{ratio} · {valid?seconds:'–'} {tr('detik','sec')}</span>}
         </div>
         <div className="ugc-text" dir="auto">{prompt || tr('Isi durasi untuk melihat prompt.', 'Enter a duration to see your prompt.')}</div>
         <button className="v-primary" onClick={copy} disabled={!prompt}>
           {prompt && copied===prompt?<><Check/>{tr('Tersalin','Copied')}</>:<><Copy/>{tr('Salin prompt lengkap','Copy full prompt')}</>}
         </button>
-        <small>{tr('Tempel prompt di AI pembuat video, lalu lampirkan foto karakter dan foto produk.', 'Paste the prompt into your video generator and attach the character and product photos.')}</small>
+        <small>{group.hint?.[lang] || tr('Tempel prompt di AI pembuat video, lalu lampirkan foto karakter dan foto produk.', 'Paste the prompt into your video generator and attach the character and product photos.')}</small>
       </div>
     </div>
   </div>;

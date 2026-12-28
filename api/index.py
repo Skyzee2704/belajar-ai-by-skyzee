@@ -1419,7 +1419,7 @@ def _admin_heading(active: str, title: str, lead: str) -> str:
 
 def _admin_feedback_list(entries, older: bool = False) -> str:
     rows = []
-    kinds = {"link": "Link rusak", "tutorial": "Permintaan tutorial"}
+    kinds = {"link": "Link rusak", "tutorial": "Permintaan tutorial", "suggestion": "Kritik dan saran"}
     sources = {"web": "Web", "miniapp": "Mini App", "bot": "Telegram"}
     for entry in entries[:30]:
         item = html.escape(entry["item_name"])
@@ -1962,6 +1962,7 @@ def _admin_stats_block_html(
     data: dict[str, Any] | None,
     extra_note: str = "",
     show_rankings: bool = True,
+    filter_kind: str | None = None,
 ) -> str:
     def _fmt_n(n: int) -> str:
         return f"{int(n):,}".replace(",", ".")
@@ -1995,7 +1996,7 @@ def _admin_stats_block_html(
         '</div>'
     )
     return (
-        f'<section class="stats-block" data-stats-kind="{html.escape(block_id)}" '
+        f'<section class="stats-block" data-stats-kind="{html.escape(filter_kind or block_id)}" '
         f'aria-labelledby="stats-{html.escape(block_id)}-title">'
         '<div class="stats-block-head">'
         f'<div><h2 id="stats-{html.escape(block_id)}-title">{html.escape(title)}</h2>'
@@ -2080,7 +2081,13 @@ def _admin_top_repos_html(top: dict[str, Any] | None) -> str:
         "", "", p_data, extra_note="Klik berulang dalam 1 detik dihitung sekali.",
         show_rankings=False,
     )
-    return kpi + subtabs + repo_card + tut_card + mp_card + prompt_card
+    theme_card = _admin_stats_block_html(
+        "prompt-themes", "Tema Prompt AI Terpopuler",
+        "Nama tema yang dibuka pengguna. Klik tema dihitung terpisah dari klik menu sejak pelacakan tema aktif.",
+        "Tema", "label", (top or {}).get("prompt_themes"),
+        extra_note="Perubahan rasio dan durasi tidak dihitung.", filter_kind="prompts",
+    )
+    return kpi + subtabs + repo_card + tut_card + mp_card + prompt_card + theme_card
 
 
 def _admin_stats_page_html(top: dict[str, Any] | None) -> str:
@@ -2334,6 +2341,7 @@ def _admin_spa_html(
         "tutorials": (stats or {}).get("tutorials") or {},
         "marketplaces": (stats or {}).get("marketplaces") or {},
         "prompts": (stats or {}).get("prompts") or {},
+        "prompt_themes": (stats or {}).get("prompt_themes") or {},
     }
     return _admin_page(
         f"Admin | {title}",
@@ -2725,6 +2733,7 @@ async def _fetch_admin_stats() -> dict[str, Any]:
     mp_labels = {m["id"]: m["name"] for m in bot_module.SKILL_MARKETPLACES if m.get("id")}
     tut_stats = await _fetch_content_stats("tutorial", tut_labels, limit=10)
     mp_stats = await _fetch_content_stats("marketplace", mp_labels, limit=10)
+    theme_stats = await _fetch_content_stats("prompt_theme", bot_module.CATALOG.prompt_labels)
 
     return {
         "total_clicks": int(row["total"] or 0),
@@ -2735,6 +2744,7 @@ async def _fetch_admin_stats() -> dict[str, Any]:
         "source_split": split,
         "tutorials": tut_stats,
         "marketplaces": mp_stats,
+        "prompt_themes": theme_stats,
         "prompts": {
             "total_clicks": sum(prompt_split.values()),
             "clicks_7d": sum(int(r["week"]) for r in prompt_rows),
@@ -2999,7 +3009,7 @@ class handler(BaseHTTPRequestHandler):
                             {"Cache-Control": "private, no-store"})
             return
         content = (_admin_header("feedback")
-                   + _admin_heading("feedback", "Masukan", "Laporan link rusak dan permintaan tutorial dari pengguna.")
+                   + _admin_heading("feedback", "Masukan", "Kritik, saran, dan laporan link rusak dari pengguna.")
                    + _admin_feedback_list(entries, cursor is not None) + "</main>")
         self._send_html(200, _admin_page("Admin | Masukan", content), {"Cache-Control": "private, no-store"})
 
@@ -3596,11 +3606,16 @@ class handler(BaseHTTPRequestHandler):
         if source not in ("miniapp", "web"):
             self._send_json(400, {"ok": False, "error": "invalid source"})
             return
+        item_id = (params.get("item") or [""])[0]
+        if "item" in params and item_id not in bot_module.CATALOG.prompt_labels:
+            self._send_json(400, {"ok": False, "error": "unknown prompt"})
+            return
+        kind = "prompt_theme" if item_id else "prompt_menu"
         ua = self.headers.get("User-Agent") or ""
         if not _REPO_AUTOMATED_UA.search(ua):
             try:
                 _run(bot_module.record_content_event(
-                    "prompt_menu", "prompts", source=source,
+                    kind, item_id or "prompts", source=source,
                     fingerprint=_repo_click_fingerprint(source + ":" + self._client_ip(), ua),
                 ))
             except Exception:

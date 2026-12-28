@@ -23,7 +23,7 @@ function FeedbackForm({kind, item, send, tr}) {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState('');
   const isReport = kind === 'link';
-  const label = isReport ? tr('Lapor link rusak', 'Report broken link') : tr('Minta tutorial', 'Request a tutorial');
+
 
   async function submit(event) {
     event.preventDefault();
@@ -37,7 +37,7 @@ function FeedbackForm({kind, item, send, tr}) {
       setResult(tr('Masukan sudah dikirim ke admin.', 'Feedback sent to the admin.'));
     } catch (error) {
       setResult(error.message === 'rate limited'
-        ? tr('Kamu sudah mengirim 2 masukan dalam 7 hari terakhir. Laporan link dan permintaan tutorial dihitung bersama.', 'You have sent 2 submissions in the last 7 days. Link reports and tutorial requests share this limit.')
+        ? tr('Kamu sudah mengirim 2 masukan dalam 7 hari terakhir.', 'You have sent 2 submissions in the last 7 days.')
         : error.message === 'access expired'
           ? tr('Akses sudah habis. Buka kembali akses katalog.', 'Access has expired. Unlock the catalog again.')
           : tr('Masukan belum tersimpan. Coba lagi.', 'Feedback could not be saved. Try again.'));
@@ -47,17 +47,21 @@ function FeedbackForm({kind, item, send, tr}) {
   }
 
   return <>
-    <button type="button" className="v-secondary" aria-expanded={open} disabled={sending}
-      onClick={() => { setOpen(!open); setResult(''); }}><MessageCircle/>{label}</button>
-    {open && <form className="v-feedback" onSubmit={submit}>
+    {isReport && <button type="button" className="v-secondary" aria-expanded={open} disabled={sending}
+      onClick={() => { setOpen(!open); setResult(''); }}><MessageCircle/>{tr('Lapor link rusak', 'Report broken link')}</button>}
+    {(!isReport || open) && <form className="v-feedback" onSubmit={submit}>
       <label>{isReport ? tr('Apa yang terjadi saat link dibuka?', 'What happened when you opened the link?')
-        : tr('Topik apa yang ingin kamu pelajari?', 'What topic would you like to learn?')}
+        : tr('Apa yang bisa kami perbaiki?', 'What can we improve?')}
         <textarea rows={3} maxLength={1000} required value={message}
+          placeholder={isReport ? undefined : tr('Tulis kritik atau saranmu…', 'Share your feedback…')}
           onChange={event => setMessage(event.target.value)} disabled={sending}/>
       </label>
-      <button type="submit" className="v-primary" disabled={sending || !message.trim()}>
-        {sending ? tr('Mengirim…', 'Sending…') : tr('Kirim ke admin', 'Send to admin')}
-      </button>
+      <div className="v-feedback-submit">
+        <button type="submit" className="v-primary" disabled={sending || !message.trim()}>
+          {sending ? tr('Mengirim…', 'Sending…') : tr('Kirim ke admin', 'Send to admin')}
+        </button>
+        {!isReport && <small>{tr('Maks. 2 masukan per 7 hari', 'Up to 2 submissions per 7 days')}</small>}
+      </div>
     </form>}
     {result && <p role="status" className="v-feedback">{result}</p>}
   </>;
@@ -199,6 +203,13 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     const clean = Object.fromEntries(Object.entries(next).filter(([,v])=>v));
     const url = catalogPath(clean, location.search);
     if(location.pathname + location.search !== url) {
+      if (clean.tab === 'prompts' && clean.cat && clean.theme) {
+        const params = new URLSearchParams({
+          src: mode === 'telegram' ? 'miniapp' : 'web',
+          item: `prompt:${clean.cat}:${clean.theme}`,
+        });
+        fetch('/api/prompt-click?' + params, {method:'POST', keepalive:true}).catch(()=>{});
+      }
       const depth = history.state?.skyDepth || 0;
       if (!replace) history.replaceState({skyDepth:depth, skyY:window.scrollY}, '', location.href);
       const state={skyDepth:depth+(replace?0:1)};
@@ -468,20 +479,17 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       <PromptLibrary groups={data.promptGroups} lang={lang} category={cat} themeId={route.theme}
         go={go} back={back} notify={setMessage} origin={history.state?.promptOrigin}/>:<>
       {tab==='feedback' ? <>
-        {backButton}<h1>{tr('Masukan','Feedback')}</h1>
-        <p>{tr('Untuk melaporkan link rusak, buka detail repo atau marketplace dan pilih Lapor link rusak. Untuk mengusulkan topik, pilih Minta tutorial di bawah.', 'To report a broken link, open its repository or marketplace details and select Report broken link. To suggest a topic, select Request a tutorial below.')}</p>
-        <div className="v-actions">
-          <button className="v-secondary" onClick={()=>go({tab:'explore'})}><Compass/>{tr('Cari repo atau tool','Find a repository or tool')}</button>
-          <button className="v-secondary" onClick={()=>go({tab:'market'})}><Store/>{tr('Buka marketplace','Browse marketplaces')}</button>
-          <FeedbackForm kind="tutorial" send={sendFeedback} tr={tr}/>
-        </div>
+        {backButton}
+        <section className="v-feedback-card v-card">
+          <h1>{tr('Kritik dan saran','Feedback')}</h1>
+          <FeedbackForm kind="suggestion" send={sendFeedback} tr={tr}/>
+          <p className="v-feedback-note">{tr('Untuk link rusak, buka detail repo atau marketplace dan pilih Lapor link rusak.', 'For a broken link, open the repository or marketplace details and select Report broken link.')}</p>
+        </section>
       </> : <>
       {names[tab]&&backButton}<h1>{names[tab]||current?.[en?3:2]}</h1>
       {tab==='popular'&&<p>{tr('Di sini kamu bisa lihat hingga 10 link yang paling sering dibuka dari web, Mini App, dan bot selama 7 hari terakhir.','Top 10 resources by source link clicks from the web, Mini App and bot over the last 7 days.')}</p>}
       {tab==='market'&&<p>{tr('Mau jualan di mana? Pilih salah satu untuk cek biaya dan cara menerima pembayaran.','Select a platform for fees and payouts. Verify the latest terms at the source.')}</p>}
-      {tab==='tutorial'&&<div className="v-actions">
-        <FeedbackForm kind="tutorial" send={sendFeedback} tr={tr}/>
-      </div>}
+
       {tab==='popular' && weeklyNotice ? weeklyNotice : renderList(collections[tab]||[])}
       {tab==='market'&&<section>{legend(tr('Tips sebelum jualan','Selling tips'))}<ul>{data.marketplace_tips[lang].map(tip=><li key={tip}>{tip}</li>)}</ul></section>}
       </>}

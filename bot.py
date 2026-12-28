@@ -474,7 +474,7 @@ async def init_db_pg() -> None:
             """
 CREATE TABLE IF NOT EXISTS catalog_feedback (
                 id BIGSERIAL PRIMARY KEY,
-                kind TEXT NOT NULL CHECK (kind IN ('link', 'tutorial')),
+                kind TEXT NOT NULL CONSTRAINT catalog_feedback_kind_valid CHECK (kind IN ('link', 'tutorial', 'suggestion')),
                 source TEXT NOT NULL CHECK (source IN ('web', 'miniapp', 'bot')),
                 sender TEXT NOT NULL,
                 item_name TEXT NOT NULL DEFAULT '',
@@ -482,6 +482,20 @@ CREATE TABLE IF NOT EXISTS catalog_feedback (
                 message TEXT NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now()
             );
+-- Existing installs used a check constraint that only accepted link and tutorial.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'catalog_feedback'::regclass
+                   AND conname = 'catalog_feedback_kind_valid') THEN
+        LOCK TABLE catalog_feedback IN ACCESS EXCLUSIVE MODE;
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'catalog_feedback'::regclass
+                       AND conname = 'catalog_feedback_kind_valid') THEN
+            ALTER TABLE catalog_feedback DROP CONSTRAINT IF EXISTS catalog_feedback_kind_check;
+            ALTER TABLE catalog_feedback ADD CONSTRAINT catalog_feedback_kind_valid
+                CHECK (kind IN ('link', 'tutorial', 'suggestion'));
+        END IF;
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS catalog_feedback_sender_recent
             ON catalog_feedback (sender, created_at DESC);
 CREATE TABLE IF NOT EXISTS bot_library (
@@ -969,7 +983,7 @@ async def record_content_event(
     source: str | None = None,
 ) -> bool:
     """Catat klik konten dan menu di repo_events."""
-    if kind not in ("tutorial", "marketplace", "prompt_menu"):
+    if kind not in ("tutorial", "marketplace", "prompt_menu", "prompt_theme"):
         raise ValueError("Jenis klik tidak dikenal.")
     clean_id = (item_id or "").strip()
     if not clean_id:
@@ -2252,14 +2266,16 @@ CATALOG = Catalog(APP_DATA, _telegram_html, skill_redirect_url, marketplace_redi
 
 
 async def catalog_screen(user_id: int, route: str, search: str | None = None):
-    if route == "prompts":
+    theme_id = CATALOG.opened_prompt(route)
+    if route == "prompts" or theme_id:
+        kind, item_id = ("prompt_theme", theme_id) if theme_id else ("prompt_menu", "prompts")
         try:
             await record_content_event(
-                "prompt_menu", "prompts", source="bot",
+                kind, item_id, source="bot",
                 fingerprint=hashlib.sha256(f"tg:{user_id}:prompts".encode()).hexdigest(),
             )
         except Exception:
-            logger.exception("Gagal mencatat klik menu Prompt AI")
+            logger.exception("Gagal mencatat klik Prompt AI")
     if route.split(":")[0] == "popular":
         try:
             ranking = await fetch_weekly_ranking()
@@ -2941,7 +2957,7 @@ async def save_catalog_feedback(kind: str, source: str, sender: str, item_id: st
                      if item["id"] == item_id and item.get("url")), None)
         if item is None:
             return "invalid item"
-    elif kind != "tutorial" or item_id:
+    elif kind not in ("tutorial", "suggestion") or item_id:
         return "invalid kind"
 
     await init_db_pg()
@@ -2967,9 +2983,11 @@ async def receive_catalog_feedback(message, user, bot) -> bool:
     if message.chat.type != "private" or original is None or getattr(original.from_user, "id", None) != bot.id:
         return False
     lines = (original.text or "").splitlines()
-    if not lines or lines[0] not in ("Masukan · Lapor link rusak", "Masukan · Minta tutorial"):
+    kinds = {"Masukan · Lapor link rusak": "link", "Masukan · Minta tutorial": "tutorial",
+             "Masukan · Kritik dan saran": "suggestion"}
+    kind = kinds.get(lines[0]) if lines else None
+    if kind is None:
         return False
-    kind = "link" if lines[0].endswith("Lapor link rusak") else "tutorial"
     item = CATALOG.items.get(lines[1].removeprefix("Kode: ")) if kind == "link" and len(lines) > 1 else None
     if kind == "link" and item is None:
         await message.reply_text("Item ini sudah berubah. Buka ulang katalog untuk melapor.")
@@ -2982,7 +3000,7 @@ async def receive_catalog_feedback(message, user, bot) -> bool:
     if not error:
         await message.reply_text("Terima kasih, masukanmu sudah masuk ke admin.")
     elif error == "rate limited":
-        await message.reply_text("Kamu sudah mengirim 2 masukan dalam 7 hari terakhir. Laporan link dan permintaan tutorial dihitung bersama.")
+        await message.reply_text("Kamu sudah mengirim 2 masukan dalam 7 hari terakhir.")
     else:
         await message.reply_text("Isi masukan dengan 1–1.000 karakter dan coba kirim lagi.")
     return True
@@ -3189,8 +3207,8 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             return
         if context.user_data is not None:
             context.user_data.pop("awaiting_search", None)
-        if action == "feedback:tutorial":
-            prompt = "Masukan · Minta tutorial\n\nBalas pesan ini dengan topik dan hasil yang ingin kamu buat."
+        if action in ("feedback:suggestion", "feedback:tutorial"):
+            prompt = "Masukan · Kritik dan saran\n\nBalas pesan ini dengan kritik atau saranmu."
         elif action.startswith("feedback:link:"):
             token = action.split(":", 2)[2]
             item = CATALOG.items.get(token)

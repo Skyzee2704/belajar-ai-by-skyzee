@@ -128,12 +128,14 @@ class Catalog:
 
         # Tema di Terbaru dibuka langsung di editor prompt, tanpa mengubah Acak dan Favorit.
         self.latest_items = self.items.copy()
+        self.prompt_labels = {}
         for group in data.get("promptGroups", []):
             for theme in group["themes"]:
                 item_id = f"prompt:{group['slug']}:{theme['slug']}"
                 token = hashlib.sha256(item_id.encode()).hexdigest()[:12]
                 if token in self.latest_items:
                     raise ValueError("ID katalog duplikat")
+                self.prompt_labels[item_id] = group["title"]["id"] + " · " + theme["title"]["id"]
                 self.latest_items[token] = dict(id=item_id, type="Prompt AI", token=token,
                     name=theme_label(theme), title=theme["title"], summary=theme["summary"],
                     aliases=list(group["title"].values()), tags=group.get("tags", []) + theme.get("tags", []),
@@ -246,6 +248,20 @@ class Catalog:
         path = root + ":" + theme["slug"]
         return self.prompt_detail(group, theme, options[1:], path, button("‹ Pilih tema", root))
 
+    def opened_prompt(self, route):
+        """Resolve initial theme opens. Settings and keypad callbacks do not count."""
+        parts = route.split(":")
+        if len(parts) != 3:
+            return None
+        kind, first, second = parts
+        if kind == "ugc":
+            item_id = f"prompt:{first}:{second}"
+            return item_id if item_id in self.prompt_labels else None
+        if kind in ("fresh", "found") and re.fullmatch(r"[1-9][0-9]{0,5}", second):
+            item_id = self.latest_items.get(first, {}).get("id")
+            return item_id if item_id in self.prompt_labels else None
+        return None
+
     def prompt_detail(self, group, theme, options, path, back):
         if "ratios" not in group:
             prompt = group["intro"]["id"] + "\n\n" + theme["prompt"]["id"]
@@ -301,11 +317,10 @@ class Catalog:
         if route == "feedback":
             return (
                 "💬 <b>Masukan</b>\n\n"
-                "Ada link rusak? Buka detail repo atau marketplace, lalu pilih <b>Lapor link rusak</b>. "
-                "Punya ide tutorial? Pilih <b>Minta tutorial</b> di bawah.",
+                "Sampaikan kritik atau saran tentang Belajar AI. Untuk link rusak, laporkan dari detail item.",
                 Keyboard([
                     [Button("🔎 Cari di katalog", callback_data="menu:cari"), button("🛍️ Market AI", "market")],
-                    [button("Minta tutorial", "feedback:tutorial")],
+                    [button("Tulis kritik atau saran", "feedback:suggestion")],
                     [HOME],
                 ]),
             )
@@ -376,8 +391,6 @@ class Catalog:
             nav.append(button("Selanjutnya ›", f"{name}:{page+1}"))
         if nav:
             rows.append(nav)
-        if name == "tutorial":
-            rows.append([button("Minta tutorial", "feedback:tutorial")])
         if name == "results":
             rows.append([Button("🔎 Cari lagi", callback_data="menu:cari"), HOME])
         elif name in self.groups:

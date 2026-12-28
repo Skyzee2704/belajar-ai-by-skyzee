@@ -246,6 +246,23 @@ class SharedRankingTests(TestCase):
             self.assertEqual(record.await_count, 3)
             self.assertEqual(record.await_args.kwargs["source"], "bot")
 
+            theme_id = "prompt:review-produk:try-on"
+            theme_token = next(key for key, item in bot.CATALOG.latest_items.items() if item["id"] == theme_id)
+            handler.headers["User-Agent"] = "Safari"
+            handler.path = "/api/prompt-click?src=web&item=prompt%3Areview-produk%3Atry-on"
+            handler.do_POST()
+            handler._send_json.assert_called_with(200, {"ok": True})
+            self.assertEqual(record.await_args.args, ("prompt_theme", theme_id))
+            for route in ("ugc:review-produk:try-on", f"fresh:{theme_token}:1", f"found:{theme_token}:1"):
+                asyncio.run(bot.catalog_screen(42, route))
+                self.assertEqual(record.await_args.args, ("prompt_theme", theme_id))
+            self.assertEqual(record.await_count, 7)
+            asyncio.run(bot.catalog_screen(42, "ugc:review-produk:try-on:v:30"))
+            handler.path = "/api/prompt-click?src=web&item=prompt%3Ainexistente"
+            handler.do_POST()
+            self.assertEqual(handler._send_json.call_args.args[0], 400)
+            self.assertEqual(record.await_count, 7)
+
     def test_admin_prompt_totals(self):
         pool = MagicMock()
         conn = AsyncMock()
@@ -260,6 +277,11 @@ class SharedRankingTests(TestCase):
         self.assertEqual(result["total_clicks"], 7)
         self.assertEqual(result["prompts"], {"total_clicks": 11, "clicks_7d": 4,
                          "source_split": {"web": 10, "bot": 1, "miniapp": 0}})
+        result["prompt_themes"] = {"week": [{"label": "Tema Contoh", "clicks": 3}]}
+        page = admin._admin_spa_html([], result, "stats")
+        self.assertIn("Tema Prompt AI Terpopuler", page)
+        self.assertIn("Tema Contoh", page)
+        self.assertIn('data-stats-kind="prompts" aria-labelledby="stats-prompt-themes-title"', page)
 
     def test_public_route_and_rewrite(self):
         rows = [{"repo_name": "xlsx", "clicks": 2}]

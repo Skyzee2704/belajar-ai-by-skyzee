@@ -37,6 +37,8 @@ def screen(payload):
             text, kb = bot.CATALOG.render(route, state)
             if route == "prompts":
                 preview_stats.record("prompt_menu", "prompts", "bot")
+            elif theme_id := bot.CATALOG.opened_prompt(route):
+                preview_stats.record("prompt_theme", theme_id, "bot")
             if route.startswith("open:"):
                 item = bot.CATALOG.items.get(route.split(":")[1], {})
                 if item.get("type") == "Tutorial":
@@ -103,10 +105,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlsplit(self.path)
         if url.path == "/api/prompt-click":
-            source = parse_qs(url.query).get("src", [""])[0]
-            if source not in ("web", "miniapp"):
+            params = parse_qs(url.query, keep_blank_values=True)
+            source = params.get("src", [""])[0]
+            item = params.get("item", [""])[0]
+            if source not in ("web", "miniapp") or ("item" in params and item not in bot.CATALOG.prompt_labels):
                 return self.send_error(400)
-            preview_stats.record("prompt_menu", "prompts", source)
+            preview_stats.record("prompt_theme" if item else "prompt_menu", item or "prompts", source)
             return self.reply('{"ok":true}')
         if url.path.startswith("/t/"):
             preview_stats.record("tutorial", unquote(url.path[3:]), parse_qs(url.query).get("src", ["web"])[0])

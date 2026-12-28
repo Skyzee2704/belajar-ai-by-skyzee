@@ -77,9 +77,6 @@ class BotCatalogTests(TestCase):
                 for row in kb.inline_keyboard:
                     for btn in row:
                         action = btn.callback_data
-                        if btn.text == "Minta tutorial":
-                            self.assertEqual(collection, "tutorial")
-                            self.assertEqual(action, "v2:feedback:tutorial")
                         self.assertLessEqual(len(action.encode()), 64)
                         if btn.text.startswith("Selanjutnya"):
                             route = action[3:]
@@ -106,8 +103,8 @@ class BotCatalogTests(TestCase):
     def test_feedback_menu_from_home(self):
         self.assertIn("v2:feedback", callbacks(bot.build_main_menu_keyboard()))
         text, keyboard = catalog.render("feedback", {})
-        self.assertIn("Lapor link rusak", text)
-        self.assertIn("v2:feedback:tutorial", callbacks(keyboard))
+        self.assertIn("kritik atau saran", text)
+        self.assertIn("v2:feedback:suggestion", callbacks(keyboard))
         self.assertIn("menu:cari", callbacks(keyboard))
 
     def test_prompt_menu(self):

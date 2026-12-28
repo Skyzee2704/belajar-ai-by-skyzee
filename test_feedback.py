@@ -37,7 +37,7 @@ class FeedbackQuotaTests(unittest.IsolatedAsyncioTestCase):
         self.init.assert_not_awaited()
         self.assertEqual(await save("link", "bot", "tg:1", self.link, "x"), "")
         await self.pool.execute("UPDATE catalog_feedback SET created_at = now() - interval '167 hours'")
-        self.assertEqual(await save("tutorial", "miniapp", "tg:1", "", "y"), "")
+        self.assertEqual(await save("suggestion", "miniapp", "tg:1", "", "y"), "")
         self.assertEqual(await save("tutorial", "bot", "tg:1", "", "z"), "rate limited")
         self.assertEqual(await save("tutorial", "bot", "tg:2", "", "z"), "")
         await self.pool.execute("UPDATE catalog_feedback SET created_at = now() - interval '169 hours' WHERE message = 'x'")
@@ -45,7 +45,7 @@ class FeedbackQuotaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_simultaneous_web_submissions(self):
         results = await asyncio.gather(*(
-            bot.save_catalog_feedback("tutorial", "web", "web:a@example.org", "", str(i))
+            bot.save_catalog_feedback("suggestion", "web", "web:a@example.org", "", str(i))
             for i in range(6)
         ))
         self.assertCountEqual(results, [""] * 2 + ["rate limited"] * 4)

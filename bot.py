@@ -43,6 +43,7 @@ from catalog_bot import Catalog, button, category_icon
 from dotenv import load_dotenv
 from telegram import (
     BotCommand,
+    ForceReply,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Update,
@@ -471,6 +472,18 @@ async def init_db_pg() -> None:
     async with pool.acquire() as conn:
         await conn.execute(
             """
+CREATE TABLE IF NOT EXISTS catalog_feedback (
+                id BIGSERIAL PRIMARY KEY,
+                kind TEXT NOT NULL CHECK (kind IN ('link', 'tutorial')),
+                source TEXT NOT NULL CHECK (source IN ('web', 'miniapp', 'bot')),
+                sender TEXT NOT NULL,
+                item_name TEXT NOT NULL DEFAULT '',
+                item_url TEXT NOT NULL DEFAULT '',
+                message TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            );
+CREATE INDEX IF NOT EXISTS catalog_feedback_sender_recent
+            ON catalog_feedback (sender, created_at DESC);
 CREATE TABLE IF NOT EXISTS bot_library (
                 user_id BIGINT PRIMARY KEY,
                 preferences JSONB NOT NULL DEFAULT '{}'::jsonb
@@ -2917,18 +2930,83 @@ async def cb_tutorial(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     )
 
 
+async def save_catalog_feedback(kind: str, source: str, sender: str, item_id: str, message: str) -> str:
+    """Validate catalog context and store feedback. Return an error code or empty string."""
+    message = message.strip()
+    if not 1 <= len(message) <= 1000 or "\x00" in message:
+        return "invalid message"
+    item = None
+    if kind == "link":
+        item = next((item for item in CATALOG.items.values()
+                     if item["id"] == item_id and item.get("url")), None)
+        if item is None:
+            return "invalid item"
+    elif kind != "tutorial" or item_id:
+        return "invalid kind"
+
+    await init_db_pg()
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", "catalog_feedback:" + sender)
+        recent = await conn.fetchval(
+            "SELECT count(*) FROM catalog_feedback WHERE sender = $1 "
+            "AND created_at > now() - interval '168 hours'", sender)
+        if recent >= 2:
+            return "rate limited"
+        await conn.execute(
+            "INSERT INTO catalog_feedback(kind, source, sender, item_name, item_url, message) "
+            "VALUES ($1, $2, $3, $4, $5, $6)",
+            kind, source, sender, item["name"] if item else "",
+            item["url"] if item else "", message,
+        )
+    return ""
+
+
+async def receive_catalog_feedback(message, user, bot) -> bool:
+    original = message.reply_to_message
+    if message.chat.type != "private" or original is None or getattr(original.from_user, "id", None) != bot.id:
+        return False
+    lines = (original.text or "").splitlines()
+    if not lines or lines[0] not in ("Masukan · Lapor link rusak", "Masukan · Minta tutorial"):
+        return False
+    kind = "link" if lines[0].endswith("Lapor link rusak") else "tutorial"
+    item = CATALOG.items.get(lines[1].removeprefix("Kode: ")) if kind == "link" and len(lines) > 1 else None
+    if kind == "link" and item is None:
+        await message.reply_text("Item ini sudah berubah. Buka ulang katalog untuk melapor.")
+        return True
+    status = await get_unlock_status(user.id, username=user.username)
+    if not status["is_unlocked"]:
+        await message.reply_text("Buka akses katalog dulu dengan /start, lalu coba lagi.")
+        return True
+    error = await save_catalog_feedback(kind, "bot", f"tg:{user.id}", item["id"] if item else "", message.text or "")
+    if not error:
+        await message.reply_text("Terima kasih, masukanmu sudah masuk ke admin.")
+    elif error == "rate limited":
+        await message.reply_text("Kamu sudah mengirim 2 masukan dalam 7 hari terakhir. Laporan link dan permintaan tutorial dihitung bersama.")
+    else:
+        await message.reply_text("Isi masukan dengan 1–1.000 karakter dan coba kirim lagi.")
+    return True
+
+
 async def msg_search_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handler pesan teks biasa: proses pencarian jika awaiting_search aktif, selain itu diam.
 
     Hasil pencarian di-EDIT ke pesan prompt yang sama (1 bubble): pesan menu
     yang tadi diubah jadi prompt kata kunci, diubah lagi jadi hasil pencarian.
     """
-    if not context.user_data or not context.user_data.get("awaiting_search"):
-        return
-
     message = update.effective_message
     user = update.effective_user
     if not message or not user:
+        return
+    if getattr(message, "reply_to_message", None) is not None:
+        try:
+            if await receive_catalog_feedback(message, user, context.bot):
+                return
+        except Exception:
+            logger.exception("Gagal menyimpan masukan bot")
+            await message.reply_text("Masukan belum tersimpan. Balas prompt tadi untuk coba lagi.")
+            return
+    if not context.user_data or not context.user_data.get("awaiting_search"):
         return
 
     prompt_message_id = context.user_data.get("search_prompt_message_id")
@@ -3104,6 +3182,24 @@ async def cb_menu_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             reply_markup=prompt_kb,
             disable_web_page_preview=True,
         )
+        return
+
+    if query.data.startswith("v2:feedback:"):
+        if query.message.chat.type != "private":
+            return
+        if context.user_data is not None:
+            context.user_data.pop("awaiting_search", None)
+        if action == "feedback:tutorial":
+            prompt = "Masukan · Minta tutorial\n\nBalas pesan ini dengan topik dan hasil yang ingin kamu buat."
+        elif action.startswith("feedback:link:"):
+            token = action.split(":", 2)[2]
+            item = CATALOG.items.get(token)
+            if not item or not item.get("url"):
+                return
+            prompt = f"Masukan · Lapor link rusak\nKode: {token}\n{item['name']}\n\nBalas pesan ini dan ceritakan apa yang terjadi."
+        else:
+            return
+        await query.message.reply_text(prompt, reply_markup=ForceReply())
         return
 
     if query.data.startswith("v2:"):

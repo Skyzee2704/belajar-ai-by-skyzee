@@ -335,3 +335,7 @@ button.index-row {text-align:left;width:100%}
 }
 
 .ugc-field>label,.ugc-number {margin:0}
+
+.v-feedback {flex-basis:100%;max-width:520px;margin:0}
+.v-feedback label {display:block}
+.v-feedback textarea {display:block;width:100%;resize:vertical;margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit}

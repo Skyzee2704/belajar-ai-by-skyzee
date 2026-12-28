@@ -3,7 +3,6 @@ import hashlib
 import html
 import random
 import re
-from urllib.parse import urlencode
 
 from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keyboard
 
@@ -41,13 +40,6 @@ def theme_label(theme):
 def group_label(group):
     icon = {"image": "📷", "text": "📝", "video": "🎬"}.get(group.get("kind"), "🛍️")
     return icon + " " + group["title"]["id"]
-
-
-FEEDBACK_ISSUES = "https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues"
-
-
-def feedback_url(title, body):
-    return f"{FEEDBACK_ISSUES}/new?" + urlencode({"title": title, "body": body})
 
 
 PAGE = 6
@@ -202,14 +194,11 @@ class Catalog:
                 url = self.repo_url(item["id"])
             action = "Buka Marketplace" if item["type"] == "Marketplace" else "Buka Repository"
             rows.append([Button(action + " ↗", url=url)])
-            report = feedback_url(
-                f"[Link rusak] {label(item)}",
-                f"Item: {label(item)}\nTautan: {item['url']}\n\nApa yang terjadi?",
-            )
-            rows.append([Button("Lapor link rusak · GitHub ↗", url=report)])
         saved = token in state.get("saved", [])
         rows.append([button("♥ Hapus dari favorit" if saved else "♡ Simpan ke favorit",
                             f"{'remove' if saved else 'save'}:{token}:{origin}")])
+        if item.get("url") and item["type"] != "Tutorial":
+            rows.append([button("Lapor link rusak", f"feedback:link:{token}")])
         if origin == "random":
             rows.append([button("🎲 Acak lagi", "random")])
             rows.append([HOME])
@@ -377,11 +366,7 @@ class Catalog:
         if nav:
             rows.append(nav)
         if name == "tutorial":
-            request = feedback_url(
-                "[Permintaan Tutorial]",
-                "Topik yang ingin dipelajari:\n\nHasil yang ingin dibuat:",
-            )
-            rows.append([Button("Minta tutorial · GitHub ↗", url=request)])
+            rows.append([button("Minta tutorial", "feedback:tutorial")])
         if name == "results":
             rows.append([Button("🔎 Cari lagi", callback_data="menu:cari"), HOME])
         elif name in self.groups:

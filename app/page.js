@@ -1244,7 +1244,10 @@ export default function Page() {
       <Catalog lang={lang} changeLang={changeLang} mode={mode} identity={identity}
         accountKey={mode + '.' + accountKey} logout={logout} stars={repoStars}
         countdown={countdown} lifetime={lifetime} support={() => setSupportOpen(true)}
-        renderBody={body => renderBody(body,lang)} />
+        renderBody={body => renderBody(body,lang)}
+        sendFeedback={body => mode === 'telegram'
+          ? apiPost('/miniapp/feedback', {...body, init_data: initDataRef.current})
+          : webApiPost('/web/feedback', {...body, email})} />
       {supportModal}
     </>;
   }

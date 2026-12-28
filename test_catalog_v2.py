@@ -3,7 +3,6 @@ import html
 from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
-from urllib.parse import parse_qs, urlparse
 
 from catalog_bot import PAGE
 from preview import bot, screen
@@ -53,9 +52,8 @@ class BotCatalogTests(TestCase):
                 self.assertIn("Buka Repository", kb.inline_keyboard[0][0].text)
                 report = next(btn for row in kb.inline_keyboard for btn in row
                               if btn.text.startswith("Lapor link rusak"))
-                fields = parse_qs(urlparse(report.url).query)
-                self.assertTrue(fields["title"][0].startswith("[Link rusak] "))
-                self.assertIn(item["url"], fields["body"][0])
+                self.assertEqual(report.callback_data, "v2:feedback:link:" + item["token"])
+                self.assertIsNone(report.url)
                 self.assertNotIn("Baca README", text)
                 if item.get("author"):
                     author = html.escape(item["author"].lstrip("@"))
@@ -79,14 +77,9 @@ class BotCatalogTests(TestCase):
                 for row in kb.inline_keyboard:
                     for btn in row:
                         action = btn.callback_data
-                        if action is None:
+                        if btn.text == "Minta tutorial":
                             self.assertEqual(collection, "tutorial")
-                            self.assertTrue(btn.text.startswith("Minta tutorial"))
-                            destination = urlparse(btn.url)
-                            self.assertEqual(destination.netloc, "github.com")
-                            self.assertTrue(destination.path.endswith("/issues/new"))
-                            self.assertEqual(parse_qs(destination.query)["title"], ["[Permintaan Tutorial]"])
-                            continue
+                            self.assertEqual(action, "v2:feedback:tutorial")
                         self.assertLessEqual(len(action.encode()), 64)
                         if btn.text.startswith("Selanjutnya"):
                             route = action[3:]

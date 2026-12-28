@@ -17,9 +17,50 @@ import './catalog.css';
 
 const {resources, tutorials, all, newest} = indexCatalog(data);
 
-function feedbackUrl(title, body) {
-  const query = new URLSearchParams({ title, body });
-  return 'https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues/new?' + query;
+function FeedbackForm({kind, item, send, tr}) {
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState('');
+  const isReport = kind === 'link';
+  const label = isReport ? tr('Lapor link rusak', 'Report broken link') : tr('Minta tutorial', 'Request a tutorial');
+
+  async function submit(event) {
+    event.preventDefault();
+    if (sending || !message.trim()) return;
+    setSending(true);
+    setResult('');
+    try {
+      await send({kind, item_id: item?.id || '', message: message.trim()});
+      setMessage('');
+      setOpen(false);
+      setResult(tr('Masukan sudah dikirim ke admin.', 'Feedback sent to the admin.'));
+    } catch (error) {
+      setResult(error.message === 'rate limited'
+        ? tr('Kamu sudah mengirim 2 masukan dalam 7 hari terakhir. Laporan link dan permintaan tutorial dihitung bersama.', 'You have sent 2 submissions in the last 7 days. Link reports and tutorial requests share this limit.')
+        : error.message === 'access expired'
+          ? tr('Akses sudah habis. Buka kembali akses katalog.', 'Access has expired. Unlock the catalog again.')
+          : tr('Masukan belum tersimpan. Coba lagi.', 'Feedback could not be saved. Try again.'));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return <>
+    <button type="button" className="v-secondary" aria-expanded={open} disabled={sending}
+      onClick={() => { setOpen(!open); setResult(''); }}><MessageCircle/>{label}</button>
+    {open && <form className="v-feedback" onSubmit={submit}>
+      <label>{isReport ? tr('Apa yang terjadi saat link dibuka?', 'What happened when you opened the link?')
+        : tr('Topik apa yang ingin kamu pelajari?', 'What topic would you like to learn?')}
+        <textarea rows={3} maxLength={1000} required value={message}
+          onChange={event => setMessage(event.target.value)} disabled={sending}/>
+      </label>
+      <button type="submit" className="v-primary" disabled={sending || !message.trim()}>
+        {sending ? tr('Mengirim…', 'Sending…') : tr('Kirim ke admin', 'Send to admin')}
+      </button>
+    </form>}
+    {result && <p role="status" className="v-feedback">{result}</p>}
+  </>;
 }
 const sections = [
   ['home',House,'Beranda','Home'],['explore',Compass,'Jelajahi','Explore'],
@@ -46,7 +87,7 @@ function readList(key) {
   return [];
 }
 
-export default function Catalog({lang, changeLang, mode, identity, accountKey, logout, stars, countdown, lifetime, support, renderBody}) {
+export default function Catalog({lang, changeLang, mode, identity, accountKey, logout, stars, countdown, lifetime, support, renderBody, sendFeedback}) {
   const en = lang === 'en';
   const tr = (id,english)=> en ? english : id;
   const label = name=> labels.get(name)?.[lang] || name;
@@ -370,12 +411,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
         <p>{tr('Sebelum mulai jualan, cek lagi biaya dan aturannya di situs resminya.','Verify current terms on the platform website.')}</p></>}
       <div className="v-actions">{entry.url&&<a className="v-primary" href={link(entry)} target="_blank" rel="noopener noreferrer">{isShop(entry) ? tr('Buka','Open')+' '+new URL(entry.url).hostname.replace('www.','') : tr('Buka Repository','Open Repository')}<ArrowUpRight/></a>}
         <button className="v-secondary" onClick={()=>copy(location.origin+catalogPath(detailRoute(entry)),true)}>{copied?<Check/>:<Share2/>}{tr('Salin tautan','Copy link')}</button>
-        {entry.url&&<a className="v-secondary" href={feedbackUrl(
-          '[Link rusak] ' + title(entry, lang),
-          `Item: ${title(entry, lang)}\nTautan: ${entry.url}\n\n${tr('Apa yang terjadi?', 'What happened?')}`
-        )} target="_blank" rel="noopener noreferrer">
-          {tr('Lapor link rusak di GitHub','Report broken link on GitHub')}<ArrowUpRight/>
-        </a>}
+        {entry.url && <FeedbackForm key={entry.id} kind="link" item={entry} send={sendFeedback} tr={tr}/>}
       </div>
       {skills?.length>0&&<><h3>{tr('Skill di dalamnya','Included skills')}</h3><div className="v-tags">{skills.map(x=><span key={x}>{x}</span>)}</div></>}
       {entry.body&&<div className="tut-body" onClick={e=>{if(e.target.closest('button[data-copy]')) copy(e.target.closest('pre').querySelector('code').textContent);}}>{renderBody(entry.body[lang])}</div>}
@@ -431,12 +467,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       {tab==='popular'&&<p>{tr('Di sini kamu bisa lihat hingga 10 link yang paling sering dibuka dari web, Mini App, dan bot selama 7 hari terakhir.','Top 10 resources by source link clicks from the web, Mini App and bot over the last 7 days.')}</p>}
       {tab==='market'&&<p>{tr('Mau jualan di mana? Pilih salah satu untuk cek biaya dan cara menerima pembayaran.','Select a platform for fees and payouts. Verify the latest terms at the source.')}</p>}
       {tab==='tutorial'&&<div className="v-actions">
-        <a className="v-secondary" href={feedbackUrl('[Permintaan Tutorial]', tr(
-          'Topik yang ingin dipelajari:\n\nHasil yang ingin dibuat:',
-          'Topic you want to learn:\n\nWhat you want to make:'
-        ))} target="_blank" rel="noopener noreferrer">
-          {tr('Minta tutorial di GitHub','Request a tutorial on GitHub')}<ArrowUpRight/>
-        </a>
+        <FeedbackForm kind="tutorial" send={sendFeedback} tr={tr}/>
       </div>}
       {tab==='popular' && weeklyNotice ? weeklyNotice : renderList(collections[tab]||[])}
       {tab==='market'&&<section>{legend(tr('Tips sebelum jualan','Selling tips'))}<ul>{data.marketplace_tips[lang].map(tip=><li key={tip}>{tip}</li>)}</ul></section>}

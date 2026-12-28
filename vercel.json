@@ -79,6 +79,10 @@
       "source": "/admin"
     },
     {
+      "destination": "/api/index.py?admin_page=feedback",
+      "source": "/admin/feedback"
+    },
+    {
       "destination": "/api/index.py?admin_token=:token",
       "source": "/admin/:token"
     },

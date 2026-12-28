@@ -405,7 +405,7 @@ def _is_admin_request(headers: Any) -> bool:
 
 # Halaman admin bersih (Sky, 5 Des 2026): tanpa hash/token di URL,
 # dilindungi cookie sesi yang sama.
-_ADMIN_CLEAN_PAGES = ("login", "member", "broadcast", "stats")
+_ADMIN_CLEAN_PAGES = ("login", "member", "broadcast", "stats", "feedback")
 
 
 def _admin_clean_page(path: str, query: str) -> str | None:
@@ -1411,10 +1411,39 @@ def _admin_heading(active: str, title: str, lead: str) -> str:
         f'<h1 id="admin-page-title">{title}</h1><p class="lead" id="admin-page-lead">{lead}</p></div>'
         '<nav class="admin-nav" aria-label="Admin"><div class="admin-tabs">'
         + "".join(links)
-        + '<a href="https://github.com/Skyzee2704/belajar-ai-by-skyzee/issues" '
-        'target="_blank" rel="noopener noreferrer">Masukan ↗</a>'
-        '</div><a class="admin-refresh" href="" onclick="location.reload();return false">↻ Perbarui data</a></nav>'
+        + ('<a class="active" aria-current="page" href="/admin/feedback">Masukan</a>'
+           if active == "feedback" else '<a href="/admin/feedback">Masukan</a>')
+        + '</div><a class="admin-refresh" href="" onclick="location.reload();return false">↻ Perbarui data</a></nav>'
     )
+
+
+def _admin_feedback_list(entries, older: bool = False) -> str:
+    rows = []
+    kinds = {"link": "Link rusak", "tutorial": "Permintaan tutorial"}
+    sources = {"web": "Web", "miniapp": "Mini App", "bot": "Telegram"}
+    for entry in entries[:30]:
+        item = html.escape(entry["item_name"])
+        url = html.escape(entry["item_url"])
+        context = f'<strong>{item}</strong><br><small style="overflow-wrap:anywhere">{url}</small><br>' if item else ""
+        message = html.escape(entry["message"]).replace("\n", "<br>")
+        sender = html.escape(entry["sender"].removeprefix("tg:").removeprefix("web:"))
+        rows.append(
+            "<tr><td>" + _admin_time_wita(entry["created_at"]) + "</td>"
+            f'<td>{kinds[entry["kind"]]}</td><td>{sources[entry["source"]]}<br><small>{sender}</small></td>'
+            f'<td style="white-space:normal;min-width:14em;overflow-wrap:anywhere">{context}{message}</td></tr>'
+        )
+    if not rows:
+        rows.append('<tr><td colspan="4" class="empty-state">Belum ada masukan di halaman ini.</td></tr>')
+    links = []
+    if older:
+        links.append('<a href="/admin/feedback">Masukan terbaru</a>')
+    if len(entries) > 30:
+        links.append(f'<a href="/admin/feedback?before={entries[29]["id"]}">Masukan lebih lama</a>')
+    pager = '<div class="admin-pager">' + " ".join(links) + '</div>' if links else ""
+    return ('<section class="table-card"><div class="table-scroll"><table>'
+            '<caption>Daftar masukan</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Jenis</th>'
+            '<th scope="col">Pengirim</th><th scope="col">Masukan</th></tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>" + pager + "</section>")
 
 
 def _admin_page(title: str, content: str) -> str:
@@ -2942,6 +2971,38 @@ class handler(BaseHTTPRequestHandler):
         self._send_html(200, _admin_spa_html(users, stats, initial_tab=initial_tab, page=page),
                         {"Cache-Control": "private, no-store"})
 
+    def _handle_admin_feedback_get(self) -> None:
+        if not _is_admin_request(self.headers):
+            current_email = _verify_web_session_cookie(self.headers)
+            self._send_html(403 if current_email else 200,
+                            _admin_login_html(current_email=current_email),
+                            {"Cache-Control": "private, no-store"})
+            return
+        before = parse_qs(urlsplit(self.path).query).get("before", [""])[0]
+        cursor = int(before) if re.fullmatch(r"[1-9][0-9]{0,17}", before) else None
+
+        async def fetch_feedback():
+            await bot_module.init_db_pg()
+            pool = await bot_module.get_pool()
+            async with pool.acquire() as conn:
+                return await conn.fetch(
+                    "SELECT id, kind, source, sender, item_name, item_url, message, created_at "
+                    "FROM catalog_feedback WHERE ($1::bigint IS NULL OR id < $1) "
+                    "ORDER BY id DESC LIMIT 31", cursor,
+                )
+
+        try:
+            entries = _run(fetch_feedback())
+        except Exception:
+            bot_module.logger.exception("Gagal memuat masukan admin")
+            self._send_html(500, _admin_page("Masukan", "<p>Masukan belum bisa dimuat. Coba lagi.</p>"),
+                            {"Cache-Control": "private, no-store"})
+            return
+        content = (_admin_header("feedback")
+                   + _admin_heading("feedback", "Masukan", "Laporan link rusak dan permintaan tutorial dari pengguna.")
+                   + _admin_feedback_list(entries, cursor is not None) + "</main>")
+        self._send_html(200, _admin_page("Admin | Masukan", content), {"Cache-Control": "private, no-store"})
+
     def _handle_admin_login_get(self) -> None:
         """GET /admin atau /admin/login: langsung tampilkan SPA admin jika
         email admin valid, selain itu tampilkan halaman info login email."""
@@ -3172,6 +3233,15 @@ class handler(BaseHTTPRequestHandler):
             return None
         return data if isinstance(data, dict) else None
 
+    def _submit_catalog_feedback(self, data: dict[str, Any], source: str, sender: str) -> None:
+        kind, item, message = data.get("kind"), data.get("item_id", ""), data.get("message")
+        if not all(isinstance(value, str) for value in (kind, item, message)):
+            self._send_json(400, {"ok": False, "error": "invalid feedback"})
+            return
+        error = _run(bot_module.save_catalog_feedback(kind, source, sender, item, message))
+        status = 429 if error == "rate limited" else 400 if error else 201
+        self._send_json(status, {"ok": False, "error": error} if error else {"ok": True})
+
     def _handle_miniapp(self, action: str, raw: bytes) -> None:
         """POST /miniapp/session|quiz-open|quiz-answer {init_data, answer?}.
 
@@ -3188,6 +3258,13 @@ class handler(BaseHTTPRequestHandler):
             self._send_json(401, {"ok": False, "error": "invalid init_data"})
             return
         try:
+            if action == "feedback":
+                status = _run(bot_module.get_unlock_status(user["user_id"], username=user.get("username")))
+                if not status["is_unlocked"]:
+                    self._send_json(403, {"ok": False, "error": "access expired"})
+                    return
+                self._submit_catalog_feedback(data, "miniapp", f'tg:{user["user_id"]}')
+                return
             if action == "session":
                 payload = _run(_miniapp_session(user))
             elif action == "quiz-open":
@@ -3245,6 +3322,12 @@ class handler(BaseHTTPRequestHandler):
                 return
             mint_cookie = True
         try:
+            if action == "feedback":
+                if not _run(bot_module.get_web_unlock_status(email))["is_unlocked"]:
+                    self._send_json(403, {"ok": False, "error": "access expired"})
+                    return
+                self._submit_catalog_feedback(data, "web", f"web:{email}")
+                return
             if action == "session":
                 payload = _run(_web_session(email))
             elif action == "quiz-open":
@@ -3727,6 +3810,8 @@ class handler(BaseHTTPRequestHandler):
                 self._handle_admin_broadcast_get()
             elif clean_page == "stats":
                 self._handle_admin_stats_get()
+            elif clean_page == "feedback":
+                self._handle_admin_feedback_get()
             return
         if path in ("/", "/api/index.py", "/health", "/api/health"):
             self._send_json(200, {

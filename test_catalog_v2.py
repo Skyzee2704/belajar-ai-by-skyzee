@@ -137,7 +137,9 @@ class BotCatalogTests(TestCase):
                     self.assertIn(group["product"]["id"], prompt)
                     self.assertIn(theme["short" if seconds < 15 else "scene"]["id"], prompt)
                     self.assertIn(group["continuity"]["id"], prompt)
-                    self.assertEqual("Pengen juga? Cek di keranjang ya." in prompt, seconds >= 8)
+                    self.assertEqual("Pengen juga? Cek di keranjang ya." in prompt, seconds >= 8 and theme["slug"] != "asmr")
+                    if theme["slug"] == "asmr":
+                        self.assertIn(group["sound"]["id"], prompt)
                     self.assertNotIn("contoh produk", detail["text"])
                     self.assertNotIn("{demo}", detail["text"])
                     self.assertLessEqual(len(detail["text"].encode("utf-16-le")) // 2, 4096)
@@ -164,7 +166,7 @@ class BotCatalogTests(TestCase):
             text, kb = catalog.render(action[3:], {})
             self.assertIn(html.escape(item["name"]), text)
             self.assertIn("<pre>", text)
-            if "prompt" in item["theme"]:
+            if "ratios" not in item["group"]:
                 self.assertIn(f"v2:new:{page}", callbacks(kb))
                 self.assertIn(html.escape(item["theme"]["prompt"]["id"]), text)
                 continue
@@ -177,6 +179,8 @@ class BotCatalogTests(TestCase):
 
     def test_ready_prompts(self):
         for group in catalog.data["promptGroups"][1:]:
+            if "ratios" in group:
+                continue
             root = "ugc:" + group["slug"]
             _, menu = catalog.render(root, {})
             for theme in group["themes"]:
@@ -188,6 +192,37 @@ class BotCatalogTests(TestCase):
                 self.assertEqual(html.unescape(text.split("<pre>")[1].split("</pre>")[0]),
                                  group["intro"]["id"] + "\n\n" + theme["prompt"]["id"])
                 self.assertNotIn("9:16", text)
+
+    def test_new_prompt_search_and_film_settings(self):
+        for slug in ("film", "riset", "visual"):
+            group = next(g for g in catalog.data["promptGroups"] if g["slug"] == slug)
+            self.assertEqual(len(group["themes"]), 7 if slug == "film" else 9)
+            hits = catalog.search(group["title"]["id"])
+            for theme in group["themes"]:
+                state = {}
+                _, menu = catalog.render("results", state, theme["title"]["id"])
+                key = state["results"][0]
+                self.assertIn(key, hits)
+                self.assertEqual(catalog.latest_items[key]["theme"], theme)
+                route = f"found:{key}:1"
+                self.assertIn("v2:" + route, callbacks(menu))
+                text, kb = catalog.render(route, state)
+                self.assertIn("v2:results:1", callbacks(kb))
+                self.assertIn(html.escape(theme["prompt"]["id"]), text)
+                if slug != "film":
+                    continue
+                self.assertIn("9:16 · 120 detik", text)
+                self.assertNotIn("foto produk", text)
+                for path in (route, f"fresh:{key}:123456", "ugc:film:" + theme["slug"]):
+                    for seconds in (1, 47, 999999999):
+                        current = f"{path}:h:{seconds}"
+                        text, kb = catalog.render(current, state)
+                        intro = group["intro"]["id"].format(seconds=seconds, ratio="16:9")
+                        self.assertIn(html.escape(intro), text)
+                        self.assertIn("v2:" + current + ":k", callbacks(kb))
+                        _, keypad = catalog.render(current + ":k123456789", state)
+                        for action in callbacks(kb) + callbacks(keypad):
+                            self.assertLessEqual(len(action.encode()), 64)
 
     def test_prompt_duration_keypad(self):
         view = screen({"action":"v2:ugc:review-produk:unboxing:h:30"})

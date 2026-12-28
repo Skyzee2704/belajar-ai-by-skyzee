@@ -24,6 +24,7 @@ CATEGORY_ICONS = {
 THEME_ICONS = {
     "katalog": "📷", "dipakai": "🖐️", "iklan": "📣",
     "deskripsi": "📝", "live": "🎙️", "chat": "💬",
+    "kamera": "🎥", "poster": "✨", "suasana": "🌿",
     "try-on": "👕", "unboxing": "📦", "solusi": "💡", "rutinitas": "🌅",
     "tanya-jawab": "💬", "asmr": "🎧", "perbandingan": "⚖️", "beauty": "💄",
 }
@@ -38,7 +39,7 @@ def theme_label(theme):
 
 
 def group_label(group):
-    icon = {"image": "📷", "text": "📝"}.get(group.get("kind"), "🛍️")
+    icon = {"image": "📷", "text": "📝", "video": "🎬"}.get(group.get("kind"), "🛍️")
     return icon + " " + group["title"]["id"]
 
 
@@ -74,7 +75,7 @@ def label(item):
 
 
 def rank(item, query):
-    name = norm(label(item))
+    name = norm(item["theme"]["title"]["id"] if "theme" in item else label(item))
     words = [word for word in query.split()
              if word not in {"bikin", "buat", "membuat", "untuk", "cara", "mau", "cari", "jadi", "menjadi", "how", "to", "make", "a", "the"}]
     tags = [norm(tag) for tag in item.get("tags", [])]
@@ -103,8 +104,10 @@ def rank(item, query):
 
 def video_prompt(group, theme, frame, seconds):
     intro = group["intro"]["id"].format(seconds=seconds, ratio=frame["value"])
+    if "prompt" in theme:
+        return intro + "\n\n" + theme["prompt"]["id"]
     scene = theme["short"] if seconds < 15 else theme["scene"]
-    audio = group["sound"] if seconds < 8 else group["shortSpeech"] if seconds < 15 else group["speech"]
+    audio = group["sound"] if theme.get("soundOnly") or seconds < 8 else group["shortSpeech"] if seconds < 15 else group["speech"]
     sections = (group["character"], group["product"], scene, audio, group["continuity"])
     return "\n\n".join([intro, *(section["id"] for section in sections)])
 
@@ -140,14 +143,16 @@ class Catalog:
                 if token in self.latest_items:
                     raise ValueError("ID katalog duplikat")
                 self.latest_items[token] = dict(id=item_id, type="Prompt AI", token=token,
-                    name=theme_label(theme), added=theme.get("added", ""), group=group, theme=theme)
+                    name=theme_label(theme), title=theme["title"], summary=theme["summary"],
+                    aliases=list(group["title"].values()), tags=group.get("tags", []) + theme.get("tags", []),
+                    added=theme.get("added", ""), group=group, theme=theme)
         self.newest = sorted(self.latest_items, key=lambda key: self.latest_items[key].get("added", ""), reverse=True)
 
     def search(self, text):
         query = norm(text[:120])
         if not query:
             return []
-        hits = [(rank(item, query), key) for key, item in self.items.items()]
+        hits = [(rank(item, query), key) for key, item in self.latest_items.items()]
         return [key for score, key in sorted(hits, key=lambda h: -h[0]) if score]
 
     def categories(self):
@@ -218,7 +223,8 @@ class Catalog:
             return self.groups[name]["name"], [x["token"] for x in items if x.get("group_key") == name]
         if name in ("saved", "results"):
             titles = {"saved": "Favorit", "results": "Hasil pencarian"}
-            return titles[name], [k for k in state.get(name, []) if k in self.items]
+            index = self.latest_items if name == "results" else self.items
+            return titles[name], [k for k in state.get(name, []) if k in index]
         if name in ("tutorial", "market"):
             kind = "Tutorial" if name == "tutorial" else "Marketplace"
             return ("Market AI" if name == "market" else kind), [x["token"] for x in items if x["type"] == kind]
@@ -252,7 +258,7 @@ class Catalog:
         return self.prompt_detail(group, theme, options[1:], path, button("‹ Pilih tema", root))
 
     def prompt_detail(self, group, theme, options, path, back):
-        if "prompt" in theme:
+        if "ratios" not in group:
             prompt = group["intro"]["id"] + "\n\n" + theme["prompt"]["id"]
             text = (f'<b>{html.escape(theme_label(theme))}</b>\n\n{html.escape(group["hint"]["id"])}\n\n'
                     f'<pre>{html.escape(prompt)}</pre>')
@@ -284,9 +290,11 @@ class Catalog:
                     f"Durasi video · <b>{number or '–'} detik</b>", Keyboard(rows))
 
         frame = group["ratios"][ratio]
+        instructions = (group["hint"]["id"] if "hint" in group else
+                        "Salin prompt ini ke AI pembuat video, lalu lampirkan foto karakter dan foto produk.")
         prompt = video_prompt(group, theme, frame, seconds)
         text = (f'<b>{title}</b> · {frame["value"]} · {seconds} detik\n\n'
-                'Salin prompt ini ke AI pembuat video, lalu lampirkan foto karakter dan foto produk.\n\n'
+                f'{html.escape(instructions)}\n\n'
                 f'<pre>{html.escape(prompt)}</pre>')
         rows = [[button(("✓ " if i==ratio else "") + r["label"]["id"] + " " + r["value"],
                         f"{path}:{code}:{seconds}") for i,(code,r) in enumerate(zip(("v","h"),group["ratios"]))],
@@ -307,13 +315,14 @@ class Catalog:
             return self.prompts("prompts")
         if route == "prompts" or route.startswith("ugc:"):
             return self.prompts(route)
-        if route.startswith("fresh:") and route.count(":") >= 2:
-            _, token, page, *options = route.split(":")
+        if route.startswith(("fresh:", "found:")) and route.count(":") >= 2:
+            source, token, page, *options = route.split(":")
             item = self.latest_items.get(token)
             if not item or "theme" not in item or not re.fullmatch(r"[1-9][0-9]{0,5}", page):
                 return self.render("new", state)
+            back = button("‹ Hasil pencarian", f"results:{page}") if source == "found" else button("‹ Terbaru", f"new:{page}")
             return self.prompt_detail(item["group"], item["theme"], options,
-                                      f"fresh:{token}:{page}", button("‹ Terbaru", f"new:{page}"))
+                                      f"{source}:{token}:{page}", back)
         if route == "random":
             route = f"open:{random.choice(list(self.items))}:random"
         parts = route.split(":", 2)
@@ -351,7 +360,8 @@ class Catalog:
         for key in keys[(page-1)*PAGE:page*PAGE]:
             item = self.latest_items[key]
             if "theme" in item:
-                rows.append([button(label(item) + " · Prompt AI", f"fresh:{key}:{page}")])
+                source = "found" if name == "results" else "fresh"
+                rows.append([button(label(item) + " · Prompt AI", f"{source}:{key}:{page}")])
                 continue
             suffix = " · " + item["type"] if name in ("results", "saved", "new") else ""
             if name == "popular":

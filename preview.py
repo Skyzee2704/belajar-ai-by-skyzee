@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 def screen(payload):
     action = str(payload.get("action", "menu:main"))
     state = payload.get("state") or {}
-    state = {key: [i for i in state.get(key, []) if i in bot.CATALOG.items][:120]
+    state = {key: [i for i in state.get(key, []) if i in (bot.CATALOG.latest_items if key == "results" else bot.CATALOG.items)][:120]
              for key in ("saved", "results")}
     if action == "menu:main":
         text, kb = bot.build_main_menu_text(timedelta(hours=1)), bot.build_main_menu_keyboard()

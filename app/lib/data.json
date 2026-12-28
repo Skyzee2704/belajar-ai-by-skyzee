@@ -4293,8 +4293,8 @@
       "en": "Open in medium shot with one relevant everyday inconvenience. Focus on hands showing one action evident from the product design. Return to medium view to show it in use. Promise no guaranteed fix."
      },
      "short": {
-      "id": "Peragakan satu pemakaian produk yang terlihat jelas dalam satu gerakan.",
-      "en": "Demonstrate one use of the product in a single clear motion."
+      "id": "Mulai saat satu kendala terlihat. Peragakan satu gerakan memakai produk untuk menanganinya tanpa menjanjikan hasil.",
+      "en": "Open on a visible difficulty. Show one action using the product to address it without promising results."
      }
     },
     {
@@ -4322,8 +4322,8 @@
       "en": "Choose one fitting routine. Start mid-activity, follow her hand picking up and using the item in close-up, then resume the activity in a medium shot in place."
      },
      "short": {
-      "id": "Perlihatkan satu gerakan memakai produk dalam kegiatan sehari-hari yang relevan.",
-      "en": "Show one gesture of using the product during a relevant everyday activity."
+      "id": "Masukkan satu gerakan memakai produk di tengah aktivitas rutin yang sudah berlangsung. Ikuti tangan tanpa memotong adegan.",
+      "en": "Follow the hand in one continuous shot as the product is used once midway through an ongoing routine."
      }
     },
     {
@@ -4351,8 +4351,8 @@
       "en": "Look into camera holding the item. After reacting, ask one question about its appearance. Answer by bringing the relevant part close to the lens, then return to face level."
      },
      "short": {
-      "id": "Tunjuk satu detail produk yang terlihat jelas tanpa menutupinya.",
-      "en": "Point to one clearly visible detail without covering it."
+      "id": "Angkat alis seolah bertanya, lalu arahkan detail yang dimaksud ke lensa sebagai jawaban. Jika ada dialog, ganti reaksi pembuka dengan pertanyaan singkat tentang detail itu.",
+      "en": "Raise an eyebrow in question, then angle the detail toward the lens as the answer. If speaking, replace the opening reaction with a brief question about that detail."
      }
     },
     {
@@ -4377,13 +4377,14 @@
       "no voiceover"
      ],
      "scene": {
-      "id": "Mulai dengan wajah dan produk di dekat mikrofon di luar frame. Sisipkan close-up jari menyentuh dua bagian yang tampak jika tersedia. Beri ruang di sela kalimat untuk suara sentuhan asli yang lembut, tanpa foley buatan. Kembali ke wajah untuk penutup.",
-      "en": "Start with face and product near an off-camera mic. Cut close to fingers touching two visible areas if available. Leave gaps between lines for gentle real contact sounds, no synthetic foley. Return to her face for the closing line."
+      "id": "Mulai dengan produk di dekat mikrofon di luar frame. Sorot jari menyentuh permukaan yang terlihat, lalu ulangi pada bagian lain bila tersedia. Beri jeda agar tiap bunyi reda. Akhiri dengan tangan diam dan produk utuh dalam bingkai.",
+      "en": "Start with the product near an off-camera mic. Show fingers touching a visible surface in close-up, then repeat on a second area if available. Let each sound fade. End with still hands and the entire item in frame."
      },
      "short": {
       "id": "Sentuh produk perlahan satu kali, lalu biarkan bunyinya reda.",
       "en": "Touch the item gently once and let the sound fade."
-     }
+     },
+     "soundOnly": true
     },
     {
      "slug": "perbandingan",
@@ -4450,8 +4451,8 @@
     }
    ],
    "intro": {
-    "id": "Buat video UGC Affiliate Shopee tepat {seconds} detik, rasio {ratio}. Rekaman iPhone handheld realistis, gerak tangan halus, cahaya alami siang hari, tanpa filter kecantikan.",
-    "en": "Create a aspect ratio {ratio} Shopee affiliate UGC video lasting exactly {seconds} seconds. Realistic handheld iPhone footage, subtle movement, natural daylight, no beauty filter."
+    "id": "Buat video UGC Affiliate Shopee tepat {seconds} detik, rasio {ratio}. Rekaman iPhone handheld realistis, gerak tangan halus, cahaya alami siang hari, tanpa filter kecantikan. Jika waktu sempit, utamakan satu gerakan utama dan pangkas detail tambahan.",
+    "en": "Create a aspect ratio {ratio} Shopee affiliate UGC video lasting exactly {seconds} seconds. Realistic handheld iPhone footage, subtle movement, natural daylight, no beauty filter. If time is tight, prioritize the main gesture and drop secondary details."
    },
    "continuity": {
     "id": "Jaga wajah, pakaian, produk, lokasi dan cahaya tetap konsisten tanpa morphing. Jangan mengarang fitur, harga, promo, testimoni atau hasil. Tanpa teks overlay, subtitle, watermark, logo tambahan, efek berlebihan atau musik yang menutupi suara.",
@@ -4544,8 +4545,8 @@
     "en": "Paste into an image generator and attach the product photo."
    },
    "intro": {
-    "id": "Gunakan foto produk terlampir sebagai acuan utama. Pertahankan warna, bentuk, proporsi, logo, dan tulisan yang terlihat persis seperti aslinya. Jangan mengarang detail yang tersembunyi atau sulit dibaca. Jangan tambahkan teks, harga, promo, atau klaim.",
-    "en": "Use the attached product photo as the primary reference. Match the visible colors, shape, proportions, logo and lettering exactly. Never guess hidden or illegible details. Add no text, prices, promotions or claims."
+    "id": "Gunakan foto produk terlampir sebagai acuan utama. Pertahankan warna, bentuk, proporsi, logo, dan tulisan yang terlihat persis seperti aslinya. Jangan mengarang detail yang tersembunyi atau sulit dibaca. Jangan tambahkan teks, harga, promo, atau klaim. Jika foto tidak tersedia atau produk tidak terlihat, minta foto yang jelas sebelum membuat gambar.",
+    "en": "Use the attached product photo as the primary reference. Match the visible colors, shape, proportions, logo and lettering exactly. Never guess hidden or illegible details. Add no text, prices, promotions or claims. If the photo is missing or the product is obscured, request a clear photo before generating the image."
    },
    "themes": [
     {
@@ -4671,8 +4672,725 @@
       "script live"
      ],
      "prompt": {
-      "id": "Tulis skrip Shopee Live sekitar 30 detik untuk satu host. Mulai dengan pertanyaan singkat, beri arahan dalam kurung siku untuk mendekatkan satu detail produk ke kamera, lalu tulis ucapan host tentang detail itu. Tutup dengan ajakan bertanya di chat dan melihat produk di keranjang.",
-      "en": "Write a roughly 30-second Shopee Live script for one host. Open with a short question. Include a bracketed direction to bring one product detail close to the camera, followed by a spoken line about it. Invite viewers to ask questions in chat and check the basket."
+      "id": "Tulis skrip Shopee Live sekitar 30 detik untuk satu host. Mulai dengan pertanyaan singkat, beri arahan dalam kurung siku untuk mendekatkan satu detail produk ke kamera, lalu tulis ucapan host tentang detail itu. Tutup dengan ajakan bertanya di chat dan melihat produk di keranjang. Batasi ucapan hingga 60 kata dan sisakan jeda untuk demonstrasi.",
+      "en": "Write a roughly 30-second Shopee Live script for one host. Open with a short question. Include a bracketed direction to bring one product detail close to the camera, followed by a spoken line about it. Invite viewers to ask questions in chat and check the basket. Limit speech to 60 words and allow a pause for the demonstration."
+     }
+    }
+   ]
+  },
+  {
+   "slug": "foto-video",
+   "kind": "video",
+   "title": {
+    "id": "Foto Jadi Video",
+    "en": "Image to Video"
+   },
+   "tags": [
+    "image to video",
+    "animasi foto",
+    "foto jadi video",
+    "video pendek"
+   ],
+   "summary": {
+    "id": "Gerakkan kamera, animasikan desain, atau hidupkan suasana dari satu gambar.",
+    "en": "Move the camera, animate a design, or bring a scene to life from one image."
+   },
+   "hint": {
+    "id": "Salin prompt ke AI pembuat video dan lampirkan satu gambar sebagai frame awal.",
+    "en": "Paste into a video generator and attach one image as the first frame."
+   },
+   "intro": {
+    "id": "Buat satu klip berdurasi 8 detik dari gambar terlampir. Gunakan gambar itu sebagai frame pertama dan ikuti rasio aslinya. Pertahankan identitas subjek, bentuk, warna, komposisi, dan detail yang terlihat. Jangan tambahkan objek, tulisan, logo, audio, atau efek transisi. Akhiri gerakan dengan halus agar klip mudah disambung ke edit berikutnya.",
+    "en": "Create one 8-second clip from the attached image. Use it as the first frame and keep its aspect ratio. Preserve subject identity, shapes, colors, composition and visible details. Do not add objects, text, logos, audio or transition effects. Ease the motion to a natural finish for a clean edit."
+   },
+   "themes": [
+    {
+     "slug": "kamera",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Gerak Kamera Sinematik",
+      "en": "Cinematic Camera Move"
+     },
+     "summary": {
+      "id": "Bikin satu gerakan kamera mendekat dengan kedalaman yang terasa.",
+      "en": "Create a single camera push-in with subtle depth."
+     },
+     "tags": [
+      "camera movement",
+      "dolly in",
+      "push in",
+      "gerak kamera"
+     ],
+     "prompt": {
+      "id": "0–1 detik: tahan komposisi foto. 1–7 detik: kamera maju perlahan dalam satu lintasan lurus, dengan pergeseran relatif yang lembut antara latar depan dan belakang bila kedalaman terlihat. Jaga subjek utama tetap utuh dan fokus. Batasi gerakan pada area yang sudah terlihat dan hindari orbit yang membuka sisi baru. Jika gambar datar, gunakan pembesaran ringan tanpa memisahkan lapisan. 7–8 detik: perlambat sampai kamera diam.",
+      "en": "0–1 seconds: hold the reference composition. 1–7 seconds: push the camera forward along one straight path, using subtle foreground-to-background parallax where the image supports depth. Keep the entire main subject in view and in focus. Stay within the visible scene and avoid orbiting into unseen sides. If the image is flat, use a gentle zoom without separating layers. 7–8 seconds: ease to a stop."
+     }
+    },
+    {
+     "slug": "poster",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Poster Bergerak",
+      "en": "Animated Poster"
+     },
+     "summary": {
+      "id": "Animasikan aksen poster sambil menjaga judul dan logo tetap terbaca.",
+      "en": "Animate poster accents while keeping the title and logo legible."
+     },
+     "tags": [
+      "motion poster",
+      "animasi poster",
+      "motion graphics"
+     ],
+     "prompt": {
+      "id": "Gunakan poster terlampir. Kunci kamera, posisi teks, ukuran huruf, dan logo. 0–1 detik: tampilkan desain utuh. 1–6 detik: beri satu gerakan halus pada aksen grafis yang sudah ada, misalnya pergeseran pendek pada bentuk latar yang terpisah dari teks. Jika aksen menyatu dengan tulisan, gunakan perubahan cahaya lembut di area kosong. Jangan tutupi informasi atau ubah ejaan. 6–8 detik: hentikan animasi dan tahan desain agar bisa dibaca.",
+      "en": "Use the attached poster. Lock the camera, text placement, letter sizes and logos. 0–1 seconds: show the complete design. 1–6 seconds: add one subtle motion to an existing graphic accent, such as a short drift on a background shape separate from the text. If the accents are inseparable from the lettering, gently shift the light in an empty area. Keep all information visible and preserve spelling. 6–8 seconds: stop the animation and hold the design for reading."
+     }
+    },
+    {
+     "slug": "suasana",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Suasana Hidup",
+      "en": "Living Scene"
+     },
+     "summary": {
+      "id": "Hidupkan satu unsur lingkungan dari foto dengan kamera diam.",
+      "en": "Bring one environmental detail to life with a locked camera."
+     },
+     "tags": [
+      "ambient motion",
+      "living photo",
+      "cinemagraph",
+      "b roll suasana"
+     ],
+     "prompt": {
+      "id": "Kunci kamera dan subjek utama. Pilih satu unsur lingkungan yang jelas terlihat dan wajar bergerak, seperti dedaunan, air, tirai, atau bayangan. 0–1 detik: tahan gambar awal. 1–7 detik: mulai gerakan tipis yang mengikuti sifat unsur tersebut, misalnya riak kecil bila ada air. Jaga bagian lain, arah cahaya, dan perspektif tetap konsisten. Jika tidak ada unsur yang bisa bergerak, gunakan perubahan cahaya yang sangat halus dan merata. 7–8 detik: redakan perubahan hingga adegan tenang.",
+      "en": "Lock the camera and main subject. Pick one clearly visible environmental detail that can naturally move, such as foliage, water, a curtain or a shadow. 0–1 seconds: hold the first frame. 1–7 seconds: ease into subtle motion that fits the element, such as small ripples if water is present. Keep the rest of the scene, lighting direction and perspective consistent. If nothing can move naturally, use a very gentle, even light shift. 7–8 seconds: let the motion settle."
+     }
+    }
+   ]
+  },
+  {
+   "slug": "film",
+   "kind": "video",
+   "title": {
+    "id": "Film Pendek AI",
+    "en": "AI Short Films"
+   },
+   "tags": [
+    "film pendek",
+    "short film",
+    "skenario"
+   ],
+   "summary": {
+    "id": "Dari ide hingga prompt per shot, dengan durasi dan rasio pilihanmu.",
+    "en": "From an idea to shot prompts with your chosen runtime and aspect ratio."
+   },
+   "hint": {
+    "id": "Atur durasi total dan rasio, lalu ganti bagian dalam kurung siku dengan bahan ceritamu.",
+    "en": "Set the total runtime and aspect ratio, then replace the bracketed text with your story material."
+   },
+   "intro": {
+    "id": "Rancang film pendek berdurasi total tepat {seconds} detik dalam rasio {ratio}. Atur posisi dan ruang gerak sesuai bingkai. Beri waktu mulai dan akhir tiap beat atau shot secara berurutan dari nol tanpa celah atau tumpang tindih. Periksa totalnya. Utamakan durasi di atas rincian adegan berikut. Jika rangkaian tidak muat, pilih satu aksi dalam satu shot tanpa dialog dan sebutkan bagian yang dipangkas. Pertahankan ciri wajah dan kostum tiap tokoh. Teruskan perubahan seperti lengan tergulung hanya sejak aksi pemicunya. Cocokkan arah pandang, cahaya dan posisi benda saat berpindah shot.",
+    "en": "Plan a short film totaling exactly {seconds} seconds in {ratio}. Frame positions and movement for this ratio. Give consecutive start and end times for each beat or shot from zero without gaps or overlaps. Verify the total. Runtime takes priority over the scene requirements below. If the sequence cannot fit, show one action in one shot without dialogue and list omissions. Keep each character’s facial features and wardrobe consistent. Carry changes such as rolled sleeves forward only from the action that caused them. Match eyelines, lighting and prop positions across cuts."
+   },
+   "duration": 120,
+   "presets": [
+    30,
+    60,
+    120,
+    180
+   ],
+   "ratios": [
+    {
+     "value": "9:16",
+     "label": {
+      "id": "Vertikal",
+      "en": "Vertical"
+     }
+    },
+    {
+     "value": "16:9",
+     "label": {
+      "id": "Horizontal",
+      "en": "Horizontal"
+     }
+    }
+   ],
+   "themes": [
+    {
+     "slug": "ide",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Ide Jadi Naskah",
+      "en": "Idea to Script"
+     },
+     "summary": {
+      "id": "Bangun konflik dari satu keinginan tokoh.",
+      "en": "Build a conflict around one character’s desire."
+     },
+     "tags": [
+      "script",
+      "menulis naskah"
+     ],
+     "prompt": {
+      "id": "Dari [ide, tokoh dan suasana], tulis logline lalu naskah siap syuting. Buka dengan tindakan yang menunjukkan keinginan tokoh, hadirkan hambatan dan akhiri dengan pilihan yang mengubah keadaan. Per beat, beri lokasi, waktu, aksi yang tampak, nama pembicara dan dialog yang muat diucapkan. Sisakan waktu untuk reaksi. Ganti penjelasan batin dengan gerak konkret.",
+      "en": "Turn [idea, character and mood] into a logline and shooting script. Open with an action that reveals a desire, introduce an obstacle and end on a choice that changes the situation. For each beat give setting, time of day, observable action, speaker and lines that fit aloud. Allow time for reactions. Translate internal thoughts into physical gestures."
+     }
+    },
+    {
+     "slug": "papan",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Naskah Jadi Storyboard",
+      "en": "Script to Storyboard"
+     },
+     "summary": {
+      "id": "Rancang panel, sudut kamera dan titik potong.",
+      "en": "Plan panels, angles and cut points."
+     },
+     "tags": [
+      "shot list",
+      "panel",
+      "konsistensi karakter dan kostum",
+      "character and wardrobe continuity"
+     ],
+     "prompt": {
+      "id": "Ubah [naskah] menjadi tabel storyboard bernomor. Untuk setiap panel tulis ukuran shot, tinggi kamera, sketsa komposisi dengan kata-kata, gerak pemain dan kamera, bunyi atau dialog asli, serta alasan memotong. Tandai sumbu aksi dan cocokkan pose keluar dengan pose masuk panel berikutnya. Pertahankan urutan sebab akibat dan daftarkan bagian yang dipadatkan. Catat kondisi kostum saat masuk dan keluar panel. Tandai detail referensi yang tidak terlihat untuk dikonfirmasi.",
+      "en": "Convert [script] into a numbered storyboard table. For each panel specify shot size, camera height, composition in words, actor and camera movement, sound or original dialogue and motivation for the cut. Mark the axis of action and match each exit pose to the next entry. Preserve causality and list any condensed material. Note wardrobe at panel entry and exit. Flag unseen reference details for confirmation."
+     }
+    },
+    {
+     "slug": "klip",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Storyboard Jadi Prompt Video",
+      "en": "Storyboard to Video Prompts"
+     },
+     "summary": {
+      "id": "Siapkan blok prompt mandiri untuk setiap klip.",
+      "en": "Write a self-contained generation prompt for each clip."
+     },
+     "tags": [
+      "text to video",
+      "prompt per shot"
+     ],
+     "prompt": {
+      "id": "Dari [storyboard dan batas durasi klip jika diketahui], buat daftar shot lalu satu blok prompt siap salin per klip. Pakai ulang frasa tetap untuk ciri tokoh dan lokasi di setiap blok, lalu tambahkan kondisi kostum saat itu. Cantumkan rasio, durasi klip, frame awal, satu aksi utama, lintasan kamera, audio dan frame akhir. Gunakan frame akhir sebagai acuan sambungan. Bila batas alat belum diketahui, tandai titik pemisahan yang aman. Bila durasi di bawah minimum alat, beri durasi rekam dan titik potong ke durasi akhir.",
+      "en": "Using [storyboard and clip limit if known], produce a shot list followed by one copyable prompt per clip. Reuse a fixed description of each character and setting in every block, then specify current wardrobe state. Include ratio, clip length, opening frame, one main action, camera path, audio and closing frame. Use the closing frame as the next continuity reference. If tool limits are unknown, mark safe split points. If below the tool minimum, give the generation length and trim point for the final cut."
+     }
+    },
+    {
+     "slug": "twist",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Misteri Plot Twist",
+      "en": "Mystery with a Plot Twist"
+     },
+     "summary": {
+      "id": "Tanam petunjuk yang berubah makna di akhir.",
+      "en": "Plant a clue whose meaning changes at the end."
+     },
+     "tags": [
+      "misteri",
+      "kejutan"
+     ],
+     "prompt": {
+      "id": "Dari [kejadian janggal dan benda petunjuk], tulis sinopsis rahasia untuk sutradara lalu urutan shot untuk penonton. Per shot jelaskan apa yang terlihat, dugaan penonton, bunyi dan informasi yang ditahan. Tampilkan petunjuk sejak awal, arahkan ke tafsir yang masuk akal lalu ungkap makna kedua lewat perubahan fokus atau sudut. Uji akhir dengan menunjukkan bukti awal yang mendukungnya tanpa tokoh atau fakta mendadak.",
+      "en": "From [odd event and clue object], write a private synopsis for the director and a viewer-facing shot sequence. For each shot specify visible facts, likely inference, sound and withheld information. Show the clue early, encourage a plausible reading and reveal its second meaning through focus or angle. Check the ending against earlier evidence without introducing last-minute characters or facts."
+     }
+    },
+    {
+     "slug": "hening",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Cerita Tanpa Dialog",
+      "en": "Story Without Dialogue"
+     },
+     "summary": {
+      "id": "Sampaikan perubahan emosi lewat gerak dan suara ruang.",
+      "en": "Show an emotional shift with gestures and ambient sound."
+     },
+     "tags": [
+      "film bisu",
+      "silent film"
+     ],
+     "prompt": {
+      "id": "Buat naskah visual dari [tokoh, benda dan emosi awal ke akhir]. Tanpa percakapan, narator, teks layar atau tulisan penjelas. Susun shot yang memperlihatkan tujuan, keraguan dan keputusan lewat tangan, tatapan dan jarak terhadap benda. Pasangkan tiap aksi dengan suara lingkungan atau hening yang disengaja. Akhiri dengan gambar yang mengubah arti pose awal. Jelaskan cara membaca keputusan itu saat audio dimatikan.",
+      "en": "Write a visual script from [character, object and emotional shift]. Use no speech, narration, captions or explanatory writing. Show intent, hesitation and decision through hands, gaze and distance to the object. Pair each shot with ambient sound or deliberate silence. End on an image that reframes the opening pose. Explain how viewers can read the decision with sound off."
+     }
+    },
+    {
+     "slug": "duet",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Dialog Dua Karakter",
+      "en": "Two-Character Dialogue"
+     },
+     "summary": {
+      "id": "Bangun ketegangan lewat dialog, jeda dan jarak dua tokoh di satu ruang.",
+      "en": "Build tension through dialogue, pauses and distance in one room."
+     },
+     "tags": [
+      "percakapan",
+      "subtext",
+      "two hander",
+      "drama ruang",
+      "blocking",
+      "drama satu lokasi",
+      "one-location drama"
+     ],
+     "prompt": {
+      "id": "Tulis adegan antara [A dan tujuannya] dan [B dan rahasianya] di [satu ruang dan benda kunci]. Petakan pintu, cahaya dan posisi awal keduanya. Beri A dan B pola bicara berbeda. Saat A meminta sesuatu, tunjukkan B mengelak lewat gerak. Buat tabel waktu termasuk jeda, pembicara, kalimat, subteks, posisi dan reaksi lawan bicara. Batasi satu pembicara per beat. Jaga arah pandang pada sudut balik. Tunjukkan peralihan kendali lewat perubahan jarak atau perpindahan benda.",
+      "en": "Write a scene between [A and their goal] and [B and their secret] in [one room with a key object]. Map the door, light and starting positions. Give each a distinct speech rhythm. As A makes a request, show B evading it through movement. Tabulate timing including pauses, speaker, line, subtext, positions and listener reaction. Allow one speaker per beat. Maintain eyelines on reverse angles. Show power shifting through a change in distance or possession of the object."
+     }
+    },
+    {
+     "slug": "revisi",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Bedah dan Revisi Adegan",
+      "en": "Scene Diagnosis and Rewrite"
+     },
+     "summary": {
+      "id": "Perbaiki ritme adegan sambil menjaga fakta cerita.",
+      "en": "Repair scene pacing while preserving story facts."
+     },
+     "tags": [
+      "rewrite",
+      "penyuntingan naskah"
+     ],
+     "prompt": {
+      "id": "Baca [draf adegan], [kondisi sebelum dan sesudahnya] serta [detail wajib]. Rumuskan apa yang berubah bagi tokoh. Kutip bagian yang menghambat perubahan itu dan jelaskan dampaknya pada penonton. Pilih hingga tiga perbaikan dalam tabel potongan asli, pengganti dan alasan. Tulis ulang adegan lengkap per beat dengan waktu, aksi dan dialog. Pertahankan sudut pandang dan batas pengetahuan tokoh. Periksa apakah benda, informasi dan posisi akhir masih cocok dengan adegan berikutnya. Laporkan konflik batasan tanpa diam-diam mengubah fakta.",
+      "en": "Read [scene draft], [states before and after] and [required details]. Define what changes for the character. Quote passages that stall that change and explain their effect on the viewer. List up to three edits in an original, replacement and rationale table. Rewrite the entire scene in timed beats with action and dialogue. Preserve viewpoint and what each character knows. Check props, information and final positions against the next scene. Report conflicting constraints without silently changing story facts."
+     }
+    }
+   ]
+  },
+  {
+   "slug": "riset",
+   "kind": "text",
+   "title": {
+    "id": "Riset & Analisis Dokumen",
+    "en": "Research & Document Analysis"
+   },
+   "tags": [
+    "riset dokumen",
+    "analisis dokumen",
+    "document research"
+   ],
+   "summary": {
+    "id": "Bandingkan sumber, periksa klaim dan susun rekomendasi berbasis bukti.",
+    "en": "Compare sources, check claims and build evidence-based recommendations."
+   },
+   "hint": {
+    "id": "Lampirkan dokumen dan isi bagian dalam kurung siku. Samarkan informasi sensitif.",
+    "en": "Attach your documents and fill in the brackets. Redact sensitive information."
+   },
+   "intro": {
+    "id": "Gunakan hanya sumber yang saya berikan. Jika berkas belum tersedia atau tidak terbaca, sebutkan bagian yang dibutuhkan dan minta salinannya sebelum menganalisis. Bedakan informasi yang tidak ditemukan dalam bahan yang diperiksa dari klaim yang terbantahkan. Untuk setiap temuan, cantumkan nama sumber dan halaman. Jika halaman tidak bernomor, gunakan judul bagian, tabel atau paragraf yang bisa ditemukan. Pisahkan fakta, tafsir dan hal yang belum diketahui. Jangan mengarang kutipan, angka, halaman atau referensi. Jika tanggal atau versi tidak tercantum, tandai sebagai tidak diketahui.",
+    "en": "Use only the supplied sources. If material is missing or unreadable, identify what you need and request a copy before analysis. Distinguish missing evidence in the reviewed material from refutation. Cite the source name and page for every finding. Where pages are unnumbered, use a traceable section, table or paragraph. Separate facts, interpretations and unknowns. Never invent quotes, numbers, pages or references. Mark unstated dates or versions as unknown."
+   },
+   "themes": [
+    {
+     "slug": "pdf",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Bandingkan Dua PDF",
+      "en": "Compare Two PDFs"
+     },
+     "summary": {
+      "id": "Lihat perbedaan isi dan dampak perubahan antarversi.",
+      "en": "Identify differences and their impact across versions."
+     },
+     "tags": [
+      "bandingkan pdf",
+      "compare pdf",
+      "versi"
+     ],
+     "prompt": {
+      "id": "Bandingkan [PDF A] dan [PDF B] untuk [tujuan]. Catat versi dan tanggal yang tercantum di tiap berkas. Pasangkan bagian berdasarkan makna meski nomor bab berubah. Buat tabel topik, isi A, isi B, rujukan masing-masing, jenis perubahan dan dampaknya. Bedakan revisi substansi dari perubahan tata letak. Tandai bagian tanpa pasangan dan tutup dengan tiga perubahan terpenting jika tersedia.",
+      "en": "Compare [PDF A] and [PDF B] for [purpose]. Record dates and versions stated in each file. Align sections by meaning even if numbering changed. Tabulate topic, A, B, both citations, change type and impact. Distinguish substantive revisions from layout edits. Flag unmatched passages and close with up to three consequential changes."
+     }
+    },
+    {
+     "slug": "kontra",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Deteksi Kontradiksi",
+      "en": "Detect Contradictions"
+     },
+     "summary": {
+      "id": "Pisahkan pertentangan nyata dari beda definisi atau periode.",
+      "en": "Separate real conflicts from differences in definition or period."
+     },
+     "tags": [
+      "kontradiksi",
+      "inkonsistensi",
+      "conflicting claims"
+     ],
+     "prompt": {
+      "id": "Periksa [dokumen] untuk klaim yang bertentangan tentang [isu]. Pasangkan kutipan pendek beserta lokasinya. Samakan periode, populasi, satuan dan definisi sebelum menilai. Klasifikasikan sebagai bertentangan, beda konteks atau belum pasti. Jelaskan alasan dan bukti tambahan yang bisa menyelesaikan tiap kasus. Bila tidak ada konflik yang terbukti, sebutkan cakupan pemeriksaan.",
+      "en": "Check [documents] for conflicting claims about [issue]. Pair short excerpts and their locations. Align period, population, units and definitions before judging. Classify each pair as contradictory, context-dependent or unresolved. Explain the verdict and what evidence could settle it. If no conflict is established, describe the coverage of your check."
+     }
+    },
+    {
+     "slug": "bukti",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Dari Bukti ke Rekomendasi",
+      "en": "Evidence to Recommendations"
+     },
+     "summary": {
+      "id": "Hubungkan setiap tindakan dengan temuan dan batas bukti.",
+      "en": "Connect each action to findings and evidence limits."
+     },
+     "tags": [
+      "rekomendasi",
+      "prioritas",
+      "evidence"
+     ],
+     "prompt": {
+      "id": "Dari [dokumen bukti] untuk [keputusan dan kendala], susun matriks temuan, kekuatan bukti, alternatif tindakan, manfaat, risiko dan indikator keberhasilan. Tautkan setiap usulan ke bukti pendukung dan, jika ada, bukti yang melemahkannya. Urutkan menurut dampak dan kelayakan dengan alasan. Nyatakan asumsi yang dapat membalik urutan. Bila bukti lemah, usulkan uji kecil dan kriteria berhenti sebelum mengambil keputusan.",
+      "en": "Using [evidence documents] for [decision and constraints], build a matrix of findings, evidence strength, alternatives, benefits, risks and success indicators. Link each proposal to supporting and, where available, opposing evidence. Rank by impact and feasibility with reasons. State assumptions that could reverse the ranking. For weak evidence, propose a small trial and stopping criteria before deciding."
+     }
+    },
+    {
+     "slug": "peta",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Peta Literatur",
+      "en": "Literature Map"
+     },
+     "summary": {
+      "id": "Petakan metode, temuan dan celah penelitian.",
+      "en": "Map methods, findings and research gaps."
+     },
+     "tags": [
+      "literature review",
+      "jurnal",
+      "tinjauan pustaka"
+     ],
+     "prompt": {
+      "id": "Jawab [pertanyaan riset] dari kumpulan artikel terlampir. Buat tabel studi, desain, sampel, variabel, hasil dan keterbatasan. Kelompokkan studi berdasarkan pendekatan dan tandai penggunaan dataset yang sama agar tidak dihitung ganda. Ringkas titik temu serta hasil yang sulit dibandingkan. Rumuskan satu pertanyaan lanjutan dari celah dalam kumpulan ini dan usulkan metode pengujiannya.",
+      "en": "Address [research question] using the attached papers. Tabulate study, design, sample, variables, outcomes and limitations. Group by approach and flag shared datasets to avoid double counting. Summarize convergence and findings that resist comparison. Derive one follow-up question from a gap in this collection and suggest how to test it."
+     }
+    },
+    {
+     "slug": "angka",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Audit Angka Laporan",
+      "en": "Report Number Audit"
+     },
+     "summary": {
+      "id": "Periksa total, persentase dan konsistensi tabel.",
+      "en": "Check totals, percentages and table consistency."
+     },
+     "tags": [
+      "cek angka",
+      "persentase",
+      "audit data"
+     ],
+     "prompt": {
+      "id": "Audit [laporan dan periode]. Ekstrak nilai dari tabel dan narasi beserta satuan dan penyebut. Hitung ulang total, proporsi dan perubahan yang dapat diperiksa. Tampilkan rumus, angka sumber, hasil hitung, selisih dan kemungkinan pembulatan per baris. Bedakan persen dari poin persentase. Jika penyebut hilang atau nol, tandai perhitungan yang tidak sah. Urutkan temuan menurut pengaruh pada kesimpulan.",
+      "en": "Audit [report and period]. Extract values from tables and prose with units and denominators. Recompute verifiable totals, shares and changes. Show formulas, reported values, results, discrepancies and possible rounding by row. Distinguish percent from percentage points. Flag invalid calculations for missing or zero denominators. Rank issues by their effect on the conclusion."
+     }
+    },
+    {
+     "slug": "klaim",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Cek Klaim terhadap Sumber",
+      "en": "Check Claims Against Sources"
+     },
+     "summary": {
+      "id": "Telusuri dukungan bagi tiap pernyataan dalam draf.",
+      "en": "Trace support for each statement in a draft."
+     },
+     "tags": [
+      "cek fakta",
+      "fact check",
+      "verifikasi"
+     ],
+     "prompt": {
+      "id": "Pecah [draf] menjadi klaim tunggal lalu uji terhadap [dokumen acuan]. Buat tabel kalimat asli, klaim, potongan bukti, status dan usulan revisi. Gunakan status didukung, sebagian, terbantahkan atau tidak ditemukan. Periksa khusus lompatan dari korelasi ke sebab akibat. Pertahankan tingkat kepastian sumber saat menulis ulang. Jika bukti tidak ditemukan, catat bagian yang diperiksa dan kosongkan kolom kutipan. Daftarkan klaim yang perlu sumber tambahan.",
+      "en": "Split [draft] into atomic claims and check them against [reference documents]. Tabulate original sentence, claim, evidence excerpt, status and revision. Use supported, partial, refuted or absent. Check for leaps from correlation to causation. Preserve the source’s degree of certainty in rewrites. For absent evidence, record the sections checked and leave the excerpt blank. List claims requiring additional evidence."
+     }
+    },
+    {
+     "slug": "waktu",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Kronologi Peristiwa",
+      "en": "Event Timeline"
+     },
+     "summary": {
+      "id": "Pisahkan waktu kejadian dari tanggal pelaporan.",
+      "en": "Distinguish event dates from reporting dates."
+     },
+     "tags": [
+      "linimasa",
+      "chronology"
+     ],
+     "prompt": {
+      "id": "Susun kronologi [peristiwa dan rentang waktu] dari [arsip, laporan atau notulen]. Catat tanggal kejadian, tanggal dokumen, pelaku, tindakan dan rujukan dalam tabel. Gabungkan laporan tentang kejadian yang sama sambil mempertahankan semua rujukan. Tampilkan tanggal yang bertentangan berdampingan. Pertahankan tingkat ketelitian sumber dan pisahkan kejadian tanpa tanggal. Akhiri dengan celah waktu yang perlu ditelusuri dan dokumen yang dapat membantu. Jangan menyimpulkan sebab dari urutan waktu saja.",
+      "en": "Reconstruct [event and time window] from [archives, reports or minutes]. Tabulate event date, document date, actor, action and citation. Merge accounts of the same event while retaining every citation. Show conflicting dates side by side. Preserve source precision and list undated events separately. Close with gaps in the timeline and records that could resolve them. Never infer causality from sequence alone."
+     }
+    },
+    {
+     "slug": "memo",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Ringkasan Eksekutif Berbasis Bukti",
+      "en": "Evidence-Based Executive Summary"
+     },
+     "summary": {
+      "id": "Padatkan laporan tanpa menghilangkan batas temuan.",
+      "en": "Condense a report while retaining its limitations."
+     },
+     "tags": [
+      "briefing",
+      "ikhtisar"
+     ],
+     "prompt": {
+      "id": "Ringkas [laporan] untuk [pembaca dan pertanyaan utama] dalam maksimal 250 kata. Buka dengan jawaban satu kalimat, lalu pilih hingga tiga temuan yang paling menentukan. Pasangkan setiap temuan dengan bukti terkuat dan batas penerapannya. Pertahankan periode, populasi, satuan dan pembanding pada angka penting. Sertakan bukti yang melemahkan jawaban awal jika ada. Tutup dengan satu pertanyaan yang belum terjawab. Cocokkan kembali setiap kalimat dengan sumber dan lunakkan kesimpulan yang melampaui bukti.",
+      "en": "Summarize [report] for [reader and central question] in at most 250 words. Open with a one-sentence answer, then select up to three findings that matter most. Pair each with its strongest evidence and scope limits. Retain the period, population, units and baseline for key figures. Include any evidence challenging the opening answer if present. Close with one unresolved question. Check each sentence against the source and qualify conclusions that exceed the evidence."
+     }
+    },
+    {
+     "slug": "metode",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Audit Metode Studi",
+      "en": "Study Methods Audit"
+     },
+     "summary": {
+      "id": "Nilai seberapa jauh desain studi mendukung kesimpulan.",
+      "en": "Check how far the study design supports its conclusions."
+     },
+     "tags": [
+      "metodologi",
+      "bias",
+      "methodology"
+     ],
+     "prompt": {
+      "id": "Telaah [artikel dan lampiran metode] untuk menilai [kesimpulan yang diuji]. Identifikasi pertanyaan, desain, cara memilih sampel dan pengukuran hasil. Buat tabel aspek metode, bukti dalam teks, potensi bias, dampak pada kesimpulan dan informasi yang dibutuhkan. Periksa data hilang, faktor perancu dan kesesuaian analisis dengan desain bila relevan. Bedakan prosedur yang tidak dilaporkan dari yang terbukti tidak dilakukan. Tulis ulang kesimpulan sesuai kekuatan desain dan jelaskan kepada siapa hasil bisa berlaku.",
+      "en": "Review [paper and methods appendix] to assess [conclusion under review]. Identify the question, design, sampling process and outcome measures. Tabulate method, textual evidence, potential bias, effect on the conclusion and information needed. Where relevant, check missing data, confounders and whether the analysis fits the design. Distinguish unreported procedures from confirmed omissions. Restate the conclusion at the level the design supports and specify whom the findings may apply to."
+     }
+    }
+   ]
+  },
+  {
+   "slug": "visual",
+   "kind": "text",
+   "title": {
+    "id": "Presentasi & Infografik",
+    "en": "Presentations & Infographics"
+   },
+   "tags": [
+    "presentasi",
+    "infografik",
+    "slides",
+    "presentation",
+    "infographic"
+   ],
+   "summary": {
+    "id": "Susun slide keputusan, bahan ajar dan visual data.",
+    "en": "Plan decision slides, teaching materials and data visuals."
+   },
+   "hint": {
+    "id": "Ganti bagian dalam kurung siku dan sertakan bahan sumber yang ingin divisualkan.",
+    "en": "Replace the bracketed fields and attach your source material."
+   },
+   "intro": {
+    "id": "Gunakan bahan yang dilampirkan sebagai dasar. Minta bahan yang belum tersedia. Pertahankan angka, satuan, periode dan konteks. Beri rujukan singkat di dekat setiap klaim faktual dan tandai data yang kurang tanpa mengarangnya. Berikan teks siap tempel dan petunjuk tata letak dengan hierarki yang jelas, kontras tinggi, label langsung dan deskripsi alternatif untuk setiap visual. Jangan mengandalkan warna saja. Untuk grafik, periksa nilai kosong, penyebut, periode dan skala. Mulai batang dari nol.",
+    "en": "Work from the attached material. Request any missing inputs. Preserve figures, units, periods and context. Place a short source credit near each factual claim and flag gaps without inventing data. Deliver paste-ready copy and layout directions with clear hierarchy, high contrast, direct labels and alt text for each visual. Never rely on color alone. For charts, check missing values, denominators, periods and scales. Start bars at zero."
+   },
+   "themes": [
+    {
+     "slug": "pimpinan",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Slide Eksekutif",
+      "en": "Executive Slides"
+     },
+     "summary": {
+      "id": "Sampaikan keputusan yang dibutuhkan dalam lima slide.",
+      "en": "Frame a decision for leadership in five slides."
+     },
+     "tags": [
+      "executive deck",
+      "slide direksi"
+     ],
+     "prompt": {
+      "id": "Susun lima slide untuk [pimpinan] yang harus memutuskan [pilihan]. Urutkan dari keputusan yang diminta, situasi dan skala masalah, opsi beserta konsekuensi, rekomendasi dan risiko, hingga langkah berikutnya. Per slide tulis judul berupa kesimpulan, maksimal tiga butir, satu visual dan catatan pembicara singkat. Akhiri dengan pertanyaan keputusan yang bisa langsung dijawab.",
+      "en": "Create five slides for [leaders] deciding [choice]. Cover the decision requested, situation and scale, options and trade-offs, recommendation and risks, then next steps. For each slide write a takeaway headline, up to three bullets, one visual and brief speaker notes. End with a decision question the audience can answer immediately."
+     }
+    },
+    {
+     "slug": "data",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Data Jadi Infografik",
+      "en": "Data to Infographic"
+     },
+     "summary": {
+      "id": "Pilih grafik yang sesuai dan beri konteks pada angka.",
+      "en": "Choose an appropriate chart and contextualize the numbers."
+     },
+     "tags": [
+      "visualisasi data",
+      "grafik",
+      "chart"
+     ],
+     "prompt": {
+      "id": "Ubah [tabel dan pertanyaan utama] menjadi rancangan infografik satu halaman. Pilih grafik berdasarkan hubungan yang diuji dan jelaskan alasannya. Susun judul temuan, angka kunci, grafik utama, anotasi pengecualian dan catatan metode. Tentukan sumbu, skala, satuan serta urutan kategori. Tampilkan tabel kecil untuk memeriksa nilai grafik.",
+      "en": "Turn [table and main question] into a one-page infographic plan. Choose a chart based on the relationship being examined and explain why. Arrange a finding headline, key figure, main chart, exception annotation and method note. Specify axes, scales, units and category order. Supply a small table to verify plotted values."
+     }
+    },
+    {
+     "slug": "konsep",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Visual Topik Kompleks",
+      "en": "Visualize a Complex Topic"
+     },
+     "summary": {
+      "id": "Jelaskan cara kerja konsep rumit untuk pemula.",
+      "en": "Explain how a difficult concept works for beginners."
+     },
+     "tags": [
+      "diagram konsep",
+      "topik rumit",
+      "explainer"
+     ],
+     "prompt": {
+      "id": "Jelaskan [konsep] kepada [pemula dengan pengetahuan awal tertentu] lewat diagram satu layar. Buka dengan pertanyaan sehari-hari dan analogi singkat. Pecah mekanisme menjadi tiga sampai lima komponen, beri label sederhana dan tulis makna setiap panah. Bedakan urutan waktu dari hubungan sebab akibat. Sertakan satu contoh yang mengikuti alur, batas analogi dan pertanyaan untuk menguji pemahaman.",
+      "en": "Explain [concept] to [beginners and prior knowledge] in a single-screen diagram. Start with an everyday question and a brief analogy. Break the mechanism into three to five parts with plain labels and specify what each arrow means. Distinguish sequence from causation. Include a worked example, the analogy’s limits and a comprehension question."
+     }
+    },
+    {
+     "slug": "kelas",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Slide Kelas Interaktif",
+      "en": "Interactive Lesson Slides"
+     },
+     "summary": {
+      "id": "Rancang sesi belajar dengan latihan dan umpan balik.",
+      "en": "Design a lesson with practice and feedback."
+     },
+     "tags": [
+      "bahan ajar",
+      "kelas",
+      "lesson plan"
+     ],
+     "prompt": {
+      "id": "Susun presentasi [materi, tingkat kelas, menit tersedia]. Tetapkan satu kemampuan yang dapat diamati. Bagi waktu antara pemantik, demonstrasi langkah demi langkah, latihan berpasangan dan evaluasi mandiri. Tulis isi layar, ilustrasi, instruksi guru dan menit tiap slide. Periksa total waktu. Sertakan jawaban, satu kesalahan umum dan umpan balik khusus di catatan guru saja.",
+      "en": "Plan slides for [topic, grade level, available minutes]. Define one observable skill. Allocate time to a hook, worked demonstration, paired practice and individual assessment. Write screen copy, illustration, teacher directions and minutes per slide. Check total time. Keep answers, one common mistake and targeted feedback in teacher notes only."
+     }
+    },
+    {
+     "slug": "sop",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Infografik Alur SOP",
+      "en": "SOP Flowchart"
+     },
+     "summary": {
+      "id": "Ubah prosedur menjadi panduan untuk staf baru.",
+      "en": "Turn a procedure into a guide for new staff."
+     },
+     "tags": [
+      "flowchart",
+      "prosedur",
+      "diagram alir"
+     ],
+     "prompt": {
+      "id": "Ubah [SOP] menjadi bagan alir untuk staf baru. Tulis pemicu, prasyarat dan kondisi selesai. Beri ID tiap simpul, pelaksana, kata kerja tindakan dan tujuan panah. Gunakan pertanyaan ya atau tidak pada percabangan. Tandai jalur pengecualian dan eskalasi hanya jika tercantum. Uji satu kasus normal dan, bila terdokumentasi, satu kendala dengan menelusuri ID. Laporkan jalur buntu atau aturan yang belum jelas.",
+      "en": "Convert [SOP] into a flowchart for new staff. State trigger, prerequisites and completion condition. Give each node an ID, actor, action verb and arrow destination. Use yes/no decisions. Mark exceptions and escalation only where documented. Walk through one normal case and, if documented, one obstacle using node IDs. Report dead ends or ambiguous rules."
+     }
+    },
+    {
+     "slug": "sidang",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Presentasi Sidang Riset",
+      "en": "Research Defense Slides"
+     },
+     "summary": {
+      "id": "Siapkan paparan metode, hasil dan batas kesimpulan.",
+      "en": "Present methods, results and limits of inference."
+     },
+     "tags": [
+      "sidang skripsi",
+      "thesis defense"
+     ],
+     "prompt": {
+      "id": "Siapkan enam slide untuk [naskah penelitian dan bidang penguji]. Mulai dari masalah, celah riset, metode, hasil utama, interpretasi dan keterbatasan, lalu kontribusi. Untuk tiap slide tulis satu pesan, visual pendukung dan transisi lisan. Jika ada grafik, jelaskan cara membacanya dan batas kepastian hasil. Tambahkan tiga pertanyaan kritis penguji dan jawaban singkat yang menunjuk ke bagian penelitian terkait.",
+      "en": "Prepare six slides for [study manuscript and panel expertise]. Cover problem, research gap, methods, main results, interpretation and limitations, then contribution. Give each slide one message, supporting visual and spoken transition. If a chart is available, explain how to read it and the limits of certainty. Add three challenging panel questions with short answers tied to the relevant study sections."
+     }
+    },
+    {
+     "slug": "grafik",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Cerita Data dalam Tiga Grafik",
+      "en": "A Data Story in Three Charts"
+     },
+     "summary": {
+      "id": "Hubungkan tiga grafik untuk menjawab satu pertanyaan.",
+      "en": "Connect three charts to answer one question."
+     },
+     "tags": [
+      "data storytelling",
+      "visualisasi data"
+     ],
+     "prompt": {
+      "id": "Dari [tabel data dan definisi kolom], jawab [pertanyaan audiens] lewat tiga slide yang saling terhubung. Mulai dari gambaran umum, telusuri perbedaan antarkelompok, lalu uji pola dengan pembanding lain. Untuk tiap slide tulis judul temuan, jenis grafik beserta alasannya, kolom dan perhitungan, sumbu, satuan, anotasi dan kalimat transisi. Gunakan warna tetap untuk kategori yang sama. Jika data tak mendukung salah satu grafik, sebutkan kolom yang kurang dan hentikan bagian itu.",
+      "en": "Use [table and column definitions] to answer [audience question] in three connected slides. Start with the overview, explore group differences, then test the pattern against another baseline. For each slide give a takeaway title, chart choice and rationale, fields and calculations, axes, units, annotation and spoken transition. Keep category colors consistent. If a chart lacks support, identify the missing fields and leave that section unplotted."
+     }
+    },
+    {
+     "slug": "proyek",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Presentasi Proposal Proyek",
+      "en": "Project Proposal Presentation"
+     },
+     "summary": {
+      "id": "Jelaskan cakupan, jadwal dan ukuran keberhasilan proyek.",
+      "en": "Explain project scope, timing and success measures."
+     },
+     "tags": [
+      "rencana proyek",
+      "project plan"
+     ],
+     "prompt": {
+      "id": "Ubah [kerangka proyek, sumber daya dan tenggat] menjadi enam slide untuk [tim penilai]. Bahas kebutuhan, hasil yang dituju, batas lingkup, tahapan kerja, kebutuhan sumber daya dan evaluasi. Per slide berikan judul, satu visual berlabel dan catatan pembicara. Pada linimasa tunjukkan ketergantungan tugas dan penanggung jawab yang sudah tercantum. Hubungkan tiap hasil dengan indikator dan cara mengukurnya. Periksa apakah jadwal sesuai kapasitas. Tandai asumsi, target usulan dan biaya yang belum diketahui. Tutup dengan pertanyaan tentang kelayakan rencana.",
+      "en": "Turn [project outline, resources and deadline] into six slides for [review team]. Cover need, intended outcomes, scope boundaries, milestones, resources and evaluation. Provide a title, one labeled visual and speaker notes per slide. Show task dependencies and documented owners on the timeline. Link each outcome to an indicator and measurement method. Check the schedule against capacity. Flag assumptions, proposed targets and unknown costs. Close with a question about feasibility."
+     }
+    },
+    {
+     "slug": "adapt",
+     "added": "2026-12-28",
+     "title": {
+      "id": "Ringkas Slide untuk Audiens Baru",
+      "en": "Condense a Deck for a New Audience"
+     },
+     "summary": {
+      "id": "Pilih slide yang perlu dipertahankan, digabung atau dipangkas.",
+      "en": "Choose which slides to keep, merge or cut."
+     },
+     "tags": [
+      "adaptasi presentasi",
+      "deck editing"
+     ],
+     "prompt": {
+      "id": "Sesuaikan [slide asli beserta catatan] dari [audiens lama] untuk [audiens baru, tujuan dan durasi]. Petakan nomor slide asal ke tindakan pertahankan, gabung, pindah ke lampiran atau hapus beserta alasannya. Susun versi ringkas dengan judul baru, satu pesan, visual yang dipakai ulang, narasi dan waktu per slide. Jelaskan istilah teknis saat pertama muncul. Pertahankan sumber, angka dan batas kesimpulan pada slide terkait. Pastikan setiap klaim bisa dilacak ke versi asli dan jumlah waktu termasuk transisi muat dalam durasi.",
+      "en": "Adapt [original deck and notes] from [original audience] for [new audience, goal and time limit]. Map each original slide number to keep, merge, move to appendix or remove and explain why. Draft the shorter deck with a revised title, one message, reused visual, narration and timing per slide. Define jargon on first use. Keep sources, figures and caveats on the relevant slides. Verify that every claim traces to the original and total time including transitions fits the limit."
      }
     }
    ]

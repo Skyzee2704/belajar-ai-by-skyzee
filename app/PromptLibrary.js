@@ -7,7 +7,12 @@ import {
 } from 'lucide-react';
 import { buildPrompt } from './lib/prompts.mjs';
 
+const groupIcons = { image: Camera, text: FileText, video: Clapperboard };
+
 const visuals = {
+  kamera: [Camera, '#80baff'],
+  poster: [Sparkles, '#d7a5ff'],
+  suasana: [Sunrise, '#ffca67'],
   unboxing: [PackageOpen, '#ff9950'],
   solusi: [Wrench, '#68d6b8'],
   rutinitas: [Sunrise, '#ffca67'],
@@ -50,23 +55,24 @@ export default function PromptLibrary({groups, category, themeId, lang, go, back
   if (!group) return <div className="ugc">
     <h1>{tr('Prompt AI','AI Prompts')}</h1>
     <p>{tr('Pilih kategori untuk melihat tema prompt yang tersedia.', 'Choose a category to browse its prompts.')}</p>
-    <div className="ugc-categories">{groups.map(g=>
-      <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
-        <span className="v-icon">{g.kind==='image' ? <Camera/> : g.kind==='text' ? <FileText/> : <ShoppingBag/>}</span>
+    <div className="ugc-categories">{groups.map(g=>{
+      const Icon = groupIcons[g.kind] || ShoppingBag;
+      return <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
+        <span className="v-icon"><Icon/></span>
         <strong>{g.title[lang]}</strong>
         <span className="ugc-count">{g.themes.length} {tr('tema','themes')}</span>
         <span className="ugc-summary">{g.summary[lang]}</span>
         <ArrowRight/>
-      </button>
-    )}</div>
+      </button>;
+    })}</div>
   </div>;
   return <PromptGroup key={group.slug} {...{group, themeId, lang, go, back, notify, tr, origin}}/>;
 }
 
 function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   const theme = group.themes.find(t => t.slug === themeId);
-  const video = !group.kind;
-  const GroupIcon = video ? Clapperboard : group.kind === "image" ? Camera : FileText;
+  const video = Boolean(group.ratios);
+  const GroupIcon = groupIcons[group.kind] || Clapperboard;
   const [duration, setDuration] = useState(String(group.duration ?? ''));
   const [ratio, setRatio] = useState(group.ratios?.[0].value);
   const [copied, setCopied] = useState('');

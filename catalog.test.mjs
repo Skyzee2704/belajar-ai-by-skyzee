@@ -145,7 +145,7 @@ test('Nomor halaman di luar jangkauan dan daftar pendek',()=>{
   assert.deepEqual(catalogPage([],1).entries,[]);
 });
 
-test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()=>{
+test('Delapan tema Shopee siap salin dengan audio sesuai tema di kedua bahasa',()=>{
   const group = data.promptGroups.find(g=>g.slug==='review-produk');
   assert.deepEqual(group.themes.map(t=>t.slug), [
     'try-on','unboxing','solusi','rutinitas','tanya-jawab','asmr','perbandingan','beauty',
@@ -160,9 +160,17 @@ test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()
       assert.match(result,/9:16.*iPhone handheld|9:16.*handheld iPhone/);
       assert.match(result,/wolfcut.*wing eyeliner.*(kupu-kupu|butterfly).*hijab/i);
       assert.match(result,/100%.*(ukuran relatif|relative size).*(tekstur|texture).*logo/);
-      assert.match(result,/Indonesi.*Jir\.\.\..*Jujurly.*Aku kira bakal biasa aja, ternyata/);
-      assert.equal(result.split('Pengen juga? Cek di keranjang ya.').length,2);
-      assert.match(result,/(Dilarang membuka|Never open).*Bestie.*Hai guys.*Halo teman-teman/);
+      if (theme.slug==='asmr') {
+        for (const seconds of [1,7,8,14,15,30,120]) {
+          const clip = buildPrompt(group,theme,lang,'16:9',seconds);
+          assert.ok(clip.includes(group.sound[lang]));
+          assert.doesNotMatch(clip,/keranjang ya|sela kalimat|closing line|lip-sync/i);
+        }
+      } else {
+        assert.match(result,/Indonesi.*Jir\.\.\..*Jujurly.*Aku kira bakal biasa aja, ternyata/);
+        assert.equal(result.split('Pengen juga? Cek di keranjang ya.').length,2);
+        assert.match(result,/(Dilarang membuka|Never open).*Bestie.*Hai guys.*Halo teman-teman/);
+      }
       assert.match(result,/morphing.*subtitle.*watermark/);
       assert.doesNotMatch(result,/16:9|[{}\[\]]|undefined|\bNaN\b/i);
       if (theme.slug==='try-on') assert.match(result,/frame pertama.*full body.*menunjuk ke bawah|first frame.*full-body.*pointing down/i);
@@ -172,14 +180,60 @@ test('Delapan tema Shopee siap salin dengan dialog Indonesia di kedua bahasa',()
   }
 });
 
-test('Foto Produk dan Naskah Jualan siap disalin dalam dua bahasa',()=>{
-  for (const kind of ['image','text']) {
+test('Foto Produk, Naskah Jualan, dan Foto Jadi Video siap disalin dalam dua bahasa',()=>{
+  for (const kind of ['image','text','video']) {
     const group = data.promptGroups.find(g=>g.kind===kind);
-    assert.equal(group.themes.length,kind==='image' ? 3 : 2);
+    assert.equal(group.themes.length,kind==='text' ? 2 : 3);
     for (const theme of group.themes) for (const lang of ['id','en']) {
       assert.equal(buildPrompt(group,theme,lang),group.intro[lang]+'\n\n'+theme.prompt[lang]);
       const hit = search(all,theme.title[lang],lang)[0];
       assert.deepEqual(hit.promptRoute,{tab:'prompts',cat:group.slug,theme:theme.slug});
+    }
+  }
+});
+
+test('25 tema baru dapat dicari dalam dua bahasa dan disalin sesuai pengaturan',()=>{
+  for (const slug of ['film','riset','visual']) {
+    const group = data.promptGroups.find(g=>g.slug===slug);
+    assert.equal(group.themes.length,slug==='film' ? 7 : 9);
+    for (const lang of ['id','en']) {
+      const hits = search(all,group.title[lang],lang);
+      assert.equal(hits.filter(x=>x.promptRoute?.cat===slug).length,group.themes.length);
+      for (const theme of group.themes) {
+        const hit = search(all,theme.title[lang],lang)[0];
+        assert.deepEqual(hit.promptRoute,{tab:'prompts',cat:slug,theme:theme.slug});
+        const result = buildPrompt(group,theme,lang);
+        assert.ok(result.includes(theme.prompt[lang]));
+        if (slug!=='film') {
+          assert.equal(result,group.intro[lang]+'\n\n'+theme.prompt[lang]);
+          continue;
+        }
+        assert.match(result,/120 .*9:16/);
+        for (const seconds of [1,47, ...group.presets]) {
+          const custom = buildPrompt(group,theme,lang,'16:9',seconds);
+          assert.equal(custom,group.intro[lang].replace('{seconds}',seconds).replace('{ratio}','16:9')+'\n\n'+theme.prompt[lang]);
+        }
+        for (const invalid of [0,-1,1.5,NaN]) assert.equal(buildPrompt(group,theme,lang,'9:16',invalid),'');
+        assert.equal(buildPrompt(group,theme,lang,'1:1',30),'');
+      }
+    }
+  }
+});
+
+test('Pencarian topik gabungan mengarah ke tema film yang dipertahankan',()=>{
+  for (const [id,en,theme] of [
+    ['Drama Satu Lokasi','One-Location Drama','duet'],
+    ['Konsistensi Karakter dan Kostum','Character and Wardrobe Continuity','papan']
+  ]) {
+    for (const [lang,query] of Object.entries({id,en})) {
+      assert.deepEqual(search(all,query,lang)[0]?.promptRoute,{tab:'prompts',cat:'film',theme});
+    }
+  }
+  for (const group of data.promptGroups.filter(g=>['film','riset','visual'].includes(g.slug))) {
+    for (const theme of group.themes) for (const lang of ['id','en']) {
+      const result = buildPrompt(group,theme,lang);
+      assert.match(result,/\[[^\[\]]+\]/);
+      assert.doesNotMatch(result.replace(/\[[^\[\]]+\]/g,''),/[{}\[\]]/);
     }
   }
 });

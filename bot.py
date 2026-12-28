@@ -2058,7 +2058,7 @@ def build_main_menu_keyboard() -> InlineKeyboardMarkup:
         [button("💬 Prompt AI", "prompts"), button("♥ Favorit", "saved")],
         [button("✨ Terbaru", "new"), button("🔥 Terpopuler 7 Hari", "popular")],
         [button("🎲 Acak", "random"), InlineKeyboardButton("⏱ Status akses", callback_data="menu:status")],
-        [build_mini_app_button()],
+        [button("💬 Masukan", "feedback"), build_mini_app_button()],
     ])
 
 

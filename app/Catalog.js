@@ -437,7 +437,9 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
         <div className="v-greeting"><span>✳</span>{tr('Halo','Hello')}, {displayName}!</div>
         <h1>{tr('Mau cari apa','What do you need')} <em>{tr('hari ini?','today?')}</em></h1>
         {searchBox()}
-        <div className="v-quick">{shortcuts.map(([key,Glyph])=><button key={key} onClick={()=>go({tab:key})}><Glyph/>{key==='new'?tr('Terbaru','New'):names[key]}</button>)}</div>
+        <div className="v-quick">
+          {shortcuts.map(([key,Glyph])=><button key={key} onClick={()=>go({tab:key})}><Glyph/>{key==='new'?tr('Terbaru','New'):names[key]}</button>)}
+        </div>
       </div>
       <section>{legend(tr('Cari lewat kategori','Explore categories'),{tab:'explore'})}<div className="v-cats">{Object.keys(categories).slice(0,6).map(categoryButton)}</div></section>
       <div className="v-columns">{['new','popular'].map(key=><section key={key}>{legend(names[key],collections[key].length ? {tab:key} : null)}{key==='popular' && weeklyNotice}
@@ -455,6 +457,8 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       <nav aria-label={tr('Menu utama','Main menu')}>{sections.map(([key,Glyph,idName,enName])=>
         <button key={key} aria-current={(tab===key||(['new','popular'].includes(tab)&&key==='explore'))?'page':undefined} onClick={()=>openMenu(key)}><Glyph/>{en?enName:idName}</button>)}</nav>
       <div className="v-tools">
+        <button type="button" className="v-feedback-link" aria-current={tab==='feedback'?'page':undefined}
+          onClick={()=>go({tab:'feedback'})}><MessageCircle aria-hidden="true"/>{tr('Masukan','Feedback')}</button>
         <button className="v-lang" onClick={()=>changeLang(en?'id':'en')}><Globe/>{lang.toUpperCase()}</button>
         <button aria-label={tr('Favorit','Favorites')} aria-current={tab==='saved'?'page':undefined} onClick={()=>go({tab:'saved'})}><Heart/></button>
         <button className="v-avatar" aria-label={tr('Akun saya','My account')} aria-current={tab==='profile'?'page':undefined} onClick={()=>go({tab:'profile'})}>{displayName[0]}</button>
@@ -463,6 +467,15 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     <main className="v-inner">{item?details(item):home?start():tab==='explore'?browse():tab==='profile'?profile():tab==='prompts'?
       <PromptLibrary groups={data.promptGroups} lang={lang} category={cat} themeId={route.theme}
         go={go} back={back} notify={setMessage} origin={history.state?.promptOrigin}/>:<>
+      {tab==='feedback' ? <>
+        {backButton}<h1>{tr('Masukan','Feedback')}</h1>
+        <p>{tr('Untuk melaporkan link rusak, buka detail repo atau marketplace dan pilih Lapor link rusak. Untuk mengusulkan topik, pilih Minta tutorial di bawah.', 'To report a broken link, open its repository or marketplace details and select Report broken link. To suggest a topic, select Request a tutorial below.')}</p>
+        <div className="v-actions">
+          <button className="v-secondary" onClick={()=>go({tab:'explore'})}><Compass/>{tr('Cari repo atau tool','Find a repository or tool')}</button>
+          <button className="v-secondary" onClick={()=>go({tab:'market'})}><Store/>{tr('Buka marketplace','Browse marketplaces')}</button>
+          <FeedbackForm kind="tutorial" send={sendFeedback} tr={tr}/>
+        </div>
+      </> : <>
       {names[tab]&&backButton}<h1>{names[tab]||current?.[en?3:2]}</h1>
       {tab==='popular'&&<p>{tr('Di sini kamu bisa lihat hingga 10 link yang paling sering dibuka dari web, Mini App, dan bot selama 7 hari terakhir.','Top 10 resources by source link clicks from the web, Mini App and bot over the last 7 days.')}</p>}
       {tab==='market'&&<p>{tr('Mau jualan di mana? Pilih salah satu untuk cek biaya dan cara menerima pembayaran.','Select a platform for fees and payouts. Verify the latest terms at the source.')}</p>}
@@ -471,6 +484,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       </div>}
       {tab==='popular' && weeklyNotice ? weeklyNotice : renderList(collections[tab]||[])}
       {tab==='market'&&<section>{legend(tr('Tips sebelum jualan','Selling tips'))}<ul>{data.marketplace_tips[lang].map(tip=><li key={tip}>{tip}</li>)}</ul></section>}
+      </>}
     </>}</main>
     <div className="v-foot v-inner">Belajar AI · Skyzee {preview&&<><a href="/admin">Admin</a><a href="/bot-preview">Simulator bot</a><a href={mode==='telegram'?'/':'/?tg=1'}>{mode==='telegram'?'Web':'Mini App'}</a><a href="/?access=1">{tr('Demo akses','Access demo')}</a></>}</div>
     {message&&<div role="status" className="v-toast">{message}</div>}

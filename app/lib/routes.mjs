@@ -1,7 +1,7 @@
 export const menuPaths = {
   home: '/', explore: '/jelajahi', tutorial: '/tutorial', prompts: '/prompt-ai',
   market: '/marketplace', profile: '/profil', saved: '/favorit',
-  new: '/terbaru', popular: '/terpopuler',
+  new: '/terbaru', popular: '/terpopuler', feedback: '/masukan',
 };
 
 const filters = ['q', 'group', 'type', 'page', 'sort', 'list'];

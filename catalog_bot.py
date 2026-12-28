@@ -298,6 +298,17 @@ class Catalog:
         if search is not None:
             state["results"] = self.search(search)
             route = "results"
+        if route == "feedback":
+            return (
+                "💬 <b>Masukan</b>\n\n"
+                "Ada link rusak? Buka detail repo atau marketplace, lalu pilih <b>Lapor link rusak</b>. "
+                "Punya ide tutorial? Pilih <b>Minta tutorial</b> di bawah.",
+                Keyboard([
+                    [Button("🔎 Cari di katalog", callback_data="menu:cari"), button("🛍️ Market AI", "market")],
+                    [button("Minta tutorial", "feedback:tutorial")],
+                    [HOME],
+                ]),
+            )
         if route == "categories":
             return self.categories()
         if route == "prompt-categories":

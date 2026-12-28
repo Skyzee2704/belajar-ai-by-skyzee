@@ -17,6 +17,15 @@
 .v-head nav button[aria-current] {color:#ff984c;background:#fc822318}
 .v-tools {gap:20px;color:#c3bfbc}
 .v-tools .v-lang {font:500 13px var(--mono);gap:6px}
+.v-tools .v-feedback-link {padding:7px 9px;border:1px solid var(--edge);border-radius:9px;font-size:13px;white-space:nowrap}
+@media(max-width:600px) {
+  .v-tools .v-feedback-link {padding:6px;font-size:12px}
+  .v-tools .v-feedback-link svg {display:none}
+}
+@media(max-width:370px) {
+  .v-head .v-inner .v-tools {gap:8px}
+}
+
 .v-tools .v-avatar {height:36px;width:36px;background:#503020;color:#ffb379;border:1px solid #93532b;justify-content:center;border-radius:50%;font-weight:680}
 .v-app main {padding:34px 0 52px;min-height:72vh}
 .v-app h1,.v-app h2,.v-app h3 {font-family:var(--sans);font-weight:650;line-height:1.22;letter-spacing:-.035em;color:inherit;overflow-wrap:anywhere}

@@ -103,6 +103,13 @@ class BotCatalogTests(TestCase):
         self.assertEqual(screen({"action": "v2:saved"})["state"]["saved"], [])
         self.assertEqual("/r/xlsx?src=bot", detail["rows"][0][0]["url"])
 
+    def test_feedback_menu_from_home(self):
+        self.assertIn("v2:feedback", callbacks(bot.build_main_menu_keyboard()))
+        text, keyboard = catalog.render("feedback", {})
+        self.assertIn("Lapor link rusak", text)
+        self.assertIn("v2:feedback:tutorial", callbacks(keyboard))
+        self.assertIn("menu:cari", callbacks(keyboard))
+
     def test_prompt_menu(self):
         actions = callbacks(bot.build_main_menu_keyboard())
         self.assertIn("v2:prompts", actions)

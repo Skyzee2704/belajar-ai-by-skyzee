@@ -356,6 +356,74 @@
       "en": "The skill runs checks, compares the warnings with the source and groups the results in a report for the team to review."
      },
      "documentation": "https://github.com/cdmx-in/security-review#readme"
+    },
+    {
+     "name": "CyberStrike",
+     "author": "CyberStrikeus",
+     "url": "https://github.com/CyberStrikeus/CyberStrike",
+     "license": "AGPL-3.0",
+     "stars": 4679,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Platform berbantuan AI untuk penilaian keamanan dalam lingkungan yang memiliki izin.",
+      "en": "An AI-assisted platform for security assessments in authorized environments."
+     },
+     "type": "Framework",
+     "added": "2026-12-29",
+     "whenToUse": {
+      "id": "Saat tim keamanan mengevaluasi perangkat lunak untuk pengujian di lab atau sistem yang telah memberi izin tertulis.",
+      "en": "When a security team evaluates software for lab work or systems covered by written authorization."
+     },
+     "useCases": {
+      "id": [
+       "Bandingkan dukungan model AI dan cara penyimpanan data sebelum tim memilih alat untuk lab internal.",
+       "Tinjau format laporan hasil dan kebutuhan peninjauan manusia dalam proses keamanan organisasi."
+      ],
+      "en": [
+       "Compare AI model support and data handling before selecting a tool for an internal lab.",
+       "Review report formats and human review requirements in the organization's security process."
+      ]
+     },
+     "details": {
+      "id": "Proyek sumber terbuka ini menggabungkan AI dengan alur kerja penilaian keamanan. Tinjau dokumentasi dan batas izin sebelum penggunaan.",
+      "en": "This open-source project combines AI with a security assessment workflow. Review its documentation and authorization boundaries before use."
+     },
+     "documentation": "https://github.com/CyberStrikeus/CyberStrike#readme"
+    },
+    {
+     "name": "ARTEX",
+     "author": "BaaRai",
+     "url": "https://github.com/BaaRai/ARTEX",
+     "license": "AGPL-3.0",
+     "stars": 57560,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Sistem penilaian keamanan mandiri berbantuan AI dengan laporan berbasis bukti.",
+      "en": "A self-hosted AI-assisted security assessment system with evidence-backed findings."
+     },
+     "type": "Framework",
+     "added": "2026-12-29",
+     "whenToUse": {
+      "id": "Saat tim membandingkan sistem yang dijalankan sendiri untuk meninjau keamanan aset yang mereka kelola atau uji dengan izin.",
+      "en": "When a team compares self-hosted systems for reviewing assets it owns or is authorized to assess."
+     },
+     "useCases": {
+      "id": [
+       "Evaluasi kebutuhan penyimpanan data dan opsi model AI untuk lingkungan lab organisasi.",
+       "Periksa cara sistem menyajikan bukti temuan agar analis dapat memverifikasi laporan sebelum dibagikan."
+      ],
+      "en": [
+       "Evaluate data storage needs and AI model options for an organization's lab environment.",
+       "Examine how findings present evidence so analysts can verify reports before sharing them."
+      ]
+     },
+     "details": {
+      "id": "ARTEX adalah kelanjutan komunitas dari proyek Autumn-27/ARTEX. Proyek ini berjalan di infrastruktur sendiri dan menyediakan temuan yang dapat ditinjau analis.",
+      "en": "ARTEX is a community continuation of Autumn-27/ARTEX. It runs on self-hosted infrastructure and presents findings for analyst review."
+     },
+     "documentation": "https://github.com/BaaRai/ARTEX#readme"
     }
    ],
    "group": "dev",

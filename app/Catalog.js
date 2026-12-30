@@ -403,6 +403,9 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       <h1>{title(entry,lang)}</h1>
       <p>{entry.desc[lang]}</p>
       {entry.details?.[lang] && <p className="v-explanation">{entry.details[lang]}</p>}
+      {entry.creatorX && <a className="v-doc" href={entry.creatorX} target="_blank" rel="noopener noreferrer">
+        {tr('Follow kreator di X', 'Follow the creator on X')}<ArrowUpRight aria-hidden="true"/>
+      </a>}
       {entry.documentation?.endsWith('/SKILL.md') && <a className="v-doc" href={entry.documentation} target="_blank" rel="noopener noreferrer">
         {tr('Lihat panduan asli', 'Read the original guide')}<ArrowUpRight aria-hidden="true"/>
       </a>}

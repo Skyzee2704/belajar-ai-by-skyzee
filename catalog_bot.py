@@ -177,6 +177,9 @@ class Catalog:
                 text += html.escape(item["desc"]["id"])
                 if item.get("details"):
                     text += "\n\n" + html.escape(item["details"]["id"])
+                if item.get("creatorX"):
+                    creator_url = html.escape(item["creatorX"], quote=True)
+                    text += f'\n<a href="{creator_url}">Follow kreator di X</a>'
                 if (item.get("documentation") or "").endswith("/SKILL.md"):
                     url = html.escape(item["documentation"], quote=True)
                     text += f'\n<a href="{url}">Baca SKILL.md</a>'

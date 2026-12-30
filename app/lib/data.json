@@ -4,6 +4,108 @@
    "name": "Bug Bounty",
    "repos": [
     {
+     "name": "bug-bounty-skills",
+     "author": "Jesseliverse01",
+     "url": "https://github.com/Jesseliverse01/bug-bounty-skills",
+     "license": "MIT (repository text); varies by skill",
+     "stars": 5,
+     "skills": 945,
+     "examples": [],
+     "desc": {
+      "id": "Arsip 945 panduan bug bounty dalam sembilan kelompok; pengembangannya sudah dibekukan.",
+      "en": "A frozen archive of 945 bug bounty guides across nine groups."
+     },
+     "type": "Agent Skill",
+     "added": "2026-12-30",
+     "whenToUse": {
+      "id": "Saat tim ingin membandingkan bahan pembelajaran keamanan dan memeriksa lisensi tiap panduan sebelum menggunakannya.",
+      "en": "When a team compares security learning material and checks each guide's license before use."
+     },
+     "useCases": {
+      "id": [
+       "Pilih bacaan untuk pelatihan internal dan catat sumber serta lisensi masing-masing panduan.",
+       "Bandingkan topik yang tersedia dengan kebutuhan belajar tim tanpa menganggap arsip ini masih diperbarui."
+      ],
+      "en": [
+       "Select reading for internal training and record the source and license of each guide.",
+       "Compare the available topics with the team's learning needs while noting that this archive is frozen."
+      ]
+     },
+     "details": {
+      "id": "Repositori ini memuat 945 panduan dalam sembilan kelompok. Pengembangannya sudah dibekukan dan setiap panduan dapat memiliki lisensi berbeda.",
+      "en": "The repository contains 945 guides in nine groups. Development is frozen, and individual guides may have different licenses."
+     },
+     "documentation": "https://github.com/Jesseliverse01/bug-bounty-skills#readme"
+    },
+    {
+     "name": "CyberStrike",
+     "author": "CyberStrikeus",
+     "url": "https://github.com/CyberStrikeus/CyberStrike",
+     "license": "AGPL-3.0",
+     "stars": 4679,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Platform AI dengan agen, panduan, dan integrasi alat untuk penilaian keamanan berizin.",
+      "en": "An AI platform with agents, guides, and tool integrations for authorized security assessments."
+     },
+     "type": "Framework",
+     "added": "2026-12-29",
+     "whenToUse": {
+      "id": "Saat tim keamanan mengevaluasi perangkat lunak untuk pengujian di lab atau sistem yang telah memberi izin tertulis.",
+      "en": "When a security team evaluates software for lab work or systems covered by written authorization."
+     },
+     "useCases": {
+      "id": [
+       "Bandingkan dukungan model AI dan cara penyimpanan data sebelum tim memilih alat untuk lab internal.",
+       "Tinjau format laporan hasil dan kebutuhan peninjauan manusia dalam proses keamanan organisasi."
+      ],
+      "en": [
+       "Compare AI model support and data handling before selecting a tool for an internal lab.",
+       "Review report formats and human review requirements in the organization's security process."
+      ]
+     },
+     "details": {
+      "id": "Proyek sumber terbuka ini menggabungkan AI dengan alur kerja penilaian keamanan. Tinjau dokumentasi dan batas izin sebelum penggunaan.",
+      "en": "This open-source project combines AI with a security assessment workflow. Review its documentation and authorization boundaries before use."
+     },
+     "documentation": "https://github.com/CyberStrikeus/CyberStrike#readme"
+    },
+    {
+     "name": "ARTEX",
+     "author": "BaaRai",
+     "url": "https://github.com/BaaRai/ARTEX",
+     "license": "AGPL-3.0",
+     "stars": 57560,
+     "skills": 0,
+     "examples": [],
+     "desc": {
+      "id": "Platform penilaian keamanan AI yang dijalankan sendiri, dengan temuan terkait bukti dan batas izin.",
+      "en": "A self-hosted AI security assessment platform with evidence-linked findings and scope controls."
+     },
+     "type": "Framework",
+     "added": "2026-12-29",
+     "whenToUse": {
+      "id": "Saat tim membandingkan sistem yang dijalankan sendiri untuk meninjau keamanan aset yang mereka kelola atau uji dengan izin.",
+      "en": "When a team compares self-hosted systems for reviewing assets it owns or is authorized to assess."
+     },
+     "useCases": {
+      "id": [
+       "Evaluasi kebutuhan penyimpanan data dan opsi model AI untuk lingkungan lab organisasi.",
+       "Periksa cara sistem menyajikan bukti temuan agar analis dapat memverifikasi laporan sebelum dibagikan."
+      ],
+      "en": [
+       "Evaluate data storage needs and AI model options for an organization's lab environment.",
+       "Examine how findings present evidence so analysts can verify reports before sharing them."
+      ]
+     },
+     "details": {
+      "id": "ARTEX adalah kelanjutan komunitas dari proyek Autumn-27/ARTEX. Proyek ini berjalan di infrastruktur sendiri dan menyediakan temuan yang dapat ditinjau analis.",
+      "en": "ARTEX is a community continuation of Autumn-27/ARTEX. It runs on self-hosted infrastructure and presents findings for analyst review."
+     },
+     "documentation": "https://github.com/BaaRai/ARTEX#readme"
+    },
+    {
      "name": "Claude-BugHunter",
      "author": "elementalsouls",
      "url": "https://github.com/elementalsouls/Claude-BugHunter",
@@ -21,8 +123,8 @@
       "exploit-completion"
      ],
      "desc": {
-      "id": "Kumpulan panduan Claude untuk tim yang bekerja di program pelaporan masalah keamanan.",
-      "en": "A Claude toolkit for teams working in authorized bug bounty programs."
+      "id": "Paket panduan Claude untuk bug bounty berizin, dilengkapi pola dari laporan yang telah dibuka.",
+      "en": "A Claude skill bundle for authorized bug bounty work with patterns from disclosed reports."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -64,8 +166,8 @@
       "api-auth-and-jwt-abuse"
      ],
      "desc": {
-      "id": "Kumpulan materi keamanan untuk asisten AI, disusun per topik oleh Yaklang.",
-      "en": "A topic directory of Yaklang security material organized for AI assistants."
+      "id": "Koleksi panduan keamanan untuk agen AI, dikelompokkan menurut topik dan domain.",
+      "en": "A collection of security guides for AI agents, organized by topic and domain."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -107,8 +209,8 @@
       "audit-context-building"
      ],
      "desc": {
-      "id": "Panduan Trail of Bits untuk membantu AI meninjau kode, menguji aplikasi, dan membahas keamanan.",
-      "en": "Trail of Bits plugins for teams reviewing code and improving software quality."
+      "id": "Katalog skill dan plugin Trail of Bits untuk analisis, pengujian, dan pengembangan keamanan berbantuan AI.",
+      "en": "Trail of Bits skills and plugins for AI-assisted security analysis, testing, and development."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -150,8 +252,8 @@
       "control-audit"
      ],
      "desc": {
-      "id": "Membantu asisten AI meninjau keamanan aplikasi sesuai cara aplikasi itu dibuat.",
-      "en": "Security review guides for coding assistants that take the app’s design and priorities into account."
+      "id": "Koleksi skill keamanan untuk agen pemrograman AI, dari audit kode hingga operasi keamanan.",
+      "en": "A cybersecurity skill collection for AI coding agents, from code audits to security operations."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -186,8 +288,8 @@
       "bug-bounty"
      ],
      "desc": {
-      "id": "Aplikasi untuk membantu tim menjalankan riset keamanan berizin sampai menyusun laporan.",
-      "en": "An AI-assisted terminal app for authorized bug bounty work through reporting."
+      "id": "Alat terminal berbantuan AI untuk alur kerja bug bounty berizin, dari riset hingga laporan.",
+      "en": "An AI-assisted terminal tool for authorized bug bounty workflows from research to reporting."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -222,8 +324,8 @@
       "bugbountyrules"
      ],
      "desc": {
-      "id": "Panduan untuk menjaga pekerjaan asisten AI tetap dalam batas izin program keamanan.",
-      "en": "Guidelines for documenting permissions and responsible conduct in security reporting."
+      "id": "Skill agen berisi aturan kerja, batas izin, dan disiplin bukti untuk bug bounty berizin.",
+      "en": "An agent skill with workflow rules, scope boundaries, and evidence discipline for authorized bug bounty work."
      },
      "type": "Guide",
      "added": "2026-12-16",
@@ -258,8 +360,8 @@
       "security-audit"
      ],
      "desc": {
-      "id": "Panduan Cloudflare untuk meninjau perubahan kode dengan mengacu pada pemeriksaan keamanan sebelumnya.",
-      "en": "Cloudflare guidance for comparing an initial review with later project reports."
+      "id": "Skill agen Cloudflare untuk audit keamanan kode dan peninjauan perubahan terhadap hasil audit awal.",
+      "en": "A Cloudflare agent skill for code security audits and reviewing changes against an initial audit."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -294,8 +396,8 @@
       "security-audit"
      ],
      "desc": {
-      "id": "Panduan pemeriksaan keamanan proyek dengan bagian khusus untuk website yang memakai PHP dan TYPO3.",
-      "en": "A project security review guide with additional checks for PHP and TYPO3 websites."
+      "id": "Skill audit keamanan proyek dengan pemeriksaan tambahan untuk aplikasi PHP dan TYPO3.",
+      "en": "A project security audit skill with additional checks for PHP and TYPO3 applications."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -332,8 +434,8 @@
       "security-audit-fix"
      ],
      "desc": {
-      "id": "Panduan Claude Code untuk mengecek apakah peringatan dari alat pemeriksa sesuai dengan kode aplikasi.",
-      "en": "A Claude Code skill for checking automated security warnings against the application’s code."
+      "id": "Plugin Claude Code yang menjalankan pemindai keamanan, memeriksa temuan pada kode, dan menyusun laporan.",
+      "en": "A Claude Code plugin that runs security scanners, checks findings against code, and writes a report."
      },
      "type": "Agent Skill",
      "added": "2026-12-16",
@@ -356,74 +458,6 @@
       "en": "The skill runs checks, compares the warnings with the source and groups the results in a report for the team to review."
      },
      "documentation": "https://github.com/cdmx-in/security-review#readme"
-    },
-    {
-     "name": "CyberStrike",
-     "author": "CyberStrikeus",
-     "url": "https://github.com/CyberStrikeus/CyberStrike",
-     "license": "AGPL-3.0",
-     "stars": 4679,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Platform berbantuan AI untuk penilaian keamanan dalam lingkungan yang memiliki izin.",
-      "en": "An AI-assisted platform for security assessments in authorized environments."
-     },
-     "type": "Framework",
-     "added": "2026-12-29",
-     "whenToUse": {
-      "id": "Saat tim keamanan mengevaluasi perangkat lunak untuk pengujian di lab atau sistem yang telah memberi izin tertulis.",
-      "en": "When a security team evaluates software for lab work or systems covered by written authorization."
-     },
-     "useCases": {
-      "id": [
-       "Bandingkan dukungan model AI dan cara penyimpanan data sebelum tim memilih alat untuk lab internal.",
-       "Tinjau format laporan hasil dan kebutuhan peninjauan manusia dalam proses keamanan organisasi."
-      ],
-      "en": [
-       "Compare AI model support and data handling before selecting a tool for an internal lab.",
-       "Review report formats and human review requirements in the organization's security process."
-      ]
-     },
-     "details": {
-      "id": "Proyek sumber terbuka ini menggabungkan AI dengan alur kerja penilaian keamanan. Tinjau dokumentasi dan batas izin sebelum penggunaan.",
-      "en": "This open-source project combines AI with a security assessment workflow. Review its documentation and authorization boundaries before use."
-     },
-     "documentation": "https://github.com/CyberStrikeus/CyberStrike#readme"
-    },
-    {
-     "name": "ARTEX",
-     "author": "BaaRai",
-     "url": "https://github.com/BaaRai/ARTEX",
-     "license": "AGPL-3.0",
-     "stars": 57560,
-     "skills": 0,
-     "examples": [],
-     "desc": {
-      "id": "Sistem penilaian keamanan mandiri berbantuan AI dengan laporan berbasis bukti.",
-      "en": "A self-hosted AI-assisted security assessment system with evidence-backed findings."
-     },
-     "type": "Framework",
-     "added": "2026-12-29",
-     "whenToUse": {
-      "id": "Saat tim membandingkan sistem yang dijalankan sendiri untuk meninjau keamanan aset yang mereka kelola atau uji dengan izin.",
-      "en": "When a team compares self-hosted systems for reviewing assets it owns or is authorized to assess."
-     },
-     "useCases": {
-      "id": [
-       "Evaluasi kebutuhan penyimpanan data dan opsi model AI untuk lingkungan lab organisasi.",
-       "Periksa cara sistem menyajikan bukti temuan agar analis dapat memverifikasi laporan sebelum dibagikan."
-      ],
-      "en": [
-       "Evaluate data storage needs and AI model options for an organization's lab environment.",
-       "Examine how findings present evidence so analysts can verify reports before sharing them."
-      ]
-     },
-     "details": {
-      "id": "ARTEX adalah kelanjutan komunitas dari proyek Autumn-27/ARTEX. Proyek ini berjalan di infrastruktur sendiri dan menyediakan temuan yang dapat ditinjau analis.",
-      "en": "ARTEX is a community continuation of Autumn-27/ARTEX. It runs on self-hosted infrastructure and presents findings for analyst review."
-     },
-     "documentation": "https://github.com/BaaRai/ARTEX#readme"
     }
    ],
    "group": "dev",

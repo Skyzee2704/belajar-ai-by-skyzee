@@ -44,7 +44,7 @@ Temukan alat, skill agen, tutorial praktis, dan prompt siap salin di **Web App**
 
 ## Ringkasan
 
-**Belajar AI oleh Skyzee** menghubungkan **93 sumber dalam 11 kategori**, **41 tema prompt dalam 7 kategori**, **3 tutorial**, dan **8 marketplace** dalam satu katalog. Web dan Mini App dibuka dalam bahasa Indonesia dan mengingat pilihan jika kamu beralih ke bahasa Inggris.
+**Belajar AI oleh Skyzee** menghubungkan **94 sumber dalam 11 kategori**, **41 tema prompt dalam 7 kategori**, **3 tutorial**, dan **8 marketplace** dalam satu katalog. Web dan Mini App dibuka dalam bahasa Indonesia dan mengingat pilihan jika kamu beralih ke bahasa Inggris.
 
 > [!NOTE]
 > Kode sumber dibuka dengan [Lisensi MIT](./LICENSE).
@@ -77,7 +77,7 @@ Ketiga platform memakai sumber data katalog yang sama. Web menggunakan login ema
 
 | Kategori katalog | Sumber |
 | :--- | :--- |
-| Keamanan Siber & Bug Bounty | 11 |
+| Keamanan Siber & Bug Bounty | 12 |
 | Video, Animasi & Audio | 28 |
 | Desain Grafis & UI/UX | 13 |
 | Dokumen & Office | 5 |

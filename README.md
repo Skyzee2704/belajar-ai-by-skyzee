@@ -44,7 +44,7 @@ Find tools, agent skills, practical tutorials, and copy-ready prompts on the **W
 
 ## Overview
 
-**Belajar AI by Skyzee** brings together **93 resources across 11 categories**, **41 prompt themes across 7 categories**, **3 tutorials**, and **8 marketplaces** in one catalog. The web and Mini App default to Indonesian and remember your choice when you switch to English.
+**Belajar AI by Skyzee** brings together **94 resources across 11 categories**, **41 prompt themes across 7 categories**, **3 tutorials**, and **8 marketplaces** in one catalog. The web and Mini App default to Indonesian and remember your choice when you switch to English.
 
 > [!NOTE]
 > The source code is open source under the [MIT License](./LICENSE).
@@ -77,7 +77,7 @@ All three platforms share the same catalog data. The web uses email sign-in, and
 
 | Catalog category | Resources |
 | :--- | :--- |
-| Cybersecurity & Bug Bounty | 11 |
+| Cybersecurity & Bug Bounty | 12 |
 | Video, Animation & Audio | 28 |
 | Graphic Design & UI/UX | 13 |
 | Documents & Office | 5 |

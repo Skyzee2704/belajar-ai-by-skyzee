@@ -7,6 +7,11 @@ import {catalogPage, indexCatalog, search, sortItems, popularRepos} from '../app
 
 const {resources,all} = indexCatalog(data);
 const stars = item=>item.stars;
+test('Repo siber terbaru tampil pertama dalam urutan katalog',()=>{
+  const names = data.categories.find(c=>c.name==='Bug Bounty').repos.slice(0,3).map(r=>r.name);
+  assert.deepEqual(names,['bug-bounty-skills','CyberStrike','ARTEX']);
+  assert.deepEqual(resources.filter(r=>r.category==='Bug Bounty').slice(0,3).map(r=>r.name),names);
+});
 test('URL menu, kategori, item dan tema bisa dibuka kembali tanpa fragmen',()=>{
   const routes = [
     ...Object.keys(menuPaths).map(tab=>({tab})),

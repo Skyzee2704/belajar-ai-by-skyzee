@@ -12,28 +12,28 @@
      "skills": 945,
      "examples": [],
      "desc": {
-      "id": "Arsip 945 panduan bug bounty dalam sembilan kelompok; pengembangannya sudah dibekukan.",
-      "en": "A frozen archive of 945 bug bounty guides across nine groups."
+      "id": "Perpustakaan 945 skill dari berbagai proyek untuk belajar bug bounty dan pengujian berizin.",
+      "en": "A library of 945 skills from various projects for learning bug bounty and authorized testing."
      },
      "type": "Agent Skill",
      "added": "2026-12-30",
      "whenToUse": {
-      "id": "Saat tim ingin membandingkan bahan pembelajaran keamanan dan memeriksa lisensi tiap panduan sebelum menggunakannya.",
-      "en": "When a team compares security learning material and checks each guide's license before use."
+      "id": "Saat kamu perlu mencari panduan menurut topik untuk belajar atau menyiapkan penilaian keamanan pada sistem yang boleh diuji.",
+      "en": "When you need topic-based guides for learning or preparing a security assessment of systems you are authorized to test."
      },
      "useCases": {
       "id": [
-       "Pilih bacaan untuk pelatihan internal dan catat sumber serta lisensi masing-masing panduan.",
-       "Bandingkan topik yang tersedia dengan kebutuhan belajar tim tanpa menganggap arsip ini masih diperbarui."
+       "Pakai INDEX.md untuk menemukan bahan belajar yang sesuai topik dan catat sumber aslinya.",
+       "Susun daftar bacaan untuk tim dari koleksi yang sudah dibekukan, lalu cek lisensi tiap skill sebelum digunakan."
       ],
       "en": [
-       "Select reading for internal training and record the source and license of each guide.",
-       "Compare the available topics with the team's learning needs while noting that this archive is frozen."
+       "Use INDEX.md to find learning material by topic and record its original source.",
+       "Build a team reading list from the frozen collection, then check each skill's license before use."
       ]
      },
      "details": {
-      "id": "Repositori ini memuat 945 panduan dalam sembilan kelompok. Pengembangannya sudah dibekukan dan setiap panduan dapat memiliki lisensi berbeda.",
-      "en": "The repository contains 945 guides in nine groups. Development is frozen, and individual guides may have different licenses."
+      "id": "Skill dikelompokkan dalam sembilan bagian, disertai indeks, catatan alat, dan berkas lisensi masing-masing. Ini arsip referensi yang sudah dibekukan; pengembangan baru berlangsung di proyek penerusnya.",
+      "en": "The skills are arranged in nine groups with an index, tool notes, and individual license files. This reference archive is frozen; new development continues in its successor project."
      },
      "creatorX": "https://x.com/Jesseliverse",
      "documentation": "https://github.com/Jesseliverse01/bug-bounty-skills#readme"

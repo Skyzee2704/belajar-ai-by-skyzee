@@ -1,27 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Camera, FileText, ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, PackageOpen, Wrench, Sunrise, MessageCircleQuestion,
-  AudioLines, Columns2, Shirt, Sparkles, ShoppingBag, Clapperboard, RectangleVertical, RectangleHorizontal,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, RectangleVertical, RectangleHorizontal } from 'lucide-react';
+import CatalogArt from './CatalogArt';
+import { categories } from './lib/categories';
+import { Chapter, Emblem } from './Studio';
 import { buildPrompt } from './lib/prompts.mjs';
-
-const groupIcons = { image: Camera, text: FileText, video: Clapperboard };
+import PromptEmblem from './PromptEmblem';
 
 const visuals = {
-  kamera: [Camera, '#80baff'],
-  poster: [Sparkles, '#d7a5ff'],
-  suasana: [Sunrise, '#ffca67'],
-  unboxing: [PackageOpen, '#ff9950'],
-  solusi: [Wrench, '#68d6b8'],
-  rutinitas: [Sunrise, '#ffca67'],
-  'tanya-jawab': [MessageCircleQuestion, '#af9afa'],
-  asmr: [AudioLines, '#ee91b6'],
-  perbandingan: [Columns2, '#80baff'],
-  'try-on': [Shirt, '#d7a5ff'],
-  beauty: [Sparkles, '#ffab9b'],
+  kamera: <PromptEmblem slug="foto"/>,
+  poster: <PromptEmblem slug="foto-video"/>,
+  suasana: <CatalogArt name="sun"/>,
+  unboxing: <CatalogArt name="cube"/>,
+  solusi: categories.Tool,
+  rutinitas: <CatalogArt name="sun"/>,
+  'tanya-jawab': <Emblem tab="prompts"/>,
+  asmr: <CatalogArt name="sound"/>,
+  perbandingan: <CatalogArt name="compare"/>,
+  'try-on': <CatalogArt name="shirt"/>,
+  beauty: <CatalogArt name="beauty"/>,
 };
+
+export function PromptThemeArt({ group, theme }) {
+  return visuals[theme] ?? <PromptEmblem slug={group}/>;
+}
 
 async function copyPrompt(text) {
   try {
@@ -49,30 +52,27 @@ async function copyPrompt(text) {
   }
 }
 
-export default function PromptLibrary({groups, category, themeId, lang, go, back, notify, origin}) {
+export default function PromptLibrary({renderList, groups, category, themeId, lang, go, back, notify, origin}) {
   const tr = (id, en) => lang === 'id' ? id : en;
   const group = groups.find(g => g.slug === category);
   if (!group) return <div className="ugc">
-    <h1>{tr('Prompt AI','AI Prompts')}</h1>
+    <Chapter tab="prompts" title={tr('Prompt AI','AI Prompts')}/>
     <p>{tr('Pilih kategori untuk melihat tema prompt yang tersedia.', 'Choose a category to browse its prompts.')}</p>
-    <div className="ugc-categories">{groups.map(g=>{
-      const Icon = groupIcons[g.kind] || ShoppingBag;
-      return <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
-        <span className="v-icon"><Icon/></span>
+    {renderList(groups, g=>(
+      <button className="ugc-category v-card" key={g.slug} onClick={()=>go({tab:'prompts',cat:g.slug})}>
+        <span className="prompt-art"><PromptEmblem slug={g.slug}/></span>
         <strong>{g.title[lang]}</strong>
-        <span className="ugc-count">{g.themes.length} {tr('tema','themes')}</span>
         <span className="ugc-summary">{g.summary[lang]}</span>
-        <ArrowRight/>
-      </button>;
-    })}</div>
+        <span className="ugc-count">{g.themes.length} {tr('tema','themes')} <ArrowRight aria-hidden="true"/></span>
+      </button>
+    ), 'ugc-categories')}
   </div>;
-  return <PromptGroup key={group.slug} {...{group, themeId, lang, go, back, notify, tr, origin}}/>;
+  return <PromptGroup key={group.slug} {...{renderList, group, themeId, lang, go, back, notify, tr, origin}}/>;
 }
 
-function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
+function PromptGroup({renderList, group, themeId, lang, go, back, notify, tr, origin}) {
   const theme = group.themes.find(t => t.slug === themeId);
   const video = Boolean(group.ratios);
-  const GroupIcon = groupIcons[group.kind] || Clapperboard;
   const [duration, setDuration] = useState(String(group.duration ?? ''));
   const [ratio, setRatio] = useState(group.ratios?.[0].value);
   const [copied, setCopied] = useState('');
@@ -92,16 +92,15 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
       'Pick a theme, aspect ratio and duration. Paste the prompt into your video generator and attach the character and product photos.')}</p>
     <div className="v-heading"><h2>{tr('Pilih tema','Choose a theme')}</h2>
       <span>{group.themes.length} {tr('tema','themes')}</span></div>
-    <div className="v-grid">{group.themes.map(t=>{
-      const [Icon,color] = visuals[t.slug] || [GroupIcon,'#ff9950'];
-      return <button key={t.slug} className="ugc-tile v-card" style={{'--tint':color}}
+    {renderList(group.themes, t=>(
+      <button key={t.slug} className="ugc-tile v-card"
         onClick={()=>go({tab:'prompts',cat:group.slug,theme:t.slug})}>
-        <span className="v-icon"><Icon/></span>
+        <span className="v-icon"><PromptThemeArt group={group.slug} theme={t.slug}/></span>
         <strong>{t.title[lang]}</strong>
         <span>{t.summary[lang]}</span>
         <span className="ugc-link">{tr('Pakai tema','Use theme')} <ArrowUpRight/></span>
-      </button>;
-    })}</div>
+      </button>
+    ))}
   </div>;
 
   const seconds = /^[0-9]+$/.test(duration) ? Number(duration) : 0;
@@ -118,7 +117,7 @@ function PromptGroup({group, themeId, lang, go, back, notify, tr, origin}) {
   }
   return <div className="ugc">
     {returnButton}
-    <div className="ugc-label"><GroupIcon/>{group.title[lang]}</div>
+    <div className="ugc-label"><PromptEmblem slug={group.slug}/>{group.title[lang]}</div>
     <h1>{theme.title[lang]}</h1>
     <p>{theme.summary[lang]}</p>
     <div className={video ? "ugc-editor" : undefined}>

@@ -91,6 +91,12 @@ class WeeklyPreviewTests(TestCase):
                 self.assertEqual(payload["top_week"], [{"repo_name": "xlsx", "clicks": 1}])
                 self.assertEqual(payload["top_week"], stats.dashboard()["top_week"])
                 self.assertIn("xlsx", get("/admin/stats")[1])
+                feedback = get("/admin/feedback")[1]
+                self.assertIn('aria-current="page" href="/admin/feedback"', feedback)
+                self.assertNotIn('data-admin-tab="feedback"', feedback)
+                self.assertIn("Belum ada masukan", feedback)
+                for tab in ("member", "broadcast", "stats", "feedback"):
+                    self.assertIn(f'/admin-icons.svg#{tab}', feedback)
                 buttons = screen({"action": "v2:popular"})["rows"]
                 self.assertIn("xlsx · 1 klik", buttons[0][0]["label"])
             finally:

@@ -67,7 +67,7 @@ export function popularRepos(items, rows) {
 }
 
 export function catalogPage(items, page) {
-  const size = 12;
+  const size = 16;
   const total = Math.ceil(items.length / size);
   const current = Math.max(1, Math.min(parseInt(page, 10) || 1, total));
   const start = (current - 1) * size;

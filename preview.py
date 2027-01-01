@@ -83,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(json.dumps({"ok": True, "top_week": preview_stats.summary("click")["week"]}))
         if path == "/admin/login":
             return self.reply(admin._admin_login_html(), "text/html")
+        if path == "/admin/feedback":
+            return self.reply(admin._admin_feedback_page_html([], preview=True), "text/html")
         if path in ("/admin", "/admin/member", "/admin/broadcast", "/admin/stats"):
             tab = path.split("/")[-1] if path != "/admin" else "member"
             page = admin._admin_spa_html([], preview_stats.dashboard(), initial_tab=tab, preview=True)

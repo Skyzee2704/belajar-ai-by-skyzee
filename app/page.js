@@ -1,15 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import SiteBrand from './SiteBrand';
 import data from './lib/data.json';
 import dynamic from 'next/dynamic';
-import { LOGO_SRC } from './lib/logo.js';
 import Catalog from './Catalog';
 import { catalogPath, migrateCatalogHash } from './lib/routes.mjs';
 import Landing from './Landing';
 import './access.css';
+import './studio.css';
 import { localPreview } from './lib/preview';
-import CreatorLinks from './CreatorLinks';
+import CatalogFooter from './CatalogFooter';
 import { QRIS_SRC } from './lib/qris.js';
 import { useWebAuth } from './providers';
 
@@ -174,12 +175,10 @@ const COPY = {
     sellTipsNote: 'Market produk, skill, dan workflow AI masih baru, jadi enak buat mulai tes produk kecil dulu.',
     backTutorials: 'Kembali ke tutorial',
     previewModes: 'Mode preview', webMode: 'Web', webOpen: 'Web aktif', tgLocked: 'TG terkunci', tgOpen: 'TG aktif', adminMode: 'Admin',
-    support: 'Support Me', supportTitle: 'Dukung Skyzee',
+    support: 'Support Saya', supportTitle: 'Dukung Skyzee',
     supportBody: 'Belajar AI gratis untuk semua. Jika katalog ini membantu, dukungan via QRIS sangat berarti untuk terus menambah skill dan tutorial baru.',
     supportScan: 'Scan dengan aplikasi pembayaran apa pun yang mendukung QRIS.', supportSave: 'Simpan gambar QRIS',
-    supportClose: 'Tutup', creator: 'Creator', footerNav: 'Navigasi',
-    footerTagline: 'Katalog skill AI, repo pilihan, dan tutorial praktis dari Skyzee. Seluruh tautan mengarah ke sumber asli milik masing-masing author.',
-    footerRights: 'Belajar AI oleh Skyzee. Belajar AI lebih terarah, tanpa muter-muter.',
+    supportClose: 'Tutup',
     checking: 'Memeriksa status akses kamu...',
     serverError: 'Koneksi belum tersambung. Coba lagi sebentar, ya.',
     logout: 'Keluar',
@@ -277,9 +276,7 @@ const COPY = {
     support: 'Support Me', supportTitle: 'Support Skyzee',
     supportBody: 'Belajar AI is free for everyone. If this catalog helps you, supporting via QRIS helps keep new skills and tutorials coming.',
     supportScan: 'Scan with any payment app that supports QRIS.', supportSave: 'Save QRIS image',
-    supportClose: 'Close', creator: 'Creator', footerNav: 'Navigate',
-    footerTagline: "Skyzee's curated AI skill catalog, repos, and guides. Every link points to the original author's source.",
-    footerRights: 'Belajar AI by Skyzee. Structured AI learning without the runaround.',
+    supportClose: 'Close',
     checking: 'Checking your access status...',
     serverError: 'Unable to reach the server. Please try again shortly.',
     logout: 'Log out',
@@ -1196,43 +1193,8 @@ export default function Page() {
     </div>
   );
 
-  const footer = (
-    <footer className="site">
-      <div className="footer-grid">
-        <div className="footer-brand">
-          <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go(unlocked ? 'catalog' : 'landing'); }}>
-            <img src={LOGO_SRC} alt={t.logoAlt} width="40" height="40" />
-            <span>
-              <span className="logo-title">Belajar <b>AI</b></span>
-              <small>{lang === 'id' ? 'oleh Skyzee' : 'by Skyzee'}</small>
-            </span>
-          </a>
-          <p>{t.footerTagline}</p>
-        </div>
-        <nav className="footer-col" aria-label={t.footerNav}>
-          <h3>{t.footerNav}</h3>
-          <button type="button" onClick={()=>selectPreview({tab:'explore'})}>{t.menuCategory}</button>
-          <button type="button" onClick={()=>selectPreview({tab:'tutorial'})}>{t.menuTutorial}</button>
-          <button type="button" onClick={()=>selectPreview({tab:'prompts'})}>{lang === 'id' ? 'Prompt AI' : 'AI Prompts'}</button>
-          <button type="button" onClick={()=>selectPreview({tab:'market'})}>{t.menuSell}</button>
-          <a href={localPreview ? '/bot-preview' : 'https://t.me/BelajarAI_SkyBOT'} target="_blank" rel="noopener noreferrer">Telegram Bot</a>
-        </nav>
-        <div className="footer-col">
-          <h3>{t.creator}</h3>
-          <div className="v-foot-creator">
-            <CreatorLinks/>
-          </div>
-          <button type="button" className="support-btn v-foot-support" onClick={() => setSupportOpen(true)}>
-            {lang === 'id' ? 'Support Saya' : 'Support Me'}
-          </button>
-        </div>
-      </div>
-      <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} {t.footerRights}</span>
-        <span className="mono">@BelajarAI_SkyBOT</span>
-      </div>
-    </footer>
-  );
+  const footer = <CatalogFooter lang={lang} onSelect={tab=>selectPreview({tab})}
+    onHome={()=>window.scrollTo({top:0})} support={()=>setSupportOpen(true)}/>;
 
   if (localPreview && !now) return <div className="sky-loading" role="status">Memuat Belajar AI…</div>;
 
@@ -1264,11 +1226,7 @@ export default function Page() {
       <div className="scroll-progress"  ref={progressRef} aria-hidden="true" />
       {mode === 'telegram' ? (
         <div className="tg-bar">
-          <img src={LOGO_SRC} alt={t.logoAlt} width="36" height="36" />
-          <div className="tg-title">
-            Belajar AI
-            <small>{t.telegramMini}</small>
-          </div>
+          <SiteBrand lang={lang} subtitle={t.telegramMini}/>
           {supportButton}
           {langToggle}
         </div>
@@ -1276,11 +1234,7 @@ export default function Page() {
         <header className={`site${scrolled ? ' scrolled' : ''}`}>
           <div className="header-in">
             <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go(unlocked ? 'catalog' : 'landing'); }}>
-              <img src={LOGO_SRC} alt={t.logoAlt} width="40" height="40" />
-              <span>
-                <span className="logo-title">Belajar <b>AI</b></span>
-                <small>{lang === 'id' ? 'oleh Skyzee' : 'by Skyzee'}</small>
-              </span>
+              <SiteBrand lang={lang}/>
             </a>
             <div className="header-right">
               {supportButton}

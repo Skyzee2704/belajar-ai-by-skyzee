@@ -2866,7 +2866,7 @@ class MiniAppWebEndpointTest(unittest.TestCase):
             self.assertEqual(webhook._page_window(72, 72),
                              [1, 2, "…", 71, 72])
             self.assertIn('rel="icon"', page1)
-            self.assertIn("data:image/png;base64,", page1)
+            self.assertIn('type="image/svg+xml" href="/skyzee-pilot.svg"', page1)
         finally:
             webhook._run(cleanup())
 

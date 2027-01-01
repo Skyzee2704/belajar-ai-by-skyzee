@@ -1,14 +1,17 @@
 'use client';
 
-import Image from 'next/image';
-import PromptLibrary from './PromptLibrary';
-import CreatorLinks from './CreatorLinks';
+import { Studio, Shelves, Chapter, Emblem } from './Studio';
+import SiteBrand from './SiteBrand';
+import CatalogArt from './CatalogArt';
+import PromptEmblem from './PromptEmblem';
+import PromptLibrary, { PromptThemeArt } from './PromptLibrary';
+import CatalogFooter from './CatalogFooter';
 import { catalogPath, migrateCatalogHash, parseCatalogRoute } from './lib/routes.mjs';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { House, Compass, BookOpen, Store, MessageSquareText, Heart, Search, ArrowRight,
-  ArrowLeft, ChevronRight, Star, X, Sparkles, Lightbulb,
+import { Heart, Search, ArrowRight,
+  ArrowLeft, ChevronRight, Star, X, Lightbulb,
   Check, ArrowUpRight, Globe, Clock3, LogOut, Share2, ChevronDown,
-  Shuffle, MessageCircle, Laptop, Flame, Bookmark, PanelsTopLeft, Clapperboard, Presentation, Box } from 'lucide-react';
+  Shuffle, MessageCircle, Laptop, Flame, Bookmark } from 'lucide-react';
 import { categories } from './lib/categories';
 import data from './lib/data.json';
 import { pageWindow } from './lib/pager.js';
@@ -68,15 +71,15 @@ function FeedbackForm({kind, item, send, tr}) {
   </>;
 }
 const sections = [
-  ['home',House,'Beranda','Home'],['explore',Compass,'Jelajahi','Explore'],
-  ['tutorial',BookOpen,'Tutorial','Tutorials'],['prompts',MessageSquareText,'Prompt AI','AI Prompts'],
-  ['market',Store,'Marketplace','Marketplace']
+  ['home',<CatalogArt name="home"/>,'Beranda','Home'],['explore',<Emblem tab="explore"/>,'Jelajahi','Explore'],
+  ['tutorial',<Emblem tab="tutorial"/>,'Tutorial','Tutorials'],['prompts',<Emblem tab="prompts"/>,'Prompt AI','AI Prompts'],
+  ['market',<Emblem tab="market"/>,'Marketplace','Marketplace']
 ];
 const goals = [
-  [PanelsTopLeft, 'Bikin website', 'Build a website', 'website', '#c3a6ff'],
-  [Clapperboard, 'Bikin video pendek', 'Make a short video', 'video pendek', '#ff9873', 'short video'],
-  [Presentation, 'Bikin presentasi', 'Create a presentation', 'PowerPoint', '#f6c463'],
-  [Box, 'Bikin model 3D', 'Model in 3D', 'Blender', '#66d4b1'],
+  [categories.Development, 'Bikin website', 'Build a website', 'website'],
+  [<PromptEmblem slug="film"/>, 'Bikin video pendek', 'Make a short video', 'video pendek', 'short video'],
+  [<PromptEmblem slug="visual"/>, 'Bikin presentasi', 'Create a presentation', 'PowerPoint'],
+  [<CatalogArt name="cube"/>, 'Bikin model 3D', 'Model in 3D', 'Blender'],
 ];
 const byId = new Map(all.filter(x=>!x.promptRoute).map(x=>[x.id,x]));
 const types = [...new Set(all.map(x=>x.type))];
@@ -172,7 +175,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     if (focusPage.current) {
       focusPage.current = false;
       const results = listStart.current;
-      results?.querySelector('.v-hit')?.focus({preventScroll:true});
+      results?.querySelector('.v-hit,button.v-card')?.focus({preventScroll:true});
       results?.scrollIntoView({block:'start',behavior:'instant'});
     }
     if(restoreY.current == null) return;
@@ -252,14 +255,15 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
   }
   function open(entry){go(entry.promptRoute || detailRoute(entry));}
   function iconFor(entry){
-    if (entry.promptRoute) return [MessageSquareText,'#ff9950'];
-    return categories[entry.category] || (isGuide(entry)?[BookOpen,'#efae66']:[Store,'#66d4b1']);
+    if (entry.promptRoute) return <PromptThemeArt group={entry.promptRoute.cat} theme={entry.promptRoute.theme}/>;
+    if (isGuide(entry)) return <Emblem tab="tutorial"/>;
+    if (isShop(entry)) return <Emblem tab="market"/>;
+    return categories[entry.category] ?? categories.Tool;
   }
   function card(entry){
-    const [Glyph,tint]=iconFor(entry);
-    return <article key={entry.id} className="v-card" style={{'--tint':tint}}>
+    return <article key={entry.id} className="v-card">
       <button className="v-hit" aria-label={title(entry,lang)} onClick={()=>open(entry)}/>
-      <div className="v-icon"><Glyph/></div>
+      <div className="v-icon">{iconFor(entry)}</div>
       {!entry.promptRoute && favoriteButton(entry)}
       <div className="v-info">
         <h3>{title(entry,lang)}</h3>
@@ -272,10 +276,9 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
   }
   const legend=(heading,next,cta=tr('Lihat semua','View all'))=><div className="v-heading"><h2>{heading}</h2>{next&&<button onClick={()=>go(next)}>{cta}<ArrowRight/></button>}</div>;
   const categoryButton=name=>{
-    const [Glyph,tint]=categories[name] || [Sparkles,'#fd9fbd'];
     const count=data.categories.find(c=>c.name===name).repos.length;
-    return <button className="v-cat" key={name} style={{'--tint':tint}} onClick={()=>go({tab:'explore',cat:name})}>
-      <span className="v-icon"><Glyph/></span><span>{label(name)}<small>{count} {en?'resources':'resource'}</small></span>
+    return <button className="v-cat" key={name} onClick={()=>go({tab:'explore',cat:name})}>
+      <span className="v-icon">{categories[name] ?? categories.Tool}</span><span>{label(name)}<small>{count} {en?'resources':'resource'}</small></span>
     </button>;
   };
   function searchBox(instant=false){
@@ -283,21 +286,22 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       e.preventDefault();
       go(instant?{...route,q:input.trim(),page:''}:{tab:'explore',q:input.trim()},instant);
     }}>
-      <Search/><input ref={searchRef} value={input} aria-label={tr('Cari di katalog','Search catalog')} placeholder={tr('Coba cari “kecilkan video”','Try “compress video”')}
+      <Search/><input ref={searchRef} value={input} aria-label={tr('Cari di katalog','Search catalog')} placeholder={tr('Cari tool, prompt, tutorial…','Find tools, prompts, tutorials…')}
         onChange={e=>{const value=e.target.value;setInput(value);if(instant)go({...route,q:value,page:''},true,false);}}/>
       {input&&<button type="button" aria-label={tr('Hapus pencarian','Clear search')} onClick={()=>{setInput('');if(instant)go({...route,q:'',page:''},true,false);searchRef.current?.focus();}}><X/></button>}
       <button className="v-enter" aria-label={tr('Cari','Search')}><ArrowRight/></button>
     </form>;
   }
-  function grid(list,ref){
-    return <div className="v-grid" ref={ref}>{list.map(card)}</div>;
+  function grid(list,renderItem=card,gridClass='',ref){
+    return <div className={gridClass ? 'v-grid '+gridClass : 'v-grid'} ref={ref}>{list.map(renderItem)}</div>;
   }
-  function renderList(list){
+  function renderList(list,renderItem=card,gridClass=''){
     if(!list.length) return <div className="v-empty"><Bookmark/><h3>{tab==='saved'?tr('Belum ada yang kamu simpan','No favorites yet'):tr('Belum ketemu yang cocok','No matching results')}</h3>
       <p>{tab==='saved'?tr('Ketuk tanda hati di kartu yang kamu suka. Nanti kamu bisa menemukannya lagi di sini.','Tap the heart on a card to save it.'):tr('Coba kata yang lebih singkat, misalnya “video” atau “Excel”.','Browse all categories or try a different keyword.')}</p>
       <button className="v-primary" onClick={()=>go({tab:'explore'})}>{tr('Jelajahi katalog','Back to Explore')}</button></div>;
     const {current, total, entries} = catalogPage(list, page);
-    if (total <= 1) return grid(entries);
+    const cards = grid(entries,renderItem,gridClass,listStart);
+    if (total <= 1) return cards;
 
     function changePage(target) {
       if (target === current) return;
@@ -308,7 +312,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     const previous = tr('Sebelumnya','Previous');
     const next = tr('Berikutnya','Next');
     return <>
-      {grid(entries,listStart)}
+      {cards}
       <nav className="v-pagination" aria-label={tr('Halaman daftar','List pages')}>
         <button disabled={current === 1} aria-label={previous} onClick={()=>changePage(current-1)}>
           <ArrowLeft/><span>{previous}</span>
@@ -337,7 +341,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
   </div>;
   const collections={saved:saved.map(k=>byId.get(k)),new:newest,popular,tutorial:tutorials,market:data.marketplaces};
   const names={saved:tr('Favorit','Favorites'),new:tr('Baru ditambahkan','Recently added'),popular:tr('Terpopuler 7 Hari','Popular in the Last 7 Days')};
-  const shortcuts=[['saved',Heart],['new',Clock3],['popular',Flame]];
+  const shortcuts=[['saved',Heart,names.saved],['new',Clock3,tr('Terbaru','New')],['popular',Flame,tr('Terpopuler 7 Hari','Popular this week')]];
   const backButton=<button className="v-back" onClick={back}><ArrowLeft/>{tr('Kembali','Back')}</button>;
   function browse(){
     const query = q.trim();
@@ -351,11 +355,11 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       </select><ChevronDown/></label>;
     }
     return <>
-      <div className="v-explore-title"><h1>{tr('Jelajahi','Explore')}</h1>
+      <Chapter tab="explore" title={tr('Jelajahi','Explore')}>
         <button className="v-secondary" disabled={!results.length} onClick={()=>open(results[Math.floor(Math.random()*results.length)])}>
           <Shuffle/>{tr('Acak','Random')}
         </button>
-      </div>{searchBox(true)}
+      </Chapter>{searchBox(true)}
       <div className="v-filters">
         {filter('group',group,Object.entries(data.groups).map(([key,val])=>[key,val[lang]]),tr('Semua bidang','All fields'))}
         {filter('cat',cat,data.categories.filter(c=>!group||c.group===group).map(c=>[c.name,label(c.name)]),tr('Semua kategori','All categories'))}
@@ -370,9 +374,9 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
         <section className="v-start">
           {legend(tr('Mau bikin apa?', 'What do you want to make?'))}
           <div className="v-goals">
-            {goals.map(([Glyph,idLabel,enLabel,term,tint,enTerm=term])=>
-              <button key={idLabel} style={{'--tint':tint}} onClick={()=>go({tab:'explore',q:tr(term,enTerm)},false,false)}>
-                <Glyph/><span>{tr(idLabel,enLabel)}</span><ArrowRight/>
+            {goals.map(([art,idLabel,enLabel,term,enTerm=term])=>
+              <button key={idLabel} onClick={()=>go({tab:'explore',q:tr(term,enTerm)},false,false)}>
+                {art}<span>{tr(idLabel,enLabel)}</span><ArrowRight/>
               </button>
             )}
           </div>
@@ -390,15 +394,14 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
     </>;
   }
   function details(entry){
-    const [Glyph,tint]=iconFor(entry);
     const skills = entry.examples?.filter(skill => skill !== entry.name);
-    const related=all.filter(x=>x.id!==entry.id&&(entry.category?x.category===entry.category:x.type===entry.type)).slice(0,3);
+    const related=all.filter(x=>x.id!==entry.id&&(entry.category?x.category===entry.category:x.type===entry.type)).slice(0,4);
     const copy=async(value,link=false)=>{
       try {await navigator.clipboard.writeText(value);setCopied(link);setMessage(tr('Tersalin','Copied'));}
       catch {setMessage(tr('Belum bisa menyalin. Coba izinkan browser menyalin teks dulu.','Please allow clipboard access.'));}
     };
-    return <>{backButton}<article className="v-detail" style={{'--tint':tint}}>
-      <div className="v-icon"><Glyph/></div>{favoriteButton(entry)}
+    return <>{backButton}<article className="v-detail">
+      <div className="v-icon">{iconFor(entry)}</div>{favoriteButton(entry)}
       <div className="v-kicker">{[label(entry.category),entry.type].filter(Boolean).join(' · ')}</div>
       <h1>{title(entry,lang)}</h1>
       <p>{entry.desc[lang]}</p>
@@ -445,32 +448,35 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
   }
   function start(){
     return <>
-      <div className="v-hero">
-        <Image src="/sky-study-v2.png" width={1536} height={1024} alt=""
-          loading="eager" fetchPriority="high"
-          sizes={mode==='telegram'?'(max-width: 560px) 47vw, 320px':'(max-width: 740px) 47vw, (max-width: 1280px) 40vw, 500px'} />
-        <div className="v-greeting"><span>✳</span>{tr('Halo','Hello')}, {displayName}!</div>
-        <h1>{tr('Mau cari apa','What do you need')} <em>{tr('hari ini?','today?')}</em></h1>
+      <Studio lang={lang}>
+        <div className="v-greeting"><span aria-hidden="true">✦</span>{tr('Halo','Hello')}, {displayName}!</div>
+        <h1>{tr('Mau mulai', 'Where will')} <br/><em>{tr('dari mana?', 'you start?')}</em></h1>
         {searchBox()}
         <div className="v-quick">
-          {shortcuts.map(([key,Glyph])=><button key={key} onClick={()=>go({tab:key})}><Glyph/>{key==='new'?tr('Terbaru','New'):names[key]}</button>)}
+          {shortcuts.map(([key,Glyph,text])=><button key={key} onClick={()=>go({tab:key})}><Glyph/>{text}</button>)}
         </div>
-      </div>
-      <section>{legend(tr('Cari lewat kategori','Explore categories'),{tab:'explore'})}<div className="v-cats">{Object.keys(categories).slice(0,6).map(categoryButton)}</div></section>
-      <div className="v-columns">{['new','popular'].map(key=><section key={key}>{legend(names[key],collections[key].length ? {tab:key} : null)}{key==='popular' && weeklyNotice}
-        {collections[key].slice(0,4).map(entry=>{
-          const [Glyph,tint]=iconFor(entry);
-          return <button className="v-row" key={entry.id} style={{'--tint':tint}} onClick={()=>open(entry)}><span className="v-icon"><Glyph/></span><strong>{title(entry,lang)}</strong><small>{key==='popular'?clicks(entry.weeklyClicks):label(entry.category)||entry.type}</small><ChevronRight/></button>;
-        })}
-      </section>)}</div>
-      <section>{legend(tr('Tutorial buat dicoba','Hands-on tutorials'),{tab:'tutorial'})}{grid(tutorials)}</section>
+      </Studio>
+      <Shelves lang={lang} onSelect={openMenu}/>
+      <section>{legend(tr('Jelajahi kategori','Explore categories'),{tab:'explore'})}<div className="v-cats">{Object.keys(categories).slice(0,8).map(categoryButton)}</div></section>
+      {['new','popular'].map(key=><section key={key}>
+        {legend(names[key],collections[key].length ? {tab:key} : null)}
+        {key==='popular' && weeklyNotice}
+        {collections[key].length>0 && grid(collections[key].slice(0,4), entry=>
+          <button className="v-card v-preview" key={entry.id} onClick={()=>open(entry)}>
+            <span className="v-icon">{iconFor(entry)}</span><ArrowUpRight aria-hidden="true"/>
+            <strong>{title(entry,lang)}</strong>
+            <small>{key==='popular'?clicks(entry.weeklyClicks):label(entry.category)||entry.type}</small>
+          </button>
+        )}
+      </section>)}
+      <section>{legend(tr('Tutorial buat dicoba','Hands-on tutorials'),{tab:'tutorial'})}{grid(tutorials.slice(0,4))}</section>
     </>;
   }
   return <div className={'v-app '+(mode==='telegram'?'v-mini':'')}>
     <div className="v-head"><div className="v-inner">
-      <button className="v-brand" onClick={()=>go({tab:'home'})}><img src="/logo/BelajarAI.png" width="42" height="42" alt=""/><span>Belajar <b>AI</b><small>{tr('oleh Skyzee','by Skyzee')}</small></span></button>
-      <nav aria-label={tr('Menu utama','Main menu')}>{sections.map(([key,Glyph,idName,enName])=>
-        <button key={key} aria-current={(tab===key||(['new','popular'].includes(tab)&&key==='explore'))?'page':undefined} onClick={()=>openMenu(key)}><Glyph/>{en?enName:idName}</button>)}</nav>
+      <button className="v-brand" onClick={()=>go({tab:'home'})}><SiteBrand lang={lang}/></button>
+      <nav aria-label={tr('Menu utama','Main menu')}>{sections.map(([key,art,idName,enName])=>
+        <button key={key} aria-current={(tab===key||(['new','popular'].includes(tab)&&key==='explore'))?'page':undefined} onClick={()=>openMenu(key)}>{art}{en?enName:idName}</button>)}</nav>
       <div className="v-tools">
         <button type="button" className="v-feedback-link" aria-current={tab==='feedback'?'page':undefined}
           onClick={()=>go({tab:'feedback'})}><MessageCircle aria-hidden="true"/>{tr('Masukan','Feedback')}</button>
@@ -480,7 +486,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       </div>
     </div></div>
     <main className="v-inner">{item?details(item):home?start():tab==='explore'?browse():tab==='profile'?profile():tab==='prompts'?
-      <PromptLibrary groups={data.promptGroups} lang={lang} category={cat} themeId={route.theme}
+      <PromptLibrary renderList={renderList} groups={data.promptGroups} lang={lang} category={cat} themeId={route.theme}
         go={go} back={back} notify={setMessage} origin={history.state?.promptOrigin}/>:<>
       {tab==='feedback' ? <>
         {backButton}
@@ -490,7 +496,7 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
           <p className="v-feedback-note">{tr('Untuk link rusak, buka detail repo atau marketplace dan pilih Lapor link rusak.', 'For a broken link, open the repository or marketplace details and select Report broken link.')}</p>
         </section>
       </> : <>
-      {names[tab]&&backButton}<h1>{names[tab]||current?.[en?3:2]}</h1>
+      {names[tab] ? <>{backButton}<h1>{names[tab]}</h1></> : <Chapter tab={tab} title={current?.[en?3:2]}/>}
       {tab==='popular'&&<p>{tr('Di sini kamu bisa lihat hingga 10 link yang paling sering dibuka dari web, Mini App, dan bot selama 7 hari terakhir.','Top 10 resources by source link clicks from the web, Mini App and bot over the last 7 days.')}</p>}
       {tab==='market'&&<p>{tr('Mau jualan di mana? Pilih salah satu untuk cek biaya dan cara menerima pembayaran.','Select a platform for fees and payouts. Verify the latest terms at the source.')}</p>}
 
@@ -498,18 +504,9 @@ export default function Catalog({lang, changeLang, mode, identity, accountKey, l
       {tab==='market'&&<section>{legend(tr('Tips sebelum jualan','Selling tips'))}<ul>{data.marketplace_tips[lang].map(tip=><li key={tip}>{tip}</li>)}</ul></section>}
       </>}
     </>}</main>
-    <footer className="v-foot v-inner">
-      <span>Belajar AI · Skyzee</span>
-      <div className="v-foot-actions">
-        <button type="button" className="v-secondary v-foot-support" onClick={support}>
-          <Heart aria-hidden="true"/>{tr('Support Saya','Support Me')}
-        </button>
-        <div className="v-foot-creator" role="group" aria-label={tr('Akun kreator','Creator accounts')}>
-          <CreatorLinks/>
-        </div>
-      </div>
+    <CatalogFooter lang={lang} onSelect={openMenu} onHome={()=>go({tab:'home'})} support={support}>
       {preview&&<><a href="/admin">Admin</a><a href="/bot-preview">Simulator bot</a><a href={mode==='telegram'?'/':'/?tg=1'}>{mode==='telegram'?'Web':'Mini App'}</a><a href="/?access=1">{tr('Demo akses','Access demo')}</a></>}
-    </footer>
+    </CatalogFooter>
     {message&&<div role="status" className="v-toast">{message}</div>}
   </div>;
 }

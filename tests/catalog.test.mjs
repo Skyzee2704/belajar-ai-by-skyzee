@@ -20,7 +20,9 @@ test('URL menu, kategori, item dan tema bisa dibuka kembali tanpa fragmen',()=>{
       tab:item.type==='Tutorial'?'tutorial':item.type==='Marketplace'?'market':'explore',id:item.id
     }),
     {tab:'explore',q:'prompt #1 & tips',group:'design',type:'Prompt AI',page:'2',sort:'az'},
+    {tab:'explore',list:'all',page:'2'},
     {tab:'prompts',cat:'review-produk'},
+    {tab:'prompts',cat:'film',page:'2'},
   ];
   for (const route of routes) {
     const target=new URL(catalogPath(route,'?tg=1&q=sebelum'), 'https://example.org/');
@@ -135,18 +137,21 @@ test('Terbaru mengikuti tanggal entri',()=>{
   assert.ok(recent.every((x,i)=>!i||x.added<=recent[i-1].added));
 });
 
-test('Halaman katalog menampilkan paling banyak 12 entri tanpa duplikasi atau celah',()=>{
+test('Halaman katalog menampilkan paling banyak 16 entri tanpa duplikasi atau celah',()=>{
   const {total}=catalogPage(all,1);
   const pages=Array.from({length:total},(_,i)=>catalogPage(all,i+1).entries);
-  assert.ok(pages.every(entries=>entries.length>0 && entries.length<=12));
+  assert.equal(total, Math.ceil(all.length/16));
+  assert.ok(pages.slice(0,-1).every(entries=>entries.length===16));
+  assert.ok(pages.at(-1).length>0 && pages.at(-1).length<=16);
   assert.deepEqual(pages.flat(),all);
-  assert.deepEqual(catalogPage(all,4).entries,all.slice(36,48));
+  assert.deepEqual(catalogPage(all,4).entries,all.slice(48,64));
 });
 test('Nomor halaman di luar jangkauan dan daftar pendek',()=>{
   assert.equal(catalogPage(all,'invalid').current,1);
   assert.equal(catalogPage(all,-1).current,1);
-  assert.equal(catalogPage(all.slice(0,13),9).current,2);
-  assert.equal(catalogPage(all.slice(0,12),1).total,1);
+  assert.equal(catalogPage(all.slice(0,17),9).current,2);
+  assert.equal(catalogPage(all.slice(0,16),1).total,1);
+  assert.deepEqual(catalogPage(all.slice(0,17),2).entries,[all[16]]);
   assert.deepEqual(catalogPage([],1).entries,[]);
 });
 

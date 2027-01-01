@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="76" viewBox="0 0 560 38" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#d85717" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d85717" stop-opacity=".22"/>
+    </linearGradient>
+    <pattern id="roofs" width="140" height="38" patternUnits="userSpaceOnUse">
+      <path fill="#191312" d="M0 29h9v-8h4v-2h5v2h3v8h11V18h3v-3h6v3h4v11h4v-4h8v-4h8v4h7v4h6v-8h5v-4h2v-6h1v6h3v4h3v6h10V17h9v8h4v-4h10v7h15v10H0z"/>
+      <path fill="#0e0d0e" d="M0 32h8v-5h6v-2h3v2h6v5h5v-2h10v-4h8v-4h9v6h8v3h11v-6h6v7h13v-2h5v-6h8v5h15v-3h10v4h4v2h5v6H0z"/>
+      <path fill="#ff8c38" d="M13 23h1v2h-1zm24-2h2v1h-2zm10 5h2v2h-2zm4 0h2v2h-2zm34-16h1v1h-1zm18 10h1v2h-1zm20 9h2v1h-2z"/>
+      <path fill="#944521" d="M8 30h2v1H8zm10 0h1v1h-1zm19-6h2v1h-2zm24 2h2v1h-2zm6 2h2v1h-2zm36-5h1v2h-1zm14 1h2v1h-2zm10 5h2v1h-2z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h560v38H0z"/>
+  <path fill="#402218" d="M0 21h20v-3h12v-2h15v-3h10v-2h7v2h9v3h8v3h15v2h26v3h30v-3h21v-3h15v-2h18v-3h18v3h9v3h26v2h19v3h17v-2h20v-3h13v-4h16v-3h11v-2h9v-2h6v2h9v3h15v4h12v3h21v3h24v2h30v-4h14v-4h13v-3h19v4h15v3h18v17H0z"/>
+  <path fill="url(#roofs)" d="M0 0h560v38H0z"/>
+</svg>

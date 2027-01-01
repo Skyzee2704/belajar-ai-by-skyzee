@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LOGO_SRC } from './lib/logo.js';
+import SiteBrand from './SiteBrand';
 import { pageWindow } from './lib/pager.js';
 
 const ACOPY = {
@@ -22,7 +22,7 @@ const ACOPY = {
     broadcastLead: 'Tulis pesan sekali, pilih target penerima, lalu cek pratinjaunya sebelum dikirim.',
     statsTitle: 'Statistik',
     statsLead: 'Klik repo, tutorial, marketplace, dan menu Prompt AI dari bot Telegram, Mini App, dan web.',
-    tabMember: 'User',
+    tabMember: 'Pengguna',
     tabBroadcast: 'Broadcast',
     tabStats: 'Statistik',
     totalMembers: 'Total User',
@@ -372,9 +372,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
   }
 
   const tabs = [
-    ['admin-member', 'users', a.tabMember],
-    ['admin-broadcast', 'send', a.tabBroadcast],
-    ['admin-stats', 'chart', a.tabStats],
+    ['admin-member', a.tabMember],
+    ['admin-broadcast', a.tabBroadcast],
+    ['admin-stats', a.tabStats],
   ];
 
   if (view === 'admin-login') {
@@ -382,11 +382,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
       <section className="flow-layout admin-login">
         <div className="flow-heading">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
-            <img src={LOGO_SRC} alt="Logo Skyzee, Belajar AI" width="40" height="40" />
-            <span>
-              <span className="logo-title">Belajar AI</span>
-              <small>@BelajarAI_SkyBOT</small>
-            </span>
+            <SiteBrand lang={lang} />
           </a>
           <span className="eyebrow">{a.eyebrow}</span>
           <h1>{a.loginTitle}</h1>
@@ -424,11 +420,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
         <div className="admin-head">
           <div>
             <a className="logo" href="./" onClick={(e) => { e.preventDefault(); onExit(); }} style={{ marginBottom: 22 }}>
-              <img src={LOGO_SRC} alt="Logo Skyzee, Belajar AI" width="40" height="40" />
-              <span>
-                <span className="logo-title">Belajar AI</span>
-                <small>@BelajarAI_SkyBOT</small>
-              </span>
+              <SiteBrand lang={lang} />
             </a>
             <span className="eyebrow">{a.eyebrow}</span>
             <h1>{title}</h1>
@@ -440,7 +432,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
 
       <div className="admin-nav">
         <div className="admin-tabs" role="tablist" aria-label={a.eyebrow}>
-          {tabs.map(([v, icon, label]) => (
+          {tabs.map(([v, label]) => (
             <button
               key={v}
               type="button"
@@ -450,7 +442,9 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               className={view === v ? 'active' : ''}
               onClick={() => go(v)}
             >
-              <Icon name={icon} className="sm" />
+              <svg aria-hidden="true" viewBox="0 0 32 32" shapeRendering="crispEdges">
+                <use href={'/admin-icons.svg#' + v.slice('admin-'.length)} />
+              </svg>
               {label}
             </button>
           ))}
@@ -719,7 +713,7 @@ export default function AdminView({ lang, view, go, onExit, Icon, Reveal, data, 
               <span className="examples-label" style={{ marginTop: 0 }}>{a.previewLabel}</span>
               <div className="broadcast-preview">
                 <div className="preview-head">
-                  <img src={LOGO_SRC} alt="" width="38" height="38" />
+                  <img src="/skyzee-pilot.svg" alt="" width="38" height="38" />
                   <div>
                     <b>{a.previewFrom}</b>
                     <small>{targetName} · {tr('recipients', { n: num(recipients) })}</small>
